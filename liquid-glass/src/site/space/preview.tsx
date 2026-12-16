@@ -35,8 +35,15 @@ export function WorkPreview({work,locale,tile=false,privateView=false,account,st
   return <div className="uc-missing">{load&&!failed&&!data?t.loading:t.missing}</div>
 }
 
-export function Dialog({title,onClose,children,wide=false}:{title:string;onClose:()=>void;children:ReactNode;wide?:boolean}) {
+const closeLabels:Record<string,string>={zh:'关闭',en:'Close',ko:'닫기',ja:'閉じる',tr:'Kapat'}
+function defaultCloseLabel() {
+  const lang=typeof document==='undefined'?'':document.documentElement.lang.toLowerCase().slice(0,2)
+  return closeLabels[lang]??'Close'
+}
+
+export function Dialog({title,onClose,children,wide=false,closeLabel}:{title:string;onClose:()=>void;children:ReactNode;wide?:boolean;closeLabel?:string}) {
   const ref=useRef<HTMLDialogElement>(null)
+  const backdrop=useRef(false)
   useEffect(()=>{
     const dialog=ref.current!
     dialog.showModal()
@@ -46,8 +53,9 @@ export function Dialog({title,onClose,children,wide=false}:{title:string;onClose
   },[])
   return <dialog aria-label={title} ref={ref} className="uc-dialog" data-wide={wide||undefined}
     onCancel={e=>{e.preventDefault();onClose()}}
-    onClick={e=>{if (e.currentTarget===e.target) onClose()}}>
-    <div><header><h2>{title}</h2><button className="uc-quiet" type="button" aria-label="×" onClick={onClose}>
+    onPointerDown={e=>{backdrop.current=e.currentTarget===e.target}}
+    onClick={e=>{if (backdrop.current&&e.currentTarget===e.target) onClose(); backdrop.current=false}}>
+    <div><header><h2>{title}</h2><button className="uc-quiet" type="button" aria-label={closeLabel??defaultCloseLabel()} onClick={onClose}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden><path d="m6 6 12 12M6 18 18 6"/></svg>
     </button></header>{children}</div>
   </dialog>
