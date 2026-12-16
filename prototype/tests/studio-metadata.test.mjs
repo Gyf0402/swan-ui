@@ -61,3 +61,10 @@ test('历史网址的国际化域名、补斜杠与局部异常转义仍能重�
     assert.equal(stable({source}).source,stored)
   }
 })
+
+test('已在 650 字符内的规范网址不会因 Unicode 域名展开被拒绝',()=>{
+  const source='https://xn--j50iaaaaaaa.org/'+'a'.repeat(622)
+  assert.equal(source.length,650)
+  assert.equal(new URL(source).href,source)
+  assert.equal(stable({source}).source,source)
+})

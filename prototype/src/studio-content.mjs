@@ -151,7 +151,8 @@ export function workFields(input,submit,hasCover,check) {
   const originalLink=text('source',650*9)
   const source=origin==='remix' && /^\/community\?item=sw-[0-9a-f]{20}$/.test(originalLink)
     ?originalLink:link(originalLink,check)
-  check(sourceLength(source)<=650,'字段格式有误或超出字数限制。')
+  // Preserve canonical values already accepted by the original length limit.
+  check(source.length<=650 || sourceLength(source)<=650,'字段格式有误或超出字数限制。')
   const author=origin==='original'?'':text('author',60)
   const changes=origin==='remix'?text('changes',440):''
   const format=origin==='find'?'link':choice('format',formats,'html')
