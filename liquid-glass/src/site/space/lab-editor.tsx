@@ -88,10 +88,11 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     const el=field.current
     if(!el)return
     marked.current=issue
+    const text=value.replace(/\r\n?/g,'\n')
     const n=Math.min(lines,issue.line||1)
-    const start=value.split('\n',n-1).reduce((sum,s)=>sum+s.length+1,0)
+    const start=text.split('\n',n-1).reduce((sum,s)=>sum+s.length+1,0)
     el.focus({preventScroll:true})
-    el.setSelectionRange(start,value.indexOf('\n',start)===-1?value.length:value.indexOf('\n',start))
+    el.setSelectionRange(start,text.indexOf('\n',start)===-1?text.length:text.indexOf('\n',start))
     el.scrollTo({top:Math.max(0,(n-4)*22),left:0})
     el.scrollIntoView({block:'center'})
     select(n)
@@ -119,7 +120,8 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     if(jump===undefined)return
     const number=Number(jump)
     if(!Number.isInteger(number)||number<1||number>lines)return
-    const start=value.split('\n',number-1).reduce((offset,s)=>offset+s.length+1,0)
+    const text=value.replace(/\r\n?/g,'\n')
+    const start=text.split('\n',number-1).reduce((offset,s)=>offset+s.length+1,0)
     destination(undefined)
     window.requestAnimationFrame(()=>{
       const el=field.current
