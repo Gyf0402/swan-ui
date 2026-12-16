@@ -11,7 +11,7 @@ import { BackupKey, recoveryWords, SecurityButton, type Backup } from './recover
 import './legal.css'
 
 type Closure={graceHours:number;owner:boolean;canClose:boolean;blockers:{orders:number;payouts:number;reviews:number;cases:number;reports:number;balance:number;earnings:number;debt:number}}
-type PendingClose={dueAt:number;graceHours:number;cancelToken:string;name?:string}
+type PendingClose={dueAt:number;graceHours:number;cancelToken:string;name?:string;account?:string}
 type Security={address:string;verified:number|null;policy:Policy;sessions:number;recovery:Backup;closure?:Closure;demoResetCode?:string}
 type CodeResult={demoCode?:string;already?:boolean}
 type CloseResult={ok:boolean;signedOut?:boolean;pending?:PendingClose}
@@ -170,7 +170,7 @@ export function AccountSafety({locale,desk,refresh}:Area){
   const [scheduled,setScheduled]=useState<PendingClose>()
   const [restored,markRestored]=useState(false)
   const [copied,markCopied]=useState(false)
-  useEffect(()=>{setScheduled(readPending())},[])
+  useEffect(()=>{const pending=readPending();setScheduled(pending?.account===desk.user.id?pending:undefined)},[desk.user.id])
   useEffect(()=>{
     if(!data?.policy.demo||!data.verified||mode||desk.user.role==='owner')return
     const reload=()=>{if(document.visibilityState==='visible')tick(n=>n+1)}
@@ -191,9 +191,10 @@ export function AccountSafety({locale,desk,refresh}:Area){
   const blocked=mode==='close'&&cannotClose
   const controls=(key:Mode)=><Action plain disabled={key==='email'&&!data.policy.email} click={()=>pick(key)}>{t[key]}</Action>
   const returnLogin=()=>location.replace(localizedPath('/',locale)+'?login=1')
+  const closeDialog=mode==='close'
   const dialogClose=()=>{
     if(busy)return
-    if(restored||scheduled){if(scheduled)savePending(scheduled);returnLogin()}else pick()
+    if(closeDialog&&(restored||scheduled)){if(scheduled)savePending(scheduled);returnLogin()}else pick()
   }
   function undoClose(){
     if(!scheduled||busy)return
@@ -218,13 +219,13 @@ export function AccountSafety({locale,desk,refresh}:Area){
       {desk.user.role!=='owner'&&data.recovery&&<BackupKey locale={locale} account={desk.user.id}
         detail={data.recovery} reload={status.retry} inbox={data.demoResetCode}/>}
     </div>
-    {mode&&<Dialog title={restored?x.cancelIntro:scheduled?x.scheduled:t[mode]} onClose={dialogClose}>
-      {restored?<div className="sp-closure sp-pending" role="status">
+    {mode&&<Dialog title={closeDialog&&restored?x.cancelIntro:closeDialog&&scheduled?x.scheduled:t[mode]} onClose={dialogClose}>
+      {closeDialog&&restored?<div className="sp-closure sp-pending" role="status">
         <strong>{x.restored}</strong>
         <div className="sp-closure-actions">
           <button type="button" className="sp-link" onClick={returnLogin}>{x.returnLogin}</button>
         </div>
-      </div>:scheduled?<div className="sp-closure sp-pending">
+      </div>:closeDialog&&scheduled?<div className="sp-closure sp-pending">
         <strong>{x.scheduledNote}</strong>
         <p>{formatMoment(scheduled.dueAt,locale)} · {scheduled.graceHours} h</p>
         <label>{x.token}<code className="sp-token">{scheduled.cancelToken}</code></label>
@@ -250,7 +251,7 @@ export function AccountSafety({locale,desk,refresh}:Area){
             const result=await api<CloseResult>('/api/account',{...values,address,understood:values.understood==='on',action:mode==='email'?'bind':mode==='change'?'password':'close'},desk.user.id)
             if(mode==='close'){
               if(result.pending){
-                const pending={...result.pending,name:desk.user.name}
+                const pending={...result.pending,name:desk.user.name,account:desk.user.id}
                 savePending(pending);setScheduled(pending)
               }
               return
