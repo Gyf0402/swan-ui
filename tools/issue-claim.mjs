@@ -1,6 +1,7 @@
 // Executed only from the reviewed default branch. No dependencies or PR checkout.
 import { readFile, appendFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const repo = 'ithtelab/swan-ui'
 const period = 30 * 60 * 1000
@@ -26,7 +27,7 @@ const responses = {
   failed: 'GitHub 未能确认指派变更。请先核对 Assignees，在本任务下联系维护者。'
 }
 
-async function pending(api, path, event, now) {
+async function recent(api, path, now) {
   const since = encodeURIComponent(new Date(now - period).toISOString())
   const comments = new Map()
   let last = 0
@@ -44,6 +45,11 @@ async function pending(api, path, event, now) {
     if (data.length < 100) break
     if (page === 10) throw new Error('近期留言过多，请人工核对')
   }
+  return { comments, last }
+}
+
+async function pending(api, path, event, now) {
+  const { comments, last } = await recent(api, path, now)
   // Ignore deleted or edited commands and expired re-runs. An ordinary discussion
   // matching the coarse workflow filter can also replace a pending job.
   const live = comments.get(event.id)
@@ -57,7 +63,12 @@ async function handle(api, path, comment, read) {
   let issue = await read()
   if (!available(issue)) return
   const contains = () => issue.assignees.some(a => a.id === comment.user.id)
-  const change = method => api(method, path + '/assignees', { assignees: [comment.user.login] })
+  const change = method => api(method, path + '/assignees', { assignees: [comment.user.login] }, async () => {
+    const current = await read()
+    if (!available(current)) return 'stop'
+    if (method === 'POST') return current.assignees.length ? 'done' : 'retry'
+    return current.assignees.some(a => a.id === comment.user.id) ? 'retry' : 'done'
+  })
   const take = command(comment) === 'take'
   let result
   if (take && contains()) {
@@ -87,8 +98,13 @@ async function handle(api, path, comment, read) {
   const assigned = issue.assignees.length > 0
   const [add, remove] = assigned ? ['claimed', 'ready'] : ['ready', 'claimed']
   const labels = issue.labels.map(l => l.name)
-  if (!labels.includes(add)) await api('POST', path + '/labels', { labels: [add] })
-  if (labels.includes(remove)) await api('DELETE', path + '/labels/' + remove)
+  const checkLabel = (name, expected) => async () => {
+    const current = await read()
+    if (!available(current) || assigned !== (current.assignees.length > 0)) return 'stop'
+    return current.labels.some(l => l.name === name) === expected ? 'done' : 'retry'
+  }
+  if (!labels.includes(add)) await api('POST', path + '/labels', { labels: [add] }, checkLabel(add, true))
+  if (labels.includes(remove)) await api('DELETE', path + '/labels/' + remove, undefined, checkLabel(remove, false))
   issue = await read()
   if (!available(issue)) return
   if (contains() !== take || assigned !== (issue.assignees.length > 0) ||
@@ -96,7 +112,8 @@ async function handle(api, path, comment, read) {
   return result
 }
 
-export async function processEvent(event, api, now = Date.now()) {
+export async function processEvent(event, request, now = Date.now(), sleep = delay) {
+  const api = resilient(request, sleep)
   const { issue, comment } = event
   if (event.repository?.full_name !== repo || event.action !== 'created' || !available(issue) ||
       !positive(issue.number) || !user(comment?.user) || event.sender?.id !== comment.user.id ||
@@ -120,10 +137,33 @@ export async function processEvent(event, api, now = Date.now()) {
     if (!status) break
     const body = '<!-- swan-claim-v1:' + c.id + ' -->\n[这条指令](https://github.com/' +
       repo + '/issues/' + issue.number + '#issuecomment-' + c.id + ') · ' + responses[status]
-    await api('POST', path + '/comments', { body })
+    // A response may be lost after GitHub accepted the comment. Never submit
+    // the same non-idempotent POST twice in a run, even on a timeout.
+    await api('POST', path + '/comments', { body }, async () =>
+      (await recent(api, path, now)).last >= c.id ? 'done' : 'stop')
     results.push(status)
   }
   return results
+}
+
+function resilient(request, sleep) {
+  return async (method, path, payload, confirm) => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await request(method, path, payload)
+      } catch (error) {
+        if (!error.transient) throw error
+        if (method === 'GET' && attempt >= 2) throw error
+        if (method !== 'GET' && !confirm) throw error
+        await sleep(Math.min(4000, 1000 * 2 ** attempt))
+        if (method !== 'GET') {
+          const state = await confirm()
+          if (state === 'done') return
+          if (state !== 'retry' || attempt >= 2) throw error
+        }
+      }
+    }
+  }
 }
 
 async function request(method, path, payload) {
@@ -136,8 +176,16 @@ async function request(method, path, payload) {
       'X-GitHub-Api-Version': '2022-11-28'
     },
     body: payload ? JSON.stringify(payload) : undefined
+  }).catch(error => {
+    if (error.name === 'TimeoutError' || error.cause?.code) {
+      throw Object.assign(new Error('GitHub API ' + method + ' 无法连接'), { transient: true })
+    }
+    throw error
   })
-  if (!response.ok) throw new Error('GitHub API ' + method + ' HTTP ' + response.status)
+  if (!response.ok) throw Object.assign(new Error('GitHub API ' + method + ' HTTP ' + response.status), {
+    transient: [408, 500, 502, 503, 504].includes(response.status)
+  })
+  if (method !== 'GET') return
   return response.status === 204 ? null : response.json()
 }
 

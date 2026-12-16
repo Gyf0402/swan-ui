@@ -19,6 +19,8 @@ Post a new plain text comment from your GitHub account. Use just the command. Pu
 
 Refresh **Assignees** and check the [assignment runs](https://github.com/ithtelab/swan-ui/actions/workflows/issue-claim.yml). Jobs run serially per issue and check for pending commands from the last 30 minutes. Bot receipts prevent repeated assignments on retries. For long queues, unusually active threads or API errors, check the current assignment first. If still unassigned, post a fresh command or ask a maintainer to check.
 
+Reads get up to three attempts for transient network or GitHub service errors. Before repeating an assignment or label change the workflow checks whether the previous write succeeded. An uncertain receipt stops the run to avoid duplicate comments. Permission and input errors need manual review.
+
 ### Three required checks
 
 - **PR coordination** uses the base branch rules. Link an open issue created before the PR and assigned to you. Shared work and overlapping paths are flagged for review. Conflicting new component directories block the check.
