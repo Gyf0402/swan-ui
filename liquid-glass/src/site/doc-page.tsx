@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { GitHubMark, Inline, Stage, column } from './chrome'
 import { CodeBlock, InstallCommand } from './code'
 import { ComponentGrid } from './component-grid'
+import { createPageCopy, type PageCopyStatus } from './copy-page'
 import { FrameworkRows, Frameworks } from './frameworks'
 import { REPO_URL, SWAN_ORIGIN, brand, alternateLinks, localeFromParam, localeParam, localizedPath, shareMeta, type L, type Locale } from './i18n'
 import { SaveComponent } from './account'
@@ -438,35 +439,36 @@ const meta = 'text-muted-foreground hover:text-foreground px-2.5! font-medium! t
 /** Copies the page's Markdown (the same file agents read) to the clipboard. */
 function CopyPage({ page, locale }: { page: DocPage; locale: Locale }) {
   const t = UI[locale].docs
-  const [done, setDone] = useState(false)
-  const copy = async () => {
+  const [status, setStatus] = useState<PageCopyStatus>(null)
+  const [copier] = useState(() => createPageCopy(setStatus))
+  useEffect(() => copier.dispose, [copier])
+  const done = status === 'copied'
+  const copy = () => {
     const path = markdownPath(page, locale)
     const inline = (window as Window & { glassDocs?: Record<string, string> }).glassDocs?.[path]
     const text = inline !== undefined ? Promise.resolve(inline) : fetch(path).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-    try {
-      // A ClipboardItem with a pending blob keeps the click's permission across the fetch (Safari).
-      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((s) => new Blob([s], { type: 'text/plain' })) })])
-    } catch {
-      try {
-        await navigator.clipboard.writeText(await text)
-      } catch {
-        return
-      }
-    }
-    setDone(true)
-    setTimeout(() => setDone(false), 1400)
+    void copier.copy(text, navigator.clipboard)
   }
   return (
     <>
-      <GlassButtonGroupItem onClick={copy} className={meta}>
-        <span aria-hidden className="icon-swap">
-          <HugeiconsIcon icon={CopyIcon} data-shown={!done} />
-          <HugeiconsIcon icon={CheckIcon} data-shown={done} />
-        </span>
-        {t.copyPage}
-      </GlassButtonGroupItem>
-      <span role="status" className="sr-only">
-        {done ? t.copied : ''}
+      <GlassButtonGroup size="sm" tempo="quick" aria-label={t.copyPage} className="bg-surface text-foreground">
+        <GlassButtonGroupItem onClick={copy} className={meta}>
+          <span aria-hidden className="icon-swap">
+            <HugeiconsIcon icon={CopyIcon} data-shown={!done} />
+            <HugeiconsIcon icon={CheckIcon} data-shown={done} />
+          </span>
+          {t.copyPage}
+        </GlassButtonGroupItem>
+        <GlassButtonGroupSeparator />
+        <GlassButtonGroupItem asChild className={meta}>
+          <a href={markdownPath(page, locale)}>
+            <HugeiconsIcon icon={FileTextIcon} aria-hidden />
+            {t.markdown}
+          </a>
+        </GlassButtonGroupItem>
+      </GlassButtonGroup>
+      <span role="status" className={status && !done ? 'order-last basis-full text-ui text-destructive' : 'sr-only'}>
+        {status && t[status]}
       </span>
     </>
   )
@@ -512,16 +514,7 @@ export function DocArticle({ page, locale }: { page: DocPage; locale: Locale }) 
           </h1>
           <p className="max-w-[60ch] text-lead text-muted-foreground">{page.description[locale]}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <GlassButtonGroup size="sm" tempo="quick" aria-label={t.copyPage} className="bg-surface text-foreground">
-            <CopyPage page={page} locale={locale} />
-            <GlassButtonGroupSeparator />
-            <GlassButtonGroupItem asChild className={meta}>
-              <a href={markdownPath(page, locale)}>
-                <HugeiconsIcon icon={FileTextIcon} aria-hidden />
-                {t.markdown}
-              </a>
-            </GlassButtonGroupItem>
-            </GlassButtonGroup>
+            <CopyPage key={markdownPath(page, locale)} page={page} locale={locale} />
             {page.group === 'components' && (
               <GlassButtonGroup size="sm" tempo="quick" aria-label={page.title[locale]} className="bg-surface text-foreground">
               {CATALOG.includes(page) && <>

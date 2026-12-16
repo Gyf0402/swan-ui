@@ -24,6 +24,7 @@ liquid-glass/scripts/workspace.tsx
 !liquid-glass/tests/upstream*.mjs
 !liquid-glass/tests/async-glass.test.mjs
 !liquid-glass/tests/counters.test.mjs
+!liquid-glass/tests/copy-page.test.mjs
 !prototype/server.mjs
 !prototype/package.json
 !prototype/package-lock.json
