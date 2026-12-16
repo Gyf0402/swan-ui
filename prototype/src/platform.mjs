@@ -93,5 +93,5 @@ export function openPlatform(options,hooks) {
     publicWork:market.publicWork,related:related.list,discover:editorial.discover,recordWork:insights.record,
     publicBoard:boards.publicView,publicBoardExport:boards.exportPublic,eraseBoards:boards.eraseOwner,
     roles,quality,authorizeStaff:(actor,method,path,body)=>roles.require(actor,requiredPermission(method,path,body)),
-    close:editor.stop}
+    close(){life.stop();editor.stop()}}
 }

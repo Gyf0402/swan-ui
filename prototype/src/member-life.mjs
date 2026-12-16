@@ -58,7 +58,7 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
   // Hashing a new password is asynchronous. An account may be disabled and
   // re-enabled, disconnected or reassigned while that work is in flight.
   const resetting=new Map()
-  let sweeping=false,timer
+  let sweeping=false,closed=false,timer=null
   const exists=name=>!!get("SELECT 1 FROM ops.sqlite_master WHERE type='table' AND name=?",name)
   function invalidate(owner){
     resetting.delete(owner)
@@ -257,7 +257,7 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
     return cleared
   }
   function sweep() {
-    if(sweeping)return 0
+    if(closed||sweeping)return 0
     sweeping=true
     let cleared=0
     try {
@@ -266,13 +266,28 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
     scheduleSweep()
     return cleared
   }
+  function stop() {
+    closed=true
+    if(timer){
+      clearTimeout(timer)
+      timer=null
+    }
+  }
   function scheduleSweep() {
-    if(timer)clearTimeout(timer)
+    if(timer){
+      clearTimeout(timer)
+      timer=null
+    }
+    if(closed)return
     let due
     try { due=get('SELECT min(due) due FROM ops.deletion_requests')?.due } catch { return }
     if(!due)return
     const delay=Math.max(0,Math.min(due-now(),2147480000))
-    timer=setTimeout(()=>{try{sweep()}catch{/* Database or worker closed. */}},delay)
+    timer=setTimeout(()=>{
+      timer=null
+      if(closed)return
+      try{sweep()}catch{/* Database or worker closed. */}
+    },delay)
     timer.unref?.()
   }
   async function reset(input,peer){
@@ -503,7 +518,7 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
     return {mail:mail.settings(),policy:policy()}
   }
   scheduleSweep()
-  return {info,consent,handle,reset,policy,configure,recovery,invalidate,sendReset,confirmOwner:prove,allowed(owner){
+  return {info,consent,handle,reset,policy,configure,recovery,invalidate,sendReset,stop,confirmOwner:prove,allowed(owner){
     check(!policy().requireVerified||mail.emailOf(owner),'投稿前请先到账号设置验证邮箱。',403)
   }}
 }
