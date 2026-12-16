@@ -3,6 +3,12 @@
   padding: 0;
 }
 
+/* Keep the page behind the sign-in dialog scrollable so its liquid glass keeps mapping the
+   page content while the visitor scrolls the backdrop. */
+html:has(.swan-sign-in) {
+  overflow-y: auto !important;
+}
+
 .swan-sign-in-body {
   min-height: 0;
   overflow-y: auto;
