@@ -186,6 +186,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
   return (
     <GlassDialog
       open={open}
+      modal="trap-focus"
       onOpenChange={(next) => {
         if (!next) request.current?.abort()
         setOpen(next)
