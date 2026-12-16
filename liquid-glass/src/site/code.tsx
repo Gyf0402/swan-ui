@@ -1,7 +1,8 @@
 import { HugeiconsIcon } from '@hugeicons/react'
 import { measure } from './activity'
-import { CheckIcon, CopyIcon } from '@hugeicons/core-free-icons'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Cancel01Icon, CheckIcon, CopyIcon } from '@hugeicons/core-free-icons'
+import { createPageCopy, type PageCopyStatus } from './copy-page'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { GlassButton } from '@/components/liquid-glass'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -46,34 +47,34 @@ export function highlight(code: string, lang: CodeLang): ReactNode[] {
   return out
 }
 
-/**
- * Copies `text`. The button keeps its action name; a polite status region says "Copied" to
- * screen readers, and the icons cross-fade for everyone else.
- */
+/** Keep the visible result and the announcement tied to the latest click. */
 export function CopyButton({ text, locale, className = '' }: { text: string; locale: Locale; className?: string }) {
-  const [done, setDone] = useState(false)
+  const [status, setStatus] = useState<PageCopyStatus>(null)
+  const [copier] = useState(() => createPageCopy(next => {
+    setStatus(next)
+    if (next === 'copied') measure('copy')
+  }))
+  useEffect(() => {
+    setStatus(null)
+    return copier.dispose
+  }, [copier, text])
   const t = UI[locale].code
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      measure('copy')
-    } catch {
-      return
-    }
-    setDone(true)
-    setTimeout(() => setDone(false), 1400)
-  }
+  const failed = status === 'copyFailed'
+  const done = status === 'copied'
   return (
     <>
-      <GlassButton material="tinted" tempo="quick" size="sm" onClick={copy} aria-label={t.copy}
-        className={cn("size-7! bg-surface px-0! text-muted-foreground hover:text-foreground",className)}>
+      <GlassButton material="tinted" tempo="quick" size="sm" aria-label={t.copy}
+        title={failed ? t.copyFailed : t.copy} data-state={failed ? 'failed' : done ? 'copied' : 'idle'}
+        onClick={() => void copier.copy(text, navigator.clipboard)}
+        className={cn("size-7! bg-surface px-0! text-muted-foreground hover:text-foreground", className)}>
         <span aria-hidden className="icon-swap">
-          <HugeiconsIcon icon={CopyIcon} data-shown={!done} className="size-3.5" />
+          <HugeiconsIcon icon={CopyIcon} data-shown={!done && !failed} className="size-3.5" />
           <HugeiconsIcon icon={CheckIcon} data-shown={done} className="size-3.5" />
+          <HugeiconsIcon icon={Cancel01Icon} data-shown={failed} className="size-3.5 text-destructive" />
         </span>
       </GlassButton>
       <span role="status" className="sr-only">
-        {done ? t.copied : ''}
+        {done ? t.copied : failed ? t.copyFailed : ''}
       </span>
     </>
   )

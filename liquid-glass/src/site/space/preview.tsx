@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { GlassButton } from '@/components/liquid-glass'
 import { DEFAULT_LOCALE, localeFromParam, type Locale } from '../i18n'
 import { useData, type Edition, type Work } from './model'
@@ -36,21 +36,44 @@ export const WorkPreview=memo(function WorkPreview({work,locale,tile=false,priva
   return <div className="uc-missing">{load&&!failed&&!data?t.loading:t.missing}</div>
 })
 
+function onBackdrop(event:PointerEvent<HTMLDialogElement>){
+  if(event.target!==event.currentTarget||!event.isPrimary||event.button!==0)return false
+  // The dialog itself can also be the target on its scrollbar or during touch capture.
+  const {left,right,top,bottom}=event.currentTarget.getBoundingClientRect()
+  return event.clientX<left||event.clientX>=right||event.clientY<top||event.clientY>=bottom
+}
+
 export function Dialog({title,onClose,children,wide=false}:{title:string;onClose:()=>void;children:ReactNode;wide?:boolean}) {
   const ref=useRef<HTMLDialogElement>(null)
-  const lang=typeof document==='undefined'?undefined:document.documentElement.lang.split('-')[0]
+  const backdrop=useRef<{id:number;released:boolean}|null>(null)
+  const lang=typeof document==='undefined'?undefined:document.documentElement.lang.toLowerCase().split('-')[0]
   const closeLabel=useMemo(()=>words(localeFromParam(lang)??DEFAULT_LOCALE).close,[lang])
   useEffect(()=>{
     const dialog=ref.current!
     dialog.showModal()
     const old=document.body.style.overflow
     document.body.style.overflow='hidden'
-    return ()=>{document.body.style.overflow=old;dialog.close()}
+    const reset=()=>{backdrop.current=null}
+    window.addEventListener('blur',reset)
+    return ()=>{window.removeEventListener('blur',reset);document.body.style.overflow=old;dialog.close()}
   },[])
   return <dialog aria-label={title} ref={ref} className="uc-dialog" data-wide={wide||undefined}
-    onCancel={e=>{e.preventDefault();onClose()}}
-    onClick={e=>{if (e.currentTarget===e.target) onClose()}}>
-    <div><header><h2>{title}</h2><GlassButton className="uc-quiet bg-muted px-0!" size="sm" material="tinted" pull={false} aria-label={closeLabel} onClick={onClose}>
+    onCancel={e=>{e.preventDefault();backdrop.current=null;onClose()}}
+    onPointerDownCapture={e=>{backdrop.current=onBackdrop(e)?{id:e.pointerId,released:false}:null}}
+    onPointerUpCapture={e=>{
+      const press=backdrop.current
+      if(press?.id===e.pointerId&&onBackdrop(e))press.released=true
+      else backdrop.current=null
+    }}
+    onPointerCancel={()=>{backdrop.current=null}}
+    onLostPointerCapture={()=>{if(!backdrop.current?.released)backdrop.current=null}}
+    onClick={e=>{
+      const press=backdrop.current
+      backdrop.current=null
+      if(!press?.released||e.target!==e.currentTarget||!e.detail)return
+      if(!('pointerId' in e.nativeEvent)||e.nativeEvent.pointerId===press.id)onClose()
+    }}>
+    <div><header><h2>{title}</h2><GlassButton type="button" className="uc-quiet bg-muted px-0!" size="sm" material="tinted" pull={false} aria-label={closeLabel} onClick={onClose}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden><path d="m6 6 12 12M6 18 18 6"/></svg>
     </GlassButton></header>{children}</div>
   </dialog>

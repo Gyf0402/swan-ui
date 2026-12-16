@@ -509,7 +509,7 @@ export function arcHtml(locale: Locale): string {
         document.querySelectorAll('[data-arc-status]').forEach(function (node) { node.setAttribute('aria-pressed', String(node.dataset.arcStatus === state.status)); });
         document.querySelectorAll('[data-arc-sort]').forEach(function (node) { node.setAttribute('aria-pressed', String(node.dataset.arcSort === state.sort)); });
         $('#arc-legend-main').textContent = state.metric === 'completion' ? data.metricCompletion : data.metricListens;
-        $('#arc-range-label').textContent = state.range + ' · ' + data.ranges[state.range === 7 ? 0 : state.range === 30 ? 1 : 2];
+        $('#arc-range-label').textContent = data.ranges[state.range === 7 ? 0 : state.range === 30 ? 1 : 2];
         renderChart(points);
         var rows = currentEpisodes();
         var body = $('#arc-episodes');

@@ -12,7 +12,7 @@ import { BackupKey, recoveryWords, type Backup } from './recovery'
 import './legal.css'
 
 type Closure={graceHours:number;owner:boolean;canClose:boolean;blockers:{orders:number;payouts:number;reviews:number;cases:number;reports:number;balance:number;earnings:number;debt:number}}
-type PendingClose={dueAt:number;graceHours:number;cancelToken:string;name?:string}
+type PendingClose={dueAt:number;graceHours:number;cancelToken:string;name?:string;account?:string}
 type Security={address:string;verified:number|null;policy:Policy;sessions:number;recovery:Backup;closure?:Closure;demoResetCode?:string}
 type CodeResult={demoCode?:string;already?:boolean}
 type CloseResult={ok:boolean;signedOut?:boolean;pending?:PendingClose}
@@ -176,10 +176,11 @@ export function AccountSafety({locale,desk,refresh}:Area){
   const {run,busy,message,clear}=useTask(locale)
   const [sent,show]=useState<CodeResult>()
   const [address,setEmail]=useState('')
-  const [scheduled,setScheduled]=useState<PendingClose>()
-  const [restored,markRestored]=useState(false)
+  const [pending,setScheduled]=useState<PendingClose>()
+  const [restoredFor,markRestored]=useState<string>()
   const [copied,markCopied]=useState(false)
-  useEffect(()=>{setScheduled(readPending())},[])
+  const scheduled=mode==='close'&&pending?.account===desk.user.id?pending:undefined
+  const restored=mode==='close'&&restoredFor===desk.user.id
   useEffect(()=>{
     if(!data?.policy.demo||!data.verified||mode||desk.user.role==='owner')return
     const reload=()=>{if(document.visibilityState==='visible')tick(n=>n+1)}
@@ -188,7 +189,12 @@ export function AccountSafety({locale,desk,refresh}:Area){
     return ()=>{window.clearInterval(timer);window.removeEventListener('focus',reload)}
   },[data?.policy.demo,data?.verified,mode,desk.user.role])
   if(!data)return <State locale={locale} {...status}/>
-  const pick=(next?:Mode)=>{open(next);clear();show(undefined);setEmail('');markCopied(false);markRestored(false)}
+  function pick(next?:Mode){
+    // Unscoped records from older versions are still usable by signed-out Recover.
+    const record=next==='close'?readPending():undefined
+    setScheduled(record?.account===desk.user.id?record:undefined)
+    open(next);clear();show(undefined);setEmail('');markCopied(false);markRestored(undefined)
+  }
   const codeMode=mode==='email'||(mode==='close'&&data.address)
   const closeState=data.closure?.blockers
   const blockers=closeState?[
@@ -208,7 +214,7 @@ export function AccountSafety({locale,desk,refresh}:Area){
     if(!scheduled||busy)return
     void run(async()=>{
       await api('/api/reset',{action:'cancelClose',token:scheduled.cancelToken})
-      savePending(undefined);setScheduled(undefined);markRestored(true)
+      savePending(undefined);setScheduled(undefined);markRestored(desk.user.id)
     },x.restored)
   }
   function copyToken(){
@@ -222,7 +228,7 @@ export function AccountSafety({locale,desk,refresh}:Area){
         <Row title={t.change} info={t.forgot+' '+t.email}>{controls('change')}</Row>
         <Row title={t.privacy} info={data.policy.operator||'Swan UI'}><a className="sp-link" href={localizedPath('/privacy',locale)}>{t.legal}<Icon name="forward" size={14}/></a></Row>
         <Row title={t.export} info="JSON">{controls('export')}</Row>
-        {desk.user.role!=='owner'&&<Row title={t.close} info={scheduled?x.scheduled:cannotClose?x.blockedRow:x.readyRow}>{controls('close')}</Row>}
+      {desk.user.role!=='owner'&&<Row title={t.close} info={cannotClose?x.blockedRow:x.readyRow}>{controls('close')}</Row>}
       </div>
       {desk.user.role!=='owner'&&data.recovery&&<BackupKey locale={locale} account={desk.user.id}
         detail={data.recovery} reload={status.retry} inbox={data.demoResetCode}/>}
@@ -259,7 +265,7 @@ export function AccountSafety({locale,desk,refresh}:Area){
             const result=await api<CloseResult>('/api/account',{...values,address,understood:values.understood==='on',action:mode==='email'?'bind':mode==='change'?'password':'close'},desk.user.id)
             if(mode==='close'){
               if(result.pending){
-                const pending={...result.pending,name:desk.user.name}
+                const pending={...result.pending,name:desk.user.name,account:desk.user.id}
                 savePending(pending);setScheduled(pending)
               }
               return

@@ -59,7 +59,7 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
   useEffect(()=>{
     const video:FilmElement|null=player.current
     const resized=()=>{expand(document.fullscreenElement===shell.current);wake()}
-    allowFull(!!document.fullscreenEnabled||!!video?.webkitEnterFullscreen)
+    allowFull(!!(document.fullscreenEnabled && shell.current?.requestFullscreen) || !!video?.webkitEnterFullscreen)
     allowPip(!!document.pictureInPictureEnabled&&!!video?.requestPictureInPicture)
     document.addEventListener('fullscreenchange',resized)
     return ()=>{
@@ -105,17 +105,28 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
     seek(v.currentTime)
   }
   async function fullscreen(){
+    const target=shell.current,video=player.current as FilmElement|null
+    if(!target||!video)return
     try{
-      if(document.fullscreenElement===shell.current)await document.exitFullscreen()
-      else if(document.fullscreenEnabled)await shell.current?.requestFullscreen()
-      else (player.current as FilmElement|null)?.webkitEnterFullscreen?.()
-    }catch{allowFull(false)}
+      if(document.fullscreenElement===target)await document.exitFullscreen()
+      else if(document.fullscreenEnabled&&typeof target.requestFullscreen==='function')await target.requestFullscreen()
+      else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen()
+      else allowFull(false)
+    }catch(error){
+      const unsupported=!(document.fullscreenEnabled&&target.requestFullscreen)&&!video.webkitEnterFullscreen
+      if(unsupported||(error instanceof DOMException&&error.name==='NotSupportedError'))allowFull(false)
+    }
   }
   async function picture(){
+    const video=player.current
+    if(!video)return
     try{
       if(document.pictureInPictureElement)await document.exitPictureInPicture()
-      else await player.current?.requestPictureInPicture()
-    }catch{allowPip(false)}
+      else if(document.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function')await video.requestPictureInPicture()
+      else allowPip(false)
+    }catch(error){
+      if(!document.pictureInPictureEnabled||(error instanceof DOMException&&error.name==='NotSupportedError'))allowPip(false)
+    }
   }
   return <div className="swan-film" ref={shell} role="group" aria-label={title}
     data-awake={(!playing||awake)||undefined} onPointerMove={wake} onFocus={wake}

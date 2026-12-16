@@ -348,7 +348,7 @@ export function folioHtml(locale: Locale): string {
           <p class="hero-copy">${copy.intro}</p>
           <span class="hero-note">${copy.edition}</span>
         </div>
-        <div class="showcase-view" aria-label="${initial.title}">
+        <div class="showcase-view" id="folio-showcase-view" role="group" aria-label="${initial.title}">
           <div class="frame" id="folio-frame" data-frame="black">
             <div class="art-stage">
               ${artSlides}
@@ -360,7 +360,7 @@ export function folioHtml(locale: Locale): string {
       <section class="studio" aria-label="${copy.choosePrint}">
         <div class="control-panel">
           <div class="print-heading">
-            <small>${copy.choosePrint} · 01 / 03</small>
+            <small id="folio-print-index">${copy.choosePrint} · 01 / ${String(copy.prints.length).padStart(2, '0')}</small>
             <h2 id="folio-print-title">${initial.title}</h2>
             <p id="folio-print-note">${initial.note}</p>
           </div>
@@ -458,6 +458,8 @@ export function folioHtml(locale: Locale): string {
           node.setAttribute('aria-hidden', String(!active));
         });
         $('#folio-frame').setAttribute('data-frame', data.frameClasses[state.frame]);
+        $('#folio-showcase-view').setAttribute('aria-label', print.title);
+        $('#folio-print-index').textContent = data.choosePrint + ' · ' + String(state.print + 1).padStart(2, '0') + ' / ' + String(data.prints.length).padStart(2, '0');
         $('#folio-print-title').textContent = print.title;
         $('#folio-print-note').textContent = print.note;
         $('#folio-size-label').textContent = data.sizeLabels[state.size];
@@ -488,10 +490,10 @@ export function folioHtml(locale: Locale): string {
         note.toggleAttribute('data-limit', state.note === data.limitReached);
         note.textContent = state.note;
       }
-      function openBag(open) {
+      function openBag(open, opener) {
         var layer = $('[data-folio-bag]');
         if (open) {
-          if (layer.hidden) state.opener = document.activeElement;
+          if (layer.hidden) state.opener = opener || document.activeElement;
           layer.hidden = false;
           $('[data-folio-bag-open]').setAttribute('aria-expanded', 'true');
           $('[data-folio-bag-close]').focus();
@@ -504,6 +506,7 @@ export function folioHtml(locale: Locale): string {
         }
       }
       document.addEventListener('click', function (event) {
+        if (event.target === $('[data-folio-bag]')) { openBag(false); return; }
         var target = event.target.closest('button');
         if (!target) return;
         if (target.dataset.folioPrint !== undefined) { state.print = Number(target.dataset.folioPrint); render(); }
@@ -519,26 +522,27 @@ export function folioHtml(locale: Locale): string {
           var added = changeQuantity(found, 1);
           render();
           $('#folio-add-status').textContent = added ? data.added : data.limitReached;
-          window.setTimeout(function () { openBag(true); }, 230);
-        } else if (target.hasAttribute('data-folio-bag-open')) openBag(true);
+          window.setTimeout(function () { openBag(true, target); }, 230);
+        } else if (target.hasAttribute('data-folio-bag-open')) openBag(true, target);
         else if (target.hasAttribute('data-folio-bag-close')) openBag(false);
         else if (target.dataset.folioQty !== undefined) {
           var row = state.bag[Number(target.dataset.folioQty)];
           if (row) {
-            var keepFocus = document.activeElement === target;
             changeQuantity(row, Number(target.dataset.delta));
             render();
-            if (keepFocus) {
-              var selector = '[data-folio-qty="' + target.dataset.folioQty + '"][data-delta="' + target.dataset.delta + '"]';
-              $(selector).focus({ preventScroll: true });
-            }
+            var selector = '[data-folio-qty="' + target.dataset.folioQty + '"][data-delta="' + target.dataset.delta + '"]';
+            $(selector).focus({ preventScroll: true });
           }
         } else if (target.dataset.folioRemove !== undefined) {
-          state.bag.splice(Number(target.dataset.folioRemove), 1);
+          var removeIndex = Number(target.dataset.folioRemove);
+          state.bag.splice(removeIndex, 1);
           state.note = data.bagHint;
           render();
+          var nextRemove = state.bag.length ? $('[data-folio-remove="' + Math.min(removeIndex, state.bag.length - 1) + '"]') : null;
+          (nextRemove || $('[data-folio-bag-close]')).focus();
         } else if (target.hasAttribute('data-folio-clear')) {
           state.bag = []; state.note = data.bagHint; render();
+          $('[data-folio-bag-close]').focus();
         } else if (target.hasAttribute('data-folio-checkout')) {
           state.note = data.checkoutNote; render();
         }

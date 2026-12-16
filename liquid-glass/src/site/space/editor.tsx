@@ -294,10 +294,10 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
       const work=Object.fromEntries([...Object.keys(blank),'code','rights','price','included'].map(key=>[key,body[key as keyof typeof body]]))
       const result=await api<Saved>('/api/studio',{action:submit?'submit':'save',id,version:saved?.version,work,cover,coverStatus,confirmFree},account)
       if(!mounted.current||location.hash!==route)return
-      rescue.clear()
+      const clean=sequence===revision.current
+      rescue.saved(result.id,clean)
       commit(result)
       rememberCode(form.code)
-      const clean=sequence===revision.current
       if(clean){
         mark(false);setCover(undefined);suggest(false);share(false)
       }
@@ -355,7 +355,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
       <p>{l.restoreText}</p>
       {rescue.recovery.form.title&&<p className="wl-paths">{rescue.recovery.form.title}</p>}
       <footer>
-        <GlassButton type="button" size="sm" onClick={()=>rescue.clear(false)}>{l.dropDraft}</GlassButton>
+        <GlassButton type="button" size="sm" onClick={()=>rescue.clear()}>{l.dropDraft}</GlassButton>
         <GlassButton type="button" size="sm" onClick={recover}>{l.restore}</GlassButton>
       </footer>
     </Dialog>}

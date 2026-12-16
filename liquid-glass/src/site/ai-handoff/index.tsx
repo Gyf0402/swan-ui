@@ -64,7 +64,7 @@ function Control(props:AgentMenuProps) {
     timer.current=window.setTimeout(()=>say(''),2100)
   }
   async function start(anchor:HTMLButtonElement,quick:boolean,initialFocus?:PanelProps['initialFocus']){
-    if(busy) return
+    if(pending) return
     if(current){show(undefined);return}
     say('');wait(true)
     try{
