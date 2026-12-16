@@ -27,12 +27,22 @@ function ownsLocation(pathname: string, section: SearchSection) {
 }
 
 function acceptsHandoff(source: SearchSection, section: SearchSection, search: Record<string, unknown>) {
-  // The only deliberate free-text hand-off today is "all submissions" from
-  // /sites to the creator gallery. Keep this narrow: a token belonging to a
-  // swapped route must never be adopted while React is finishing navigation.
-  if (section !== 'community' || source !== 'sites') return false
-  return ['item', 'tab', 'collection', 'challenge', 'feature', 'album', 'page', 'author', 'origin']
-    .every(key => search[key] === undefined)
+  // Only accept deliberate free-text hand-offs ("all submissions" from /sites to
+  // /community, and cross-area "view all" links between /components and
+  // /inspiration). Keep this narrow: a token belonging to a swapped route must
+  // never be adopted while React is finishing navigation.
+  if (section === 'community' && source === 'sites') {
+    return ['item', 'tab', 'collection', 'challenge', 'feature', 'album', 'page', 'author', 'origin']
+      .every(key => search[key] === undefined)
+  }
+  if (section === 'inspiration' && source === 'components') {
+    return ['page', 'platform'].every(key => search[key] === undefined)
+  }
+  if (section === 'components' && source === 'inspiration') {
+    return ['page', 'group', 'category', 'sort', 'preview', 'stack', 'effect', 'license']
+      .every(key => search[key] === undefined)
+  }
+  return false
 }
 
 export function readLocalSearch(state: LocalState): string | undefined {
