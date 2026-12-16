@@ -3,7 +3,7 @@ import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSe
 import { segmentKeys } from '../controls/segment-keys'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { SwanSelect } from '@/site/controls/choice'
-import { PACKAGE_MANAGERS, localizedPath, type Locale } from '../i18n'
+import { PACKAGE_MANAGERS, dashboardPath, type Locale } from '../i18n'
 import {
   AccountImportError,
   loadAccountBatch,
@@ -1608,7 +1608,7 @@ export function AiStudio({ locale }: { locale: Locale }) {
                     <p role="status">{accountT.signedOut}</p>
                     <ImportActions label={accountT.title}>
                       <GlassButtonGroupItem asChild>
-                        <a className="text-kind-improved" href={localizedPath('/dashboard', locale)}>{accountT.signIn}</a>
+                        <a className="text-kind-improved" href={dashboardPath(locale)}>{accountT.signIn}</a>
                       </GlassButtonGroupItem>
                       <GlassButtonGroupSeparator/>
                       <GlassButtonGroupItem onClick={() => void openAccount()}>
