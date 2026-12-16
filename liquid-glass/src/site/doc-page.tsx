@@ -434,7 +434,8 @@ export function Toc({ items, locale, after }: { items: { id: string; label: stri
 
 // ── Article ──
 
-const meta = 'text-muted-foreground hover:text-foreground px-2.5! font-medium! text-[12px]!'
+const metaGroup = 'max-w-full bg-surface text-foreground'
+const meta = 'h-auto! min-h-7 min-w-min! shrink! self-stretch whitespace-normal text-center text-muted-foreground hover:text-foreground px-2.5! font-medium! text-[12px]!'
 
 /** Copies the page's Markdown (the same file agents read) to the clipboard. */
 function CopyPage({ page, locale }: { page: DocPage; locale: Locale }) {
@@ -451,7 +452,7 @@ function CopyPage({ page, locale }: { page: DocPage; locale: Locale }) {
   }
   return (
     <>
-      <GlassButtonGroup size="sm" tempo="quick" aria-label={t.copyPage} className="bg-surface text-foreground">
+      <GlassButtonGroup size="sm" tempo="quick" aria-label={t.copyPage} className={metaGroup}>
         <GlassButtonGroupItem onClick={copy} className={meta}>
           <span aria-hidden className="icon-swap">
             <HugeiconsIcon icon={CopyIcon} data-shown={!done} />
@@ -516,7 +517,7 @@ export function DocArticle({ page, locale }: { page: DocPage; locale: Locale }) 
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <CopyPage key={markdownPath(page, locale)} page={page} locale={locale} />
             {page.group === 'components' && (
-              <GlassButtonGroup size="sm" tempo="quick" aria-label={page.title[locale]} className="bg-surface text-foreground">
+              <GlassButtonGroup size="sm" tempo="quick" aria-label={page.title[locale]} className={metaGroup}>
               {CATALOG.includes(page) && <>
                 <GlassButtonGroupItem asChild className={meta}>
                   <Link to="/{-$locale}/components/$slug" params={{ locale: localeParam(locale), slug: page.slug }}>
