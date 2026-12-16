@@ -65,6 +65,19 @@ test('内置 glass 与 community 组件支持 btn、按鈕、denglu 及五语代
   }
 })
 
+test('内置组件的导出名、原始描述和签名均可检索，并服从来源与发布状态筛选', () => {
+  const { catalog, hide } = builtInCatalog()
+  const queries = ['glassactionbutton', '异步操作', 'async', 'btn async', 'melts in for good']
+  const matches = (q, source) => idsOf(catalog.search({ q, source })).includes('action-button')
+
+  for (const q of queries) {
+    assert.ok(matches(q, 'glass'), `应命中 action-button：${q}`)
+    assert.equal(matches(q, 'community'), false)
+  }
+  hide('action-button')
+  for (const q of queries) assert.equal(matches(q, 'glass'), false)
+})
+
 test('短词有明确词边界，不因无关描述子串产生大量误命中', () => {
   const { catalog } = builtInCatalog()
 
