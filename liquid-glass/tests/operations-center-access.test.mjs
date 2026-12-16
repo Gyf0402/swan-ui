@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { ROLE_CATALOG } from '../../prototype/src/ops-roles.mjs'
 import {
   canHandleQueue,
   canOpenQueue,
@@ -8,47 +9,7 @@ import {
 
 const ROLES = {
   owner: { owner: true, permissions: ['*'] },
-  reviewer: {
-    owner: false,
-    permissions: [
-      'dashboard.read',
-      'analytics.read',
-      'content.read',
-      'review.read',
-      'review.decide',
-      'trust.manage',
-      'quality.read',
-      'quality.note',
-      'quality.manage',
-      'recommend.read',
-    ],
-  },
-  support: {
-    owner: false,
-    permissions: [
-      'dashboard.read',
-      'analytics.read',
-      'support.read',
-      'support.manage',
-      'quality.read',
-      'quality.note',
-    ],
-  },
-  auditor: {
-    owner: false,
-    permissions: [
-      'dashboard.read',
-      'analytics.read',
-      'audit.read',
-      'content.read',
-      'review.read',
-      'quality.read',
-      'recommend.read',
-      'support.read',
-      'finance.read',
-      'roles.read',
-    ],
-  },
+  ...Object.fromEntries(ROLE_CATALOG.map(({ id, permissions }) => [id, { owner: false, permissions }])),
 }
 
 const makeQueue = (counts = {}) => [
@@ -82,6 +43,20 @@ test('空队列下：站长可回退浏览候选池，审核员/客服/只读不
   assert.equal(auditorPlan.top, null)
   assert.equal(auditorPlan.primaryAction, null)
   assert.equal(auditorPlan.readOnly, true)
+})
+
+test('只读标识不依赖服务端返回哪些队列，财务角色没有财务队列时也不会被误标', () => {
+  for (const role of ['owner', 'editor', 'reviewer', 'support', 'finance', 'auditor']) {
+    assert.equal(resolveTodayPlan([], 0, 0, ROLES[role]).readOnly, role === 'auditor', role)
+  }
+  const queue = makeQueue({ works: 2, worksLate: 1 })
+  const plan = resolveTodayPlan(queue, 2, 1, ROLES.finance)
+  assert.equal(plan.readOnly, false)
+  assert.equal(plan.actionableTotal, 0)
+  assert.equal(plan.actionableLate, 0)
+  assert.equal(plan.primaryAction, null)
+  assert.equal(plan.items.some(row => row.canOpen), false)
+  assert.equal(resolveTodayPlan(queue, 2, 1, ROLES.auditor).readOnly, true)
 })
 
 test('混合队列下：各角色保留全站总数，同时按优先级跳过无权队列并区分可处理项', () => {

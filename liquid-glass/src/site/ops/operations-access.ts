@@ -74,7 +74,10 @@ export function resolveTodayPlan(
   const canEditContent = hasOpsPermission(access, 'content.edit')
   const canOpenSupport = hasOpsPermission(access, 'support.read')
   const canOpenReview = hasOpsPermission(access, 'review.read')
-  const readOnly = !items.some(row => row.canHandle) && !canEditContent
+  // /today only includes the finance queues for owners in demo mode.
+  const readOnly = !canEditContent && !Object.values(QUEUE_PERMISSIONS).some(
+    ({ handle }) => hasOpsPermission(access, handle),
+  )
 
   const primaryAction = top
     ? { href: top.href, label: '去处理' }

@@ -13,7 +13,7 @@ import { collection, entryPath } from '../collection/catalog'
 import { request } from './api'
 import { Activity, Devices, SwanPanel, type Event } from './details'
 import { fmt, pathFor, Performance, type Scope, type Day, type Totals } from './chart'
-import { buildAnalyticsCsv, resolveAnalyticsScope } from './analytics-scope'
+import { buildAnalyticsCsv, resolveAnalyticsResult, watchAnalyticsRequest, type AnalyticsResult } from './analytics-scope'
 import './analytics.css'
 
 type Ranking = Totals & {path:string; series:number[]; daily:Day[]; prior:Scope['prior']}
@@ -114,20 +114,15 @@ function Pages({stats,detail,active,choose}:{
 export const Analytics=memo(function Analytics({days,period,detail,refresh,owner,permissions}:{
   days:string;period:(v:string)=>void; detail:boolean; refresh:number;owner:boolean;permissions?:string[]
 }) {
-  const [overview,set]=useState<Overview>()
+  const [result,set]=useState<AnalyticsResult<Overview>>()
   const [active,choose]=useState<string>()
-  const [error,fail]=useState('')
   const [retry,again]=useState(0)
-  useEffect(()=>{
-    let ok=true
-    fail('')
-    request<Overview>('/api/admin/overview?days='+days).then(data=>{if(ok)set(data)}).catch(err=>{if(ok)fail(err.message)})
-    return ()=>{ok=false}
-  },[days,refresh,retry])
-  const stats=overview?.stats
-  const resolved=useMemo(()=>resolveAnalyticsScope(stats,active,days,names,!!error),[stats,active,days,error])
-  const {item,scope,pending,missing,canExport,label:name}=resolved
-  const periodScope=scope??stats
+  // Each visit to a period needs its own successful response, even for 7 → 30 → 7.
+  const query=useMemo(()=>({days,refresh,retry}),[days,refresh,retry])
+  useEffect(()=>watchAnalyticsRequest(query,request<Overview>('/api/admin/overview?days='+query.days),set),[query])
+  const resolved=useMemo(()=>resolveAnalyticsResult(query,result,active,names),[query,result,active])
+  const {overview,error,item,scope,pending,missing,canExport,label:name}=resolved
+  const periodScope=scope??overview?.stats
   function change(path?:string) {
     if(path && !detail) window.location.hash='analytics'
     choose(path)

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildAnalyticsCsv, resolveAnalyticsScope } from '../src/site/ops/analytics-scope.ts'
+import {
+  buildAnalyticsCsv, resolveAnalyticsResult, resolveAnalyticsScope, watchAnalyticsRequest,
+} from '../src/site/ops/analytics-scope.ts'
 
 function makeDays(count, lastViews = 0, lastMobile = 0) {
   return Array.from({ length: count }, (_, idx) => {
@@ -77,4 +79,76 @@ test('加载中或请求失败时禁止导出 CSV', () => {
   }
   assert.equal(resolveAnalyticsScope(undefined, undefined, '7', names).canExport, false)
   assert.equal(resolveAnalyticsScope(stats7, undefined, '7', names, true).canExport, false)
+})
+
+function overview(days, views) {
+  return { stats: {
+    series: makeDays(days, views + 100),
+    top: [{ path: '/sites', daily: makeDays(days, views) }],
+  } }
+}
+
+function analyticsRequests() {
+  let query, result, cleanup
+  return {
+    start(days, refresh = 0, retry = 0) {
+      cleanup?.()
+      query = { days, refresh, retry }
+      const response = Promise.withResolvers()
+      cleanup = watchAnalyticsRequest(query, response.promise, value => { result = value })
+      return response
+    },
+    view: active => resolveAnalyticsResult(query, result, active, names),
+  }
+}
+
+test('7 → 30 → 7 等待新请求成功才可导出单页或全站，迟到的 30 天响应不能覆盖新数据', async () => {
+  const { start, view } = analyticsRequests()
+  const first = start('7')
+  first.resolve(overview(7, 1))
+  await first.promise
+  assert.equal(view('/sites').canExport, true)
+  const slow = start('30')
+  assert.equal(view('/sites').canExport, false)
+  const latest = start('7')
+  assert.equal(view('/sites').pending, true)
+  assert.equal(view('/sites').canExport, false)
+  assert.equal(view().canExport, false)
+  assert.equal(view('/components').missing, false)
+
+  latest.resolve(overview(7, 9))
+  await latest.promise
+  const page = view('/sites')
+  assert.equal(page.canExport, true)
+  assert.ok(buildAnalyticsCsv(page.scope, page.label).content.endsWith('2026-12-07,9,9,9,0'))
+  assert.equal(view().scope.series.at(-1).views, 109)
+  slow.resolve(overview(30, 30))
+  await slow.promise
+  assert.equal(view('/sites').scope.series.at(-1).views, 9)
+  assert.equal(view('/sites').canExport, true)
+})
+
+test('同周期刷新失败、重试时禁用导出，重试成功后忽略更早的失败响应', async () => {
+  const { start, view } = analyticsRequests()
+  const first = start('7')
+  first.resolve(overview(7, 1))
+  await first.promise
+  const slow = start('7', 1)
+  assert.equal(view().canExport, false)
+  const failed = start('7', 2)
+  failed.reject(new Error('连接失败'))
+  await assert.rejects(failed.promise, /连接失败/)
+  assert.equal(view('/sites').error, '连接失败')
+  assert.equal(view('/sites').canExport, false)
+  const retry = start('7', 2, 1)
+  assert.equal(view('/sites').error, undefined)
+  assert.equal(view('/sites').pending, true)
+  assert.equal(view('/sites').canExport, false)
+  retry.resolve(overview(7, 12))
+  await retry.promise
+  slow.reject(new Error('超时'))
+  await assert.rejects(slow.promise, /超时/)
+  assert.equal(view('/sites').error, undefined)
+  assert.equal(view('/sites').canExport, true)
+  assert.equal(view('/sites').scope.series.at(-1).views, 12)
 })

@@ -13,6 +13,35 @@ export type AnalyticsStatsLike<R extends AnalyticsRankingLike = AnalyticsRanking
   top: R[]
 }
 
+export type AnalyticsQuery = { days: string; refresh: number; retry: number }
+export type AnalyticsResult<T> = { query: AnalyticsQuery; data?: T; error?: string }
+
+export function watchAnalyticsRequest<T>(
+  query: AnalyticsQuery,
+  response: Promise<T>,
+  publish: (result: AnalyticsResult<T>) => void,
+) {
+  let current = true
+  response.then(
+    data => { if (current) publish({ query, data }) },
+    error => { if (current) publish({ query, error: error.message }) },
+  )
+  return () => { current = false }
+}
+
+export function resolveAnalyticsResult<T extends { stats: AnalyticsStatsLike }>(
+  query: AnalyticsQuery,
+  result: AnalyticsResult<T> | undefined,
+  active: string | undefined,
+  names: Record<string, string>,
+) {
+  const loading = result?.query !== query
+  const overview = result?.data
+  const error = loading ? undefined : result.error
+  const resolved = resolveAnalyticsScope<T['stats']>(overview?.stats, active, query.days, names, !!error, loading)
+  return { ...resolved, overview, error }
+}
+
 export type ResolvedAnalyticsScope<
   S extends AnalyticsStatsLike<R>,
   R extends AnalyticsRankingLike,
@@ -34,9 +63,10 @@ export function resolveAnalyticsScope<
   days: string,
   names: Record<string, string>,
   hasError = false,
+  loading = false,
 ): ResolvedAnalyticsScope<S, S['top'][number]> {
   const expectedDays = Number(days)
-  const pending = !stats || stats.series.length !== expectedDays
+  const pending = loading || !stats || stats.series.length !== expectedDays
   const label = active ? (names[active] || active) : '全站'
   const item = (active ? stats?.top.find(row => row.path === active) : undefined) as S['top'][number] | undefined
   const missing = Boolean(active && stats && !pending && !item)
