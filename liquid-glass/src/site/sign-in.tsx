@@ -13,7 +13,6 @@ import { recoveryWords } from './space/recovery'
 import { copyFor } from './space/lex'
 import { termsVersion } from './space/policy-version'
 import { usePublication } from './publication'
-import { useWalkthrough } from './walkthrough'
 import { words } from './space/words'
 
 const copy = {
@@ -107,9 +106,8 @@ function responseIssue(status: number, error?: string): Issue {
 export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose: () => void; onSuccess?: (data: import('./account').Profile) => void }) {
   const t = copy[locale]
   const labels=copyFor(locale)
-  const demo=useWalkthrough()
   const [recover,help]=useState(false)
-  const { registration, inviteOnly } = usePublication()
+  const { registration, inviteOnly, demo } = usePublication()
   const id = useId()
   const [open, setOpen] = useState(false)
   const [register, setRegister] = useState(false)
@@ -259,7 +257,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
             <GlassButton type="submit" size="lg" material="tinted" tempo="quick" className="w-full bg-[#006de2] text-white dark:bg-[#0875e8]" disabled={pending || (register && !registration)}>
               {pending ? (register ? t.registering : t.loggingIn) : (register ? t.register : t.login)}
             </GlassButton>
-            {demo&&!register&&<GlassButton type="button" onClick={()=>void submit()} size="lg" disabled={pending} className="w-full">{words(locale).demo}</GlassButton>}
+            {demo&&!register&&<GlassButton type="button" onClick={()=>void submit()} size="lg" tint={0.88} disabled={pending} className="w-full">{words(locale).demo}</GlassButton>}
           </form>
           {(registration || register) && <div className="swan-sign-in-mode">
             {register ? t.hasAccount : t.newHere}

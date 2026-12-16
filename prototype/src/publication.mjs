@@ -22,7 +22,7 @@ const plainPath = path => path.replace(/^\/(?:en|ja|ko|tr)(?=\/|$)/, '') || '/'
 
 // The server only provides stores enabled by the deployment. The editor can
 // narrow those stores, never activate a private source from the dashboard.
-export function publication(ops, library, motion, studio) {
+export function publication(ops, library, motion, studio, demo = false) {
   let version, hidden, builtinIds, list, lastComponents, lastSites, lastVersion, byId
   const revision = () => {
     const next = ops.revision()
@@ -115,7 +115,7 @@ export function publication(ops, library, motion, studio) {
     library:filterIndex(library, '21st-'), motion:filterIndex(motion, 'ms-'),
     settings() {
       revision()
-      return {...ops.config(), revision:version, hidden:builtinIds}
+      return {...ops.config(), revision:version, hidden:builtinIds, demo:!!demo}
     },
     hiddenPath(path) {
       const id = routes.get(plainPath(path))
