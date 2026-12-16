@@ -131,8 +131,8 @@
 .sw-gallery .sw-card[data-id=button] { --sw-frame: 340px }
 .sw-gallery .sw-card:is([data-id=action-button], [data-id=button-group]) { --sw-frame: 352px }
 .sw-gallery .sw-card[data-id=tabs] { --sw-frame: 360px }
-.sw-gallery .sw-card:is([data-id=search], [data-id=input], [data-id=date-reel]) { --sw-frame: 400px }
-.sw-gallery .sw-card[data-id=accordion] { --sw-frame: 560px }
+.sw-gallery .sw-card:is([data-id=search], [data-id=input]) { --sw-frame: 400px }
+.sw-gallery .sw-card[data-id=accordion] { --sw-frame: 640px }
 .sw-gallery .sw-card:not([data-id=slide-to-confirm]) .sw-cover[data-kind=glass] .sw-sample {
   width: var(--sw-frame);
   height: calc(var(--sw-frame) * 0.625);
