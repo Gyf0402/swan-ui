@@ -15,7 +15,7 @@
 
 ## 提交前 · Checklist
 
-- [ ] 我已查重并协调分工，在 Issue 下评论认领，等账号列入 Assignees 后才动工。I checked for overlap, coordinated the work, commented to claim the issue and waited for assignment before starting.
+- [ ] 我已查重并协调分工，动工前已确认自己在 Issue 的 Assignees 名单中。I checked for overlap, agreed on roles and confirmed I was listed under Assignees before starting.
 - [ ] 我有权贡献这些内容，遵守适用许可并保留上游署名和来源。I have permission to contribute and preserved licenses, credits and sources.
 - [ ] 未提交真实账号、生产配置、数据库、未获许可的素材或生成包。I excluded real accounts, production settings, databases, unlicensed assets and builds.
 - [ ] 已列出运行的检查和未测项。涉及数据、权限或 API 时已说明兼容性和回退方案。I listed checks and gaps, plus compatibility and rollback plans for data, access or API changes.

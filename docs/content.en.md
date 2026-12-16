@@ -2,7 +2,7 @@
 
 # Edit Swan UI content
 
-For copy, translations, design notes and [external links](#suggest-an-external-link), follow the [contribution guide](../CONTRIBUTING.en.md). Check for duplicates and comment on the existing issue to claim it. If none exists, open one with the scope and acceptance criteria, then comment to claim it. Start work once a maintainer lists you under **Assignees**.
+For copy, translations, design notes and [external links](#suggest-an-external-link), follow the [contribution guide](../CONTRIBUTING.en.md). Check for duplicates. If there’s no match, open an issue with the scope and acceptance criteria. Comment with only `/claim` or `认领` on the open issue for automatic assignment. Start work as soon as you see your name under **Assignees**.
 
 ## Find the source file
 
