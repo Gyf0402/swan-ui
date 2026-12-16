@@ -21,25 +21,20 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   return [theme, setTheme]
 }
 
-/**
- * The switch in the header turns the theme behind a band, as glimm's "Toggle the theme" demo does
- * (glimm.dev/demos/theme, MIT): the page leans in towards the switch for 620 ms, all the way and
- * with no work to wait on (its `anticipate`), the theme changes, and a band comes down the screen
- * with the new theme behind it, the old one running into it under the band (`soft`) and the page a
- * little darker while it leans (`dusk`). It is the kit's own turn, `sweepPage`, with that demo's numbers in
- * place of the landing page's (`SWEEP`), and its two palettes: orange, red, purple and indigo on
- * the way to dark; teal, cyan, blue and indigo on the way to light (its `accentChain`, a cosine
- * fitted to the four colours run through OKLCH).
- */
+// Keep the Liquid Glass UI band and both glimm theme palettes (glimm.dev/demos/theme, MIT).
+// The switch only needs a short pull around the pressed control. The home page
+// keeps its full-length transition, with its own timing and materials.
 const TURN = {
   // The band of that demo, not the wave the kit's other turns cross the screen with.
   look: 'band' as const,
-  gather: 620,
-  hold: 1,
-  strike: 1,
-  snap: 440,
-  release: 220,
-  run: 2700,
+  gather: 64,
+  hold: 0.35,
+  strike: 0.35,
+  snap: 56,
+  release: 155,
+  run: 500,
+  ramp: 65,
+  rippleRun: 320,
   tight: 28,
   curve: 0.12,
   alpha: 1.1,
@@ -57,21 +52,21 @@ const PALETTE = {
 
 /** The kit's turn, fetched when the switch is first reached for (not every page has the kit loaded). */
 const sweep = () => import('@/components/liquid-glass/glass-sweep')
-export const warmTheme = () => void sweep().catch(() => {})
+const canSweep = () => !document.hidden && typeof document.startViewTransition === 'function' &&
+  !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const warmTheme = () => { if (canSweep()) void sweep().catch(() => {}) }
 
 /**
  * Turns the theme from a control that was pressed. Where no turn can play (reduced motion, no
  * WebGL, no view transitions, one already on the screen) the theme is set at once, as before.
  */
 export function turnTheme(t: Theme, control: Element) {
+  if (!canSweep()) return setTheme(t)
   sweep().then(
     ({ sweepFrom, sweepPage }) => {
-      // (The whole reach of a lean, not one cut short of the band above the header: the lean is
-      // kept under that band by `above`, and lasts too briefly to matter to it otherwise.)
-      // The page leans in towards the switch itself, as in glimm's demo (`center` gives its
-      // middle), not towards the top of the screen its band comes from.
-      const { at, keep, above } = sweepFrom(control, 'center')
-      const played = sweepPage({ at, keep, above, from: 'top', colors: null, tune: { ...TURN, palette: PALETTE[t] }, work: Promise.resolve(), change: () => setTheme(t) })
+      if (!control.isConnected || !canSweep()) return setTheme(t)
+      const { at, keep, above, span } = sweepFrom(control, 'center')
+      const played = sweepPage({ at, keep, above, span: Math.min(span ?? 190, 210), from: 'top', colors: null, tune: { ...TURN, palette: PALETTE[t] }, work: Promise.resolve(), change: () => setTheme(t) })
       if (!played) setTheme(t)
     },
     () => setTheme(t),

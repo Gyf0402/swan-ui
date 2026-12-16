@@ -342,7 +342,8 @@ export function projectBoards(ctx, options = {}) {
 
   function normalisePositions(boardIdValue, table) {
     const column = table === 'sections' ? 'ops.project_board_sections' : 'ops.project_board_items'
-    const records = rows(`SELECT rowid AS rid FROM ${column} WHERE board=? ORDER BY position,added,rowid`, boardIdValue)
+    const timeCol = table === 'sections' ? 'created' : 'added'
+    const records = rows(`SELECT rowid AS rid FROM ${column} WHERE board=? ORDER BY position,${timeCol},rowid`, boardIdValue)
     records.forEach((row, index) => run(`UPDATE ${column} SET position=? WHERE rowid=?`, index, row.rid))
   }
 

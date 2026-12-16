@@ -8,6 +8,7 @@ Swan UI development updates by date, followed by the Liquid Glass UI release his
 
 **Improved**
 
+- Related actions now share Liquid Glass controls. The theme changes sooner, and glass cards use light or dark preview images until you open the live demo.
 - Narrow results by stack, motion and licence. Change the card density, adjust the order of related works or bring back hidden items.
 - Project boards, AI Studio and the editor now pair resource lists with previews. Navigation and common actions have been updated across accounts, community collections and the admin area.
 - Open the editor in full screen. Upload and crop your avatar and cover, follow feedback conversations, and see sales, fees and demo payouts separately.

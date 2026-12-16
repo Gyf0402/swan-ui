@@ -213,17 +213,26 @@ test('健康中心 · 关键依赖异常会聚合失败并能识别阈值、版�
   assert.equal(tiny.dependencies.checks.find(item => item.id === 'preview-health').rate, 1)
 })
 
-test('健康中心 · 探针超时、异常内容与路由均不会泄漏或阻塞', async t => {
-  const folder = await workspace(t, 'swan-health-timeout-')
-  const dataDir = join(folder, 'data')
-  await mkdir(dataDir)
+// Keep unrelated filesystem latency out of timing and threshold assertions.
+// The readiness and inventory integration tests above and below use real files.
+const isolatedDataProbes = {
+  sqliteWritable: async () => true,
+  dataFiles: async () => ({ core: [true, true], imported: [false, false] }),
+}
+
+test('健康中心 · 探针超时、异常内容与路由均不会泄漏或阻塞', { timeout: 5000 }, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const started = Promise.withResolvers()
   const secret = 'password=TOKEN_NEVER_SHOWN user@example.com ' + ['', 'home', 'private', 'secret'].join('/')
   const center = createHealthCenter({
-    dataDir,
     thresholds: { probeTimeoutMs: 30 },
     probes: {
+      ...isolatedDataProbes,
       ready: async () => { throw new Error(secret) },
-      storage: () => new Promise(() => {}),
+      storage: signal => {
+        started.resolve(signal)
+        return new Promise(() => {})
+      },
       inventory: async () => ({ bytes: 10, files: 1, directories: 1, skipped: 0, truncated: false }),
       backup: async () => { throw new Error(secret) },
       retention: async () => ({ lastRetentionAt: null }),
@@ -232,9 +241,13 @@ test('健康中心 · 探针超时、异常内容与路由均不会泄漏或阻�
     },
     alertRoutes: [{ type: 'webhook', url: 'https://hooks.invalid/' + 'opaque-route' }],
   })
-  const start = Date.now()
-  const report = await center.report()
-  assert.ok(Date.now() - start < 1000)
+  const pending = center.report()
+  const signal = await started.promise
+  t.mock.timers.tick(29)
+  assert.equal(signal.aborted, false)
+  t.mock.timers.tick(1)
+  assert.equal(signal.aborted, true)
+  const report = await pending
   assert.equal(report.status, 'fail')
   assert.equal(healthHttpStatus(report), 503)
   const checks = Object.fromEntries([...report.readiness.checks, ...report.dependencies.checks].map(item => [item.id, item]))
@@ -251,20 +264,16 @@ test('健康中心 · 探针超时、异常内容与路由均不会泄漏或阻�
   }
 })
 
-test('健康中心 · 磁盘、备份、留存、上游与预览阈值边界', async t => {
-  const folder = await workspace(t, 'swan-health-limits-')
-  const dataDir = join(folder, 'data')
-  await mkdir(dataDir)
-  for (const name of ['swan.db', 'ops.db']) await writeFile(join(dataDir, name), 'fixture')
+test('健康中心 · 磁盘、备份、留存、上游与预览阈值边界', async () => {
   const now = Date.parse('2026-12-15T04:00:00.000Z')
   const run = async overrides => {
     const center = createHealthCenter({
-      dataDir,
       now: () => now,
       thresholds: { probeTimeoutMs: 1000, backupWarnAgeHours: 24, backupFailAgeHours: 48, retentionWarnAgeHours: 24, retentionFailAgeHours: 48, previewMinSample: 100 },
       ready: async () => true,
       probes: {
         ...healthyProbes(now),
+        ...isolatedDataProbes,
         ...overrides,
       },
     })
@@ -274,6 +283,7 @@ test('健康中心 · 磁盘、备份、留存、上游与预览阈值边界', a
   const low = await run({ storage: async () => ({ freeBytes: 2 * GiB, totalBytes: 20 * GiB }) })
   assert.equal(item(low, 'disk-space').status, 'warn')
   assert.equal(item(low, 'disk-space').code, 'disk_low')
+  assert.deepEqual(low.alerts.map(alert => alert.id), ['disk-space'])
   assert.equal(low.status, 'warn')
   assert.equal(healthHttpStatus(low), 200)
   assert.equal(healthHttpStatus(low, { failOnWarn: true }), 503)
@@ -364,6 +374,49 @@ test('健康中心 · 内置清单、预览目录和留存标记以文件事实�
   assert.equal(item('preview-health').reasons.runtime, 1)
   assert.equal(item('data-files').importedPresent, 0)
   assert.ok(!JSON.stringify(report).includes(folder))
+})
+
+test('健康中心 · 损坏备份清单不会触发 probe_error，且与正常备份共存时结果符合预期', async t => {
+  const folder = await workspace(t, 'swan-health-corrupt-backup-')
+  const dataDir = join(folder, 'data')
+  const backupRoot = join(folder, 'backups')
+  const brokenDir = join(backupRoot, 'batch-broken')
+  const validDir = join(backupRoot, 'batch-valid')
+  await mkdir(dataDir, { recursive: true })
+  await mkdir(brokenDir, { recursive: true })
+  await mkdir(validDir, { recursive: true })
+  await writeFile(join(brokenDir, 'backup-manifest.json'), '{not-valid-json')
+  const now = Date.now()
+  await writeFile(join(validDir, 'backup-manifest.json'), JSON.stringify({
+    format: 'swan-full-v1',
+    batch: '22222222-2222-4222-8222-222222222222',
+    created: new Date(now + 60_000).toISOString(),
+    pairedManifestSha256: 'a'.repeat(64),
+    files: {
+      'swan.db': { present: true, sha256: 'b'.repeat(64) },
+      'ops.db': { present: true, sha256: 'c'.repeat(64) },
+      'library.db': { present: false, path: null, sha256: null },
+      'motion.db': { present: false, path: null, sha256: null },
+    },
+  }))
+  const center = createHealthCenter({
+    dataDir,
+    backupRoot,
+    now: () => now + 120_000,
+    ready: async () => true,
+  })
+  const mixed = await center.report()
+  const mixedBackup = mixed.dependencies.checks.find(check => check.id === 'backup')
+  assert.notEqual(mixedBackup.code, 'probe_error')
+  assert.equal(mixedBackup.code, 'backup_fresh')
+  assert.equal(mixedBackup.full, true)
+
+  // Only corrupt manifest present: degrades to backup_invalid instead of crashing.
+  await writeFile(join(validDir, 'backup-manifest.json'), '{also-broken')
+  const onlyBroken = await center.report()
+  const brokenBackup = onlyBroken.dependencies.checks.find(check => check.id === 'backup')
+  assert.notEqual(brokenBackup.code, 'probe_error')
+  assert.equal(brokenBackup.code, 'backup_invalid')
 })
 
 async function backupFixture(t) {

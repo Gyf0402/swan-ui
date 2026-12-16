@@ -1,4 +1,4 @@
-import { LANGUAGE_NAMES } from './i18n'
+import { LANGUAGE_NAMES } from './i18n.ts'
 
 /** Keep each label alongside its counterparts. Code, release versions and package names stay literal. */
 export function interfaceCopy(locale: 'zh' | 'ko' | 'ja') {
@@ -13,9 +13,26 @@ export function interfaceCopy(locale: 'zh' | 'ko' | 'ja') {
       llms: t('供语言模型读取的纯文本', '언어 모델용 텍스트', '言語モデル向けのテキスト'),
     },
     lang: { label: t('语言', '언어', '言語'), ...LANGUAGE_NAMES },
+    typography: {
+      label: t('字体与字号', '글꼴 및 크기', 'フォントとサイズ'),
+      font: t('字体', '글꼴', 'フォント'),
+      size: t('字号', '글자 크기', '文字サイズ'),
+      fonts: {
+        default: t('默认', '기본', '標準'),
+        system: t('系统无衬线', '시스템 산세리프', 'システムゴシック'),
+        serif: t('衬线阅读', '세리프', 'セリフ'),
+        mono: t('等宽字体', '고정폭', '等幅'),
+      },
+      sizes: {
+        compact: t('紧凑', '작게', 'コンパクト'),
+        default: t('标准', '보통', '標準'),
+        comfortable: t('宽松', '크게', 'ゆったり'),
+      },
+    },
     theme: { label: t('切换主题', '테마 전환', 'テーマを切り替え'), light: t('浅色', '라이트', 'ライト'), dark: t('深色', '다크', 'ダーク') },
     code: {
       copy: t('复制', '복사', 'コピー'), copied: t('已复制', '복사됨', 'コピーしました'),
+      copyFailed: t('复制失败', '복사 실패', 'コピーに失敗しました'),
       preview: t('预览', '미리보기', 'プレビュー'), code: t('代码', '코드', 'コード'),
       packageManager: t('包管理器', '패키지 관리자', 'パッケージマネージャー'), example: t('示例', '예제', '使用例'),
     },
@@ -28,6 +45,8 @@ export function interfaceCopy(locale: 'zh' | 'ko' | 'ja') {
       install: t('安装', '설치', 'インストール'), manualLink: t('也可以手动复制文件', '파일 직접 복사하기', 'ファイルを手動でコピーする'),
       noDeps: t('无依赖', '의존성 없음', '依存関係なし'), copyPage: t('复制本页', '페이지 복사', 'ページをコピー'),
       copied: t('已复制', '복사됨', 'コピー済み'), markdown: 'Markdown', source: t('源码', '소스', 'ソース'),
+      copyFailed: t('复制失败，请打开 Markdown 手动复制。', '복사하지 못했습니다. Markdown을 열어 직접 복사하세요.', 'コピーできませんでした。Markdown を開いて手動でコピーしてください。'),
+      markdownFailed: t('页面内容加载失败，请重试。', '페이지 내용을 불러오지 못했습니다. 다시 시도하세요.', 'ページの内容を読み込めませんでした。もう一度お試しください。'),
       prev: t('上一页', '이전', '前へ'), next: t('下一页', '다음', '次へ'), prop: t('属性', '속성', 'プロパティ'),
       type: t('类型', '타입', '型'), default: t('默认值', '기본값', '初期値'),
       use: t('适用场景', '권장 용도', '適した用途'), avoid: t('不适用场景', '피해야 할 용도', '適さない用途'),

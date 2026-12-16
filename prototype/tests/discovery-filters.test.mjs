@@ -3,12 +3,13 @@ import test from 'node:test'
 import {declaredDetails,flag,hasFlag} from '../../liquid-glass/src/site/collection/search-meta.ts'
 import {
   activeDiscoveryFilters,availableDiscoveryFilters,encodeDiscoveryFilters,factOptions,factsOf,filterDiscovery,
-  licenseKey,matchesDiscovery,parseDiscoveryFilters,sameDiscoveryFilters,toggleDiscoveryValue,
+  licenseKey,matchesDiscovery,parseDiscoveryFilters,relaxOrder,sameDiscoveryFilters,suggestFilterRelaxation,toggleDiscoveryValue,
 } from '../../liquid-glass/src/site/collection/search-filters.ts'
+import {buildGrid} from '../../liquid-glass/src/site/collection/grid.ts'
 import {
   applyRecommendationControls,defaultRecommendationPreferences,parseRecommendationPreferences,tightenPreferences,
 } from '../../liquid-glass/src/site/collection/search-preferences.ts'
-import {filterLabels} from '../../liquid-glass/src/site/collection/search-filter-labels.ts'
+import {filterLabels,formatRelaxSuggestion} from '../../liquid-glass/src/site/collection/search-filter-labels.ts'
 import {indexCreators,searchCatalog,snapshotDocument} from '../../liquid-glass/src/site/collection/search-catalog.ts'
 import {collection} from '../../liquid-glass/src/site/collection/catalog.ts'
 import {buildRelatedIndex} from '../src/recommendations.mjs'
@@ -145,7 +146,161 @@ test('五种语言的高级筛选文案没有分隔符残留，每个筛选项�
       assert.ok(value.length>0,locale)
       assert.ok(!value.includes('|'),locale+' '+value)
     }
-    for(const key of ['advanced','open','close','stack','effect','license','experiment','clear','react','next','tailwind','html','vue','motion','gsap','three','mit','apache','cc0','ccby','reference','unreported','other'])
+    for(const key of ['advanced','open','close','stack','effect','license','experiment','clear','relax','relaxOne','react','next','tailwind','html','vue','motion','gsap','three','mit','apache','cc0','ccby','reference','unreported','other'])
       assert.ok(text[key],locale+' '+key)
+    const one=formatRelaxSuggestion(locale,'GSAP',1)
+    const many=formatRelaxSuggestion(locale,'GSAP',3)
+    for(const line of [one,many]){
+      assert.ok(line.includes('GSAP'),locale+' '+line)
+      assert.ok(!line.includes('{name}')&&!line.includes('{n}')&&!line.includes('|'),locale+' '+line)
+    }
+    assert.ok(one.includes('1'),locale+' '+one)
+    assert.ok(many.includes('3'),locale+' '+many)
   }
+  assert.equal(formatRelaxSuggestion('en','GSAP',1),'Remove “GSAP” to see 1 result')
+  assert.equal(formatRelaxSuggestion('en','GSAP',3),'Remove “GSAP” to see 3 results')
+  assert.equal(formatRelaxSuggestion('zh','动效与渲染',3),'移除「动效与渲染」可看到 3 个结果')
+})
+
+test('搜索无结果时的放宽建议：有解稳定选一项且数量与点击后一致，无解与统计不完整不提示',()=>{
+  const snapWith=(id,title,category,image)=>({kind:'snapshot',id,slug:id,title:{zh:title,en:title,ko:title,ja:title,tr:title},
+    info:{id,title,category,author:'author',tags:[],image,count:1},document:snapshotDocument({id,title,category,author:'author',tags:[],image,count:1})})
+  const bits=new Map([
+    ['s-react-mit-1',declaredDetails('MIT',['react'])],
+    ['s-react-mit-2',declaredDetails('MIT',['react'])],
+    ['s-react-mit-3',declaredDetails('MIT',['react'])],
+    ['s-vue-gsap-button',declaredDetails('MIT',['vue','gsap'])],
+    ['s-vue-three-card',declaredDetails('Apache-2.0',['vue','three'])],
+    ['s-nopreview-1',declaredDetails('MIT',['react'])],
+  ])
+  const entries=[
+    snapWith('s-react-mit-1','Glass button 1','buttons',true),
+    snapWith('s-react-mit-2','Glass button 2','buttons',true),
+    snapWith('s-react-mit-3','Glass button 3','buttons',true),
+    snapWith('s-vue-gsap-button','Vue gsap button','buttons',true),
+    snapWith('s-vue-three-card','Vue three card','cards',true),
+    snapWith('s-nopreview-1','Plain form','forms',false),
+    work('creator-html-1','component',{category:'buttons',license:'MIT',format:'html'}),
+  ]
+  const applyTarget=(state,target)=>({
+    ...state,
+    group:target==='group'?'all':state.group,
+    category:target==='category'?undefined:state.category,
+    preview:target==='preview'?false:state.preview,
+    discovery:target==='effect'||target==='license'||target==='stack'?{...state.discovery,[target]:[]}:state.discovery,
+  })
+  const actualCount=(state,list=entries,factMap=bits)=>{
+    const base=buildGrid(list,state.group,state.category,'featured',[],[],true,state.preview).filtered
+    return activeDiscoveryFilters(state.discovery)>0?filterDiscovery(base,state.discovery,factMap).rows.length:base.length
+  }
+
+  // 1. 多项可选时按释放结果数最多优先，且数量与实际过滤一致
+  const multi={
+    query:'button',entries,group:'all',category:'buttons',preview:false,
+    discovery:{stack:['react'],effect:['gsap'],license:['mit']},facts:bits,complete:true,
+  }
+  assert.equal(actualCount(multi),0)
+  const picked=suggestFilterRelaxation(multi)
+  assert.deepEqual(picked,{target:'effect',count:3})
+  assert.equal(actualCount(applyTarget(multi,picked.target)),picked.count)
+
+  // 2. 释放结果数相同时按 relaxOrder 稳定打破平局，不受条目顺序影响
+  const tied={
+    query:'button',entries,group:'all',category:'buttons',preview:false,
+    discovery:{stack:['html'],effect:['gsap'],license:['mit']},facts:bits,complete:true,
+  }
+  assert.equal(actualCount(tied),0)
+  const tieA=suggestFilterRelaxation(tied)
+  const tieB=suggestFilterRelaxation({...tied,entries:[...entries].reverse()})
+  assert.deepEqual(tieA,{target:'effect',count:1})
+  assert.deepEqual(tieB,tieA)
+  assert.ok(relaxOrder.indexOf('effect')<relaxOrder.indexOf('stack'))
+  assert.equal(actualCount(applyTarget(tied,tieA.target)),tieA.count)
+
+  // 3. 多值组（effect: gsap + three）移除整组后计数与实际一致
+  const multiValue={
+    query:'button',entries,group:'all',category:'buttons',preview:false,
+    discovery:{stack:['react'],effect:['gsap','three'],license:['mit']},facts:bits,complete:true,
+  }
+  const multiPick=suggestFilterRelaxation(multiValue)
+  assert.deepEqual(multiPick,{target:'effect',count:3})
+  assert.equal(actualCount(applyTarget(multiValue,multiPick.target)),multiPick.count)
+
+  // 4. 仅预览筛选挡住结果时建议移除 preview；同时开启 preview 时不建议会连带清空 preview 的 group
+  const previewBlocked={
+    query:'form',entries,group:'21st',category:'forms',preview:true,
+    discovery:{stack:[],effect:[],license:[]},facts:bits,complete:true,
+  }
+  const previewPick=suggestFilterRelaxation(previewBlocked)
+  assert.deepEqual(previewPick,{target:'preview',count:1})
+  assert.equal(actualCount(applyTarget(previewBlocked,previewPick.target)),previewPick.count)
+
+  const previewNoSingle={
+    query:'form',entries:[work('creator-only-form','component',{category:'forms',license:'MIT',format:'html'})],
+    group:'21st',category:'forms',preview:true,
+    discovery:{stack:[],effect:[],license:[]},facts:bits,complete:true,
+  }
+  assert.equal(suggestFilterRelaxation(previewNoSingle),null)
+
+  // 5. 分类（category）与来源（group）放宽：含仅放宽来源有解、放宽分类仍无解的用例
+  const categoryBlocked={
+    query:'card',entries,group:'creator',category:'cards',preview:false,
+    discovery:{stack:[],effect:[],license:[]},facts:bits,complete:true,
+  }
+  const categoryPick=suggestFilterRelaxation(categoryBlocked)
+  assert.deepEqual(categoryPick,{target:'category',count:1})
+  assert.equal(actualCount(applyTarget(categoryBlocked,categoryPick.target)),categoryPick.count)
+
+  const onlyGroupEntries=[snapWith('s-card-only','Card only','cards',true)]
+  const onlyGroupSolves={
+    query:'card',entries:onlyGroupEntries,group:'creator',category:'cards',preview:false,
+    discovery:{stack:[],effect:[],license:[]},facts:bits,complete:true,
+  }
+  assert.equal(actualCount(onlyGroupSolves,onlyGroupEntries),0)
+  assert.equal(actualCount(applyTarget(onlyGroupSolves,'category'),onlyGroupEntries),0)
+  const onlyGroupPick=suggestFilterRelaxation(onlyGroupSolves)
+  assert.deepEqual(onlyGroupPick,{target:'group',count:1})
+  assert.equal(actualCount(applyTarget(onlyGroupSolves,onlyGroupPick.target),onlyGroupEntries),onlyGroupPick.count)
+
+  // 6. 无解：空关键词、空命中、任意单项移除仍为 0，以及当前已有结果时均返回 null
+  assert.equal(suggestFilterRelaxation({...multi,query:''}),null)
+  assert.equal(suggestFilterRelaxation({...multi,query:'   '}),null)
+  assert.equal(suggestFilterRelaxation({...multi,entries:[]}),null)
+  assert.equal(suggestFilterRelaxation({
+    query:'form',entries,group:'creator',category:'forms',preview:false,
+    discovery:{stack:['vue'],effect:['three'],license:[]},facts:bits,complete:true,
+  }),null)
+  assert.equal(suggestFilterRelaxation({
+    query:'button',entries,group:'all',category:'buttons',preview:false,
+    discovery:{stack:['react'],effect:[],license:['mit']},facts:bits,complete:true,
+  }),null)
+
+  // 7. 统计不完整 / 加载中 / 资源访问失败 / 以图搜图（complete: false）时不返回猜测数字
+  assert.equal(suggestFilterRelaxation({...multi,complete:false}),null)
+  assert.equal(suggestFilterRelaxation({...previewBlocked,complete:false}),null)
+
+  // 8. 视觉详情接口返回 200 但省略了过期快照条目时，必须隐藏建议避免误报数量
+  const sameNameSnapshots=[
+    snapWith('s-same-react','Pulse Button','buttons',true),
+    snapWith('s-same-vue-gsap','Pulse Button','buttons',true),
+    snapWith('s-same-react-gsap-stale','Pulse Button','buttons',true),
+  ]
+  const partialFactMap=new Map([
+    ['s-same-react',declaredDetails('MIT',['react'])],
+    ['s-same-vue-gsap',declaredDetails('MIT',['vue','gsap'])],
+    // 第三条 s-same-react-gsap-stale（实际为 React + GSAP）因过期被视觉索引省略，未出现在 200 响应中
+  ])
+  const staleSnapshotState={
+    query:'Pulse Button',entries:sameNameSnapshots,group:'all',category:undefined,preview:false,
+    discovery:{stack:['react'],effect:['gsap'],license:[]},facts:partialFactMap,complete:true,
+  }
+  assert.equal(actualCount(staleSnapshotState,sameNameSnapshots,partialFactMap),0)
+  assert.equal(suggestFilterRelaxation(staleSnapshotState),null)
+  // 补齐第三条快照详情后，React + GSAP 实际命中 1 条，不会误报放宽建议
+  const completeFactMap=new Map([
+    ...partialFactMap,
+    ['s-same-react-gsap-stale',declaredDetails('MIT',['react','gsap'])],
+  ])
+  assert.equal(actualCount(staleSnapshotState,sameNameSnapshots,completeFactMap),1)
+  assert.equal(suggestFilterRelaxation({...staleSnapshotState,facts:completeFactMap}),null)
 })

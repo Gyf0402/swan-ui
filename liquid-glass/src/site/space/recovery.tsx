@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { GlassLayer, GlassSwap } from '@/components/liquid-glass'
 import type { Locale } from '../i18n'
 import { api } from './model'
 import { words } from './words'
 import { copyFor } from './lex'
 import { Dialog } from './preview'
-import { Action, Row, fields, useTask } from './portal'
+import { Action, DialogActions, PortalInput, Row, fields, useTask } from './portal'
 import './recovery.css'
 
 const messages = {
@@ -40,17 +39,6 @@ export const recoveryWords=(locale:Locale)=>{
 }
 
 type Backup={issued:number|null;expiry:number|null;authorized:number|null}
-// A native dialog occupies a separate layer. Use glass surfaces so its actions
-// cannot join or refract buttons that happen to line up behind the backdrop.
-export function SecurityButton({disabled,click,children,primary=false}:{
-  disabled:boolean;click?:()=>void;children:string;primary?:boolean
-}){
-  return <button data-glass-host="" type={click?'button':'submit'} disabled={disabled} onClick={click}
-    className={`sc-control ${primary?'uc-primary':'sc-secondary'}`}>
-    <GlassLayer material="tinted" swell={false}/>
-    <GlassSwap>{children}</GlassSwap>
-  </button>
-}
 type KeyRecord={key:string;expiry:number}
 type Props={locale:Locale;account:string;detail:Backup;reload:()=>void;inbox?:string}
 export function BackupKey({locale,account,detail,reload,inbox}:Props){
@@ -71,14 +59,15 @@ export function BackupKey({locale,account,detail,reload,inbox}:Props){
       <Action plain click={()=>open('issue')}>{detail.expiry?c.manage:c.generate}</Action>
     </Row>
     {mode&&<Dialog title={mode==='issue'?c.key:c.revoke} onClose={close}>
-      {record?<div className="sp-form sc-issued">
+      {record?<div className="sp-form sc-backup sc-issued">
         <p>{c.store}</p><code>{record.key}</code>
         <p>{c.expires} {fmt(record.expiry)}</p>{message}
-        <footer><SecurityButton disabled={busy} click={()=>void run(async()=>{
-          await navigator.clipboard.writeText(record.key)
-          copy(true)
-        })}>{copied?c.copied:c.copy}</SecurityButton><SecurityButton primary disabled={busy} click={close}>{c.saved}</SecurityButton></footer>
-      </div>:<form className="sp-form" onSubmit={e=>{
+        <footer><DialogActions label={c.key} disabled={busy} primary={c.saved} onPrimary={close}
+          secondary={copied?c.copied:c.copy} onSecondary={()=>void run(async()=>{
+            await navigator.clipboard.writeText(record.key)
+            copy(true)
+          })}/></footer>
+      </div>:<form className="sp-form sc-backup" onSubmit={e=>{
         const {password}=fields(e)
         void run(async()=>{
           if(mode==='issue')show(await api<KeyRecord>('/api/account',{action:'recoveryKey',password},account))
@@ -89,12 +78,12 @@ export function BackupKey({locale,account,detail,reload,inbox}:Props){
         })
       }}>
         <p>{mode==='issue'?c.warning:c.confirmRevoke}</p>
-        <label>{t.current}<input required name="password" type="password" autoComplete="current-password" maxLength={128}/></label>
+        <label>{t.current}<PortalInput required name="password" type="password" autoComplete="current-password" maxLength={128}/></label>
         {message}
         <footer>
           {detail.expiry&&mode==='issue'&&<button type="button" disabled={busy} className="sp-link sp-bad" onClick={()=>{clear();open('revoke')}}>{c.revoke}</button>}
-          <SecurityButton disabled={busy} click={close}>{w.cancel}</SecurityButton>
-          <SecurityButton primary disabled={busy}>{mode==='revoke'?c.revoke:detail.expiry?c.replace:c.generate}</SecurityButton>
+          <DialogActions label={c.key} disabled={busy} secondary={w.cancel} onSecondary={close}
+            primary={mode==='revoke'?c.revoke:detail.expiry?c.replace:c.generate} danger={mode==='revoke'}/>
         </footer>
       </form>}
     </Dialog>}

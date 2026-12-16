@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { GlassTabs,GlassButton } from '@/components/liquid-glass'
 import type { Area, EventName } from '../event-types'
 import { useData } from '../space/model'
@@ -13,6 +13,7 @@ const events={found:'搜索命中',empty:'搜索无结果',open:'打开资源',f
   related_view:'相关推荐展示',related_open:'相关推荐点击',fresh_view:'近期新作展示',fresh_open:'近期新作点击'}
 const titles={search:'搜索表现',copy:'复制使用',open:'内容点击'} as const
 const series={search:['found','empty'],copy:['copy','prompt','setup'],open:['open','feature','share','recommend']} as const
+const options=Object.entries(titles).map(([value,label])=>({value,label}))
 const fmt=(v:number)=>v.toLocaleString('zh-CN')
 function csv(data:Data){
   const text=['日期,栏目,操作,次数',...data.rows.map(row=>[row.day,areas[row.area],events[row.event],row.n].join(','))].join('\r\n')
@@ -23,12 +24,22 @@ function csv(data:Data){
   setTimeout(()=>URL.revokeObjectURL(anchor.href),1000)
 }
 
-export function Engagement({days,refresh}:{days:string;refresh:number}){
+export const Engagement=memo(function Engagement({days,refresh}:{days:string;refresh:number}){
   const {data,failed,retry}=useData<Data>('/api/admin/engagement?days='+days,refresh)
   const [tab,set]=useState<keyof typeof series>('search')
-  if(!data)return <section className="ops-box oe-report">{failed?<button onClick={retry}>未能读取使用数据，点击重试</button>:'读取使用数据…'}</section>
+  const counts=useMemo(()=>{
+    const totals:Partial<Record<EventName,number>>={}
+    const groups:Partial<Record<Area,typeof totals>>={}
+    for(const {event,area,n} of data?.rows??[]){
+      const group:typeof totals=(groups[area] ??= {})
+      group[event]=(group[event]??0)+n
+      totals[event]=(totals[event]??0)+n
+    }
+    return {groups,totals}
+  },[data])
+  if(!data)return <section className="ops-box oe-report" role="status">{failed?<GlassButton size="sm" onClick={retry}>未能读取使用数据，点击重试</GlassButton>:'读取使用数据…'}</section>
   const kinds=series[tab]
-  const count=(event:EventName,area?:Area)=>data.rows.reduce((n,r)=>n+((!area||area===r.area)&&event===r.event?r.n:0),0)
+  const count=(event:EventName,area?:Area)=>(area?counts.groups[area]:counts.totals)?.[event]??0
   const group=(area?:Area)=>kinds.map(k=>count(k,area))
   const blocks=(Object.keys(areas) as Area[]).map(area=>({area,values:group(area)}))
     .map(r=>({...r,total:r.values.reduce((a,b)=>a+b,0)})).filter(r=>r.total).sort((a,b)=>b.total-a.total)
@@ -40,7 +51,7 @@ export function Engagement({days,refresh}:{days:string;refresh:number}){
       {!data.enabled&&<p>统计已暂停，以下为历史记录。</p>}
     </div>
       <GlassTabs aria-label="内容使用类型" size="sm" value={tab} onValueChange={v=>set(v as keyof typeof series)}
-        options={Object.entries(titles).map(([value,label])=>({value,label}))}/>
+        options={options}/>
       <GlassButton disabled={!data.rows.length} size="sm" onClick={()=>csv(data)} icon={<Icon name="upload" size={15}/>}>导出明细</GlassButton>
     </header>
     {!total?<p className="oe-empty" role="status">本期暂无{titles[tab]}记录</p>:<div className="oe-body">
@@ -66,4 +77,4 @@ export function Engagement({days,refresh}:{days:string;refresh:number}){
       '仅计剪贴板写入成功的次数，不读取剪贴板，不代表项目实际采用。':'统计资源卡片、精选入口、推荐入口的点击及专题分享链接复制。'}
       按次数汇总，不按人数去重。</footer>
   </section>
-}
+})

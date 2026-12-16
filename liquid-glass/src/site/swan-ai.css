@@ -10,7 +10,7 @@
   padding:clamp(30px,4.2vw,56px) clamp(16px,4vw,52px) 60px;
 }
 .sai-header, .sai-title, .sai-state, .sai-header nav, .sai-header a,
-.sai-section-heading, .sai-config-footer, .sai-back, .sai-pages, .sai-error {
+.sai-section-heading, .sai-config-footer, .sai-back, .sai-error {
   display:flex;
   align-items:center;
   gap:12px;
@@ -30,7 +30,7 @@
 .sai-header p { margin-top:10px; font-size:14px; line-height:1.6; color:var(--muted-foreground); text-wrap:pretty }
 .sai-state { gap:6px; font-size:12px; color:var(--muted-foreground) }
 .sai-header nav { flex-wrap:wrap; gap:0 20px }
-.sai-header a, .sai-try a, .sai-cli {
+.sai-header a, .sai-try a {
   display:inline-flex;
   gap:5px;
   align-items:center;
@@ -40,7 +40,7 @@
   font-weight:520;
   cursor:pointer;
 }
-.sai-header a > svg, .sai-try a > svg, .sai-targets a > svg { flex:none; color:var(--muted-foreground) }
+.sai-header a > svg, .sai-targets a > svg { flex:none; color:var(--muted-foreground) }
 
 .sai-catalog { position:relative }
 .sai-columns, .sai-flow {
@@ -74,7 +74,7 @@
 }
 .sai-tag { font-size:12px }
 .sai-total { font-family:var(--font-sans); font-size:14px }
-.sai-debug.sn-button { flex:none; min-height:32px; padding:6px 9px; gap:5px }
+.sai-debug { padding-inline:11px; gap:5px }
 
 /* A single config surface keeps the selected editor beside its exact snippet. */
 .sai-setup { container:sai-connect / inline-size }
@@ -103,7 +103,16 @@
   line-height:1.55;
   overflow-wrap:anywhere;
 }
-.sai-config-actions { display:flex; flex:none }
+.sai-config-actions { display:flex; margin-left:auto; max-width:100%; min-width:0 }
+.sai-config-actions > button {
+  min-height:28px;
+  height:auto;
+  padding-block:5px;
+  flex-shrink:1;
+  min-width:0;
+  white-space:normal;
+  text-wrap:balance;
+}
 .sai-hint, .sai-example, .sai-flow p {
   font-size:14px;
   color:var(--muted-foreground);
@@ -112,12 +121,10 @@
 }
 .sai-hint { margin:14px 0 0; font-size:13px }
 .sai-hint span { display:block; margin-top:5px; color:var(--kind-fixed) }
-.sai-cli { min-width:0; text-align:start; color:var(--kind-improved) }
-.sai-cli svg { flex:none }
 .sai-setup h3 { font-size:17px; font-weight:600; letter-spacing:-.015em; margin:28px 0 12px }
 .sai-example { display:flex; align-items:flex-start; gap:12px; padding-left:14px; border-left:2px solid var(--border-strong) }
 .sai-example p { flex:1; min-width:0 }
-.sai-example > button { flex:none; margin-top:-4px; cursor:pointer }
+.sai-example > button { flex:none; min-width:30px; min-height:30px; margin-top:-4px; cursor:pointer }
 @container sai-connect (max-width:405px) {
   .sai-tabs { padding:10px; min-height:56px }
   .sai-tabs [role=radio] { padding-inline:5px; font-size:12px }
@@ -132,18 +139,16 @@
   .sai-tag { display:inline-block; margin-left:6px }
   .sai-config pre { min-height:96px }
   .sai-config-footer { gap:8px; min-height:62px }
-  .sai-config-actions > button { padding-inline:11px }
-  .sai-cli { font-size:12px }
+  .sai-config-actions > button { padding-inline:8px; font-size:12px }
 }
 @container sai-connect (max-width:290px) {
   .sai-tabs [role=radio] { padding-inline:3px }
   .sai-section-heading { gap:6px }
   .sai-section-heading h2 { font-size:17px }
-  .sai-debug.sn-button { padding-inline:5px; font-size:12px }
+  .sai-debug { padding-inline:7px; font-size:12px }
   .sai-config-footer { padding-inline:10px }
-  .sai-config-actions > button { padding-inline:8px }
-  .sai-cli { text-wrap:balance }
-  .sai-cli:lang(tr) svg { display:none }
+  .sai-config-actions > button { padding-inline:6px }
+  .sai-config-actions svg { display:none }
 }
 
 .sai-directory { --sai-row:66px }
@@ -169,18 +174,19 @@
 .sai-sources button > span:nth-child(2) { min-width:0; overflow-wrap:anywhere }
 .sai-sources strong, .sai-results strong { display:block; font-size:14px; font-weight:570; line-height:1.45; letter-spacing:-.01em }
 .sai-directory small { display:block; margin-top:3px; font-size:12px; line-height:1.5; color:var(--muted-foreground) }
-.sai-count, .sai-back span { margin-left:auto; font-size:13px; font-variant-numeric:tabular-nums; color:var(--muted-foreground) }
+.sai-count, .sai-back > span { margin-left:auto; font-size:13px; font-variant-numeric:tabular-nums; color:var(--muted-foreground) }
 .sai-sources button > svg { flex:none; color:var(--muted-foreground) }
-.sai-back, .sai-pages { padding-top:10px; font-size:13px; color:var(--muted-foreground) }
-.sai-back .sn-button, .sai-pages .sn-button { min-height:32px; gap:5px; padding:6px 10px }
-.sai-back .sn-button { flex:none; margin-left:-10px }
+.sai-back { padding-top:10px; font-size:13px; color:var(--muted-foreground) }
+.sai-back button { padding-inline:10px; gap:5px }
 .sai-back strong { min-width:0; color:var(--foreground); font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.sai-pages span { font-variant-numeric:tabular-nums; white-space:nowrap }
+.sai-pages { display:flex; width:fit-content; max-width:100%; margin:12px auto 0 }
+.sai-pages > span { font-variant-numeric:tabular-nums }
 .sai-results > div { gap:4px }
 .sai-results a { flex:1; min-width:0; margin-right:6px }
 .sai-results strong, .sai-results small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .sai-results p { padding:24px 0; font-size:14px; color:var(--muted-foreground) }
 .sai-results > button { margin:18px 0 }
+.sai-results > div > :is(.ai-result-copy,.ai-result-save) { width:34px; height:34px; color:var(--muted-foreground) }
 .sai-results .ai-result-save[data-state=saved] { color:var(--kind-new) }
 .sai-results .ai-result-save[data-state=failed] { color:var(--kind-removed) }
 .sai-columns-failed { visibility:hidden; pointer-events:none }
@@ -210,7 +216,15 @@
   flex-wrap:wrap;
   margin-top:20px;
 }
-.sai-try a { min-height:36px; font-family:var(--font-mono) }
+.sai-try { container:sai-try / inline-size }
+.sai-try a { font-family:var(--font-mono) }
+@container sai-try (max-width:330px) {
+  .sai-try .ah-split > :is(.ah-copy,a) { padding-inline:8px; font-size:12px; gap:4px }
+}
+@container sai-try (max-width:275px) {
+  .sai-try .ah-split > :is(.ah-copy,a) { padding-inline:5px }
+  .sai-try .ah-split > :is(.ah-copy,a) svg { display:none }
+}
 .sai-links {
   display:grid;
   align-content:start;
@@ -289,8 +303,9 @@
   .sai-header p { margin-top:12px }
   .sai-section-heading { margin-bottom:12px }
   .sai-section-heading h2, .sai-flow h2 { font-size:18px }
-  .sai-sources button, .sai-source-skeleton, .sai-back, .sai-pages { gap:8px }
-  .sai-back .sn-button, .sai-pages .sn-button { padding-inline:8px }
+  .sai-sources button, .sai-source-skeleton, .sai-back { gap:8px }
+  .sai-back button, .sai-pages > :is(button,span) { padding-inline:8px }
+  .sai-pages > button, .sai-config-actions > button { min-height:36px }
   .sai-links { gap:12px }
   .sai-links h3 { font-size:12px }
   .sai-targets a { min-height:39px; font-size:13px; gap:6px }
@@ -305,9 +320,9 @@
   .sai-skeleton-actions i:last-child { padding-inline:37px; font-size:12px }
 }
 @media (hover:hover) {
+  .sai-results > div > :is(.ai-result-copy,.ai-result-save):enabled:hover { background:var(--muted); color:var(--foreground) }
   .sai-header a:hover, .sai-sources button:hover strong, .sai-results a:hover strong,
-  .sai-try a:hover, .sai-targets a:hover { color:var(--kind-improved) }
-  .sai-cli:hover { text-decoration:underline; text-underline-offset:3px }
+  .sai-targets a:hover { color:var(--kind-improved) }
   .sai-targets a:hover > svg { opacity:1 }
 }
 @media (prefers-reduced-motion:no-preference) {

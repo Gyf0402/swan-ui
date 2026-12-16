@@ -78,6 +78,8 @@
   width: min(42%, 340px);
 }
 .or-team-tools [data-glass-host]:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px }
+.or-icon-btn { width:34px; height:34px; padding:0 }
+.or-icon-btn svg { width:17px; height:17px }
 .or-members { width: 100%; table-layout: fixed; text-align: start; font-size: var(--text-ui) }
 .or-members :is(th, td) {
   padding: 12px 10px;
@@ -116,8 +118,7 @@
 .or-unset,
 .or-readonly { color: var(--muted-foreground) }
 .or-member-status[data-warning=true] { color: var(--kind-fixed) }
-.or-member-action .sn-button,
-.or-pagination .sn-button { min-height: 32px; padding: 5px 12px }
+.or-member-action .sn-button { min-height: 32px; padding: 5px 12px }
 .or-pagination { justify-content: flex-end; border-top: 1px solid var(--border); font-size: var(--text-ui); padding-block: 14px }
 .or-loading,
 .or-empty,
@@ -193,8 +194,7 @@
   .or-self-row span { grid-row: 2; grid-column: 2 / -1 }
   .or-metrics { gap: 4px 8px }
   .or-metrics span + span::before { margin-inline-end: 8px }
-  .or-pagination { gap: 6px; justify-content: space-between }
-  .or-pagination .sn-button { padding-inline: 8px; gap: 4px }
+  .or-pagination { justify-content: center }
 }
 
 /* Permission editor: only the list scrolls. The current member and save consequences stay explicit. */

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { dashboardPath, localizedPath, type Locale } from '../i18n'
 import { useAccount } from '../account'
 import { api, useData, type Work } from './model'
@@ -6,7 +7,7 @@ import { copyFor } from './lex'
 import { words } from './words'
 import { Dialog } from './preview'
 import { Icon } from './controls'
-import { Action, State, fields, money, shortDate, useTask, type Area } from './portal'
+import { Action, DialogActions, PortalInput, State, fields, money, shortDate, useTask, type Area } from './portal'
 import { Income } from './income'
 import { incomeWords, yuan, type Statement } from './income-model'
 import './wallet.css'
@@ -103,7 +104,7 @@ function useCheckout({locale,account,refresh}:Checkout){
       <div className="wallet-code">
         <label htmlFor={couponId}>{x.coupon}</label>
         <div>
-          <input className="sn-field" id={couponId} value={couponInput} maxLength={24} autoComplete="off" placeholder="SWAN10"
+          <PortalInput id={couponId} value={couponInput} maxLength={24} autoComplete="off" placeholder="SWAN10"
             disabled={busy} onChange={event=>setCouponInput(event.target.value.toUpperCase())}
             onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing&&canApply){event.preventDefault();applyCoupon()}}}/>
           <Action plain disabled={!canApply} click={applyCoupon}>{x.apply}</Action>
@@ -121,8 +122,8 @@ function useCheckout({locale,account,refresh}:Checkout){
       <p className="wallet-note" role="note"><Icon name="wallet" size={16}/>{x.demoPay}</p>
       {message}
       <footer>
-        <Action plain disabled={busy} click={()=>finish('cancel')}>{w.cancel}</Action>
-        <Action disabled={busy} click={()=>finish('pay')}>{t.pay}</Action>
+        <DialogActions label={t.buy} disabled={busy} secondary={w.cancel} onSecondary={()=>finish('cancel')}
+          primary={t.pay} onPrimary={()=>finish('pay')}/>
       </footer>
     </div>
   </Dialog>:message
@@ -217,11 +218,12 @@ export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
   </div>
   return <div className={'sp-stack swan-wallet'+(income?' earn':'')}>
     {income?<Income data={data} locale={locale} finance={x.finance} message={!payout&&message} actions={
-      data.certified?<><button type="button" disabled={busy||b.withdrawable<=0} onClick={()=>beginPayout('full')}>
-        <Icon name="out" size={15}/>{label.full}
-      </button>
-      <button type="button" disabled={busy||b.withdrawable<=0} onClick={()=>beginPayout('custom')}>{x.customPayout}</button></>:
-      <a href="#profile">{t.badgeApply}<Icon name="out" size={14}/></a>
+      data.certified?<GlassButtonGroup aria-label={label.payout} disabled={busy||b.withdrawable<=0} className="sp-group bg-white">
+        <GlassButtonGroupItem onClick={()=>beginPayout('full')}><Icon name="out" size={15}/>{label.full}</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem onClick={()=>beginPayout('custom')}>{x.customPayout}</GlassButtonGroupItem>
+      </GlassButtonGroup>:
+      <GlassButton asChild material="tinted" className="bg-white"><a href="#profile">{t.badgeApply}<Icon name="out" size={14}/></a></GlassButton>
     }/>:<section className="sn-panel wallet-membership">
       <div className="wallet-pro">
         <div>
@@ -232,16 +234,20 @@ export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
           <p>{t.memberHelp}</p>
           <p className="wallet-note"><Icon name="wallet" size={15}/>{t.demo}{sharedOffer&&<span>{offerText}</span>}</p>
         </div>
-        {plans.length>0&&<div className="sp-plans">{plans.map(plan=>{
+        {plans.length>0&&<GlassButtonGroup aria-label="Swan Pro" orientation="vertical" disabled={checkout.busy}
+          className="sp-plans bg-surface text-foreground">{plans.map((plan,index)=>{
           const kind=change(plan),days=settings.plans?.[plan]?.days||(plan==='monthly'?30:365)
-          return <button key={plan} type="button" disabled={checkout.busy} data-primary={plan===preferred} onClick={()=>checkout.create(plan,true)}>
-            <span>{planLabel(locale,plan,days)}
-              {!sharedOffer&&discounted.includes(plan)&&<small>{offerText}</small>}
-            </span>
-            <strong>{money(settings[plan])}</strong>
-            <span className="wallet-plan-action">{planAction(locale,kind)}<Icon name="out" size={13}/></span>
-          </button>
-        })}</div>}
+          return <Fragment key={plan}>
+            {index>0&&<GlassButtonGroupSeparator/>}
+            <GlassButtonGroupItem data-primary={plan===preferred} onClick={()=>checkout.create(plan,true)}>
+              <span>{planLabel(locale,plan,days)}
+                {!sharedOffer&&discounted.includes(plan)&&<small>{offerText}</small>}
+              </span>
+              <strong>{money(settings[plan])}</strong>
+              <span className="wallet-plan-action">{planAction(locale,kind)}<Icon name="out" size={13}/></span>
+            </GlassButtonGroupItem>
+          </Fragment>
+        })}</GlassButtonGroup>}
       </div>
       <dl className="sp-numbers sn-rail">
         <div><dt>{x.spent}</dt><dd>{money(data.spending?.spent||0)}</dd></div>
@@ -253,7 +259,7 @@ export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
     {!income&&!refund&&!payout&&message}
     {income?<section className="wallet-offer">
       <div><h3>{t.offer}</h3><p>{t.editor} {money(settings.min)} – {money(settings.max)}</p></div>
-      <a className="sn-button" href={data.certified?'#new':'#profile'}>{data.certified?w.newWork:t.badgeApply}<Icon name="out" size={14}/></a>
+      <GlassButton asChild size="sm"><a href={data.certified?'#new':'#profile'}>{data.certified?w.newWork:t.badgeApply}<Icon name="out" size={14}/></a></GlassButton>
     </section>:null}
     {!income&&<section className="sp-box wallet-history wallet-orders"><h3>{t.purchases}</h3>
       {orders.length?orders.map(o=><div className="sp-row wallet-entry" key={o.id}>
@@ -262,23 +268,23 @@ export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
         <span className="wallet-state" data-state={o.state}>{t[o.state]}</span>
         <div className="sn-actions">
           {o.state==='pending'&&<>
-            <button type="button" className="sn-button sn-quiet" disabled={busy} onClick={()=>act({action:'cancel',id:o.id})}>{w.cancel}</button>
-            <button type="button" className="sn-button" disabled={checkout.busy} onClick={()=>checkout.select(o)}>{t.pay}</button>
+            <GlassButtonGroupItem disabled={busy} onClick={()=>act({action:'cancel',id:o.id})}>{w.cancel}</GlassButtonGroupItem>
+            <GlassButtonGroupItem disabled={checkout.busy} onClick={()=>checkout.select(o)}>{t.pay}</GlassButtonGroupItem>
           </>}
-          {(o.state==='paid'||o.state==='refunding')&&o.kind==='component'&&<a className="sn-button sn-quiet" href={localizedPath('/community?item='+o.sku,locale)}>{t.go}<Icon name="out" size={13}/></a>}
-          {o.state==='paid'&&!o.refused&&o.price>o.refunded&&<button type="button" className="sn-button" onClick={()=>{clear();choose(o)}}>{t.refund}</button>}
+          {(o.state==='paid'||o.state==='refunding')&&o.kind==='component'&&<a className="sp-link" href={localizedPath('/community?item='+o.sku,locale)}>{t.go}<Icon name="out" size={13}/></a>}
+          {o.state==='paid'&&!o.refused&&o.price>o.refunded&&<GlassButtonGroupItem onClick={()=>{clear();choose(o)}}>{t.refund}</GlassButtonGroupItem>}
         </div>
       </div>):empty}
     </section>}
     {refund&&<Dialog title={t.refund} onClose={closeRefund}><form className="sp-form wallet-form" onSubmit={event=>{const v=fields(event);act({...v,action:'refund',id:refund.id,amount:Math.round(Number(v.amount)*100)})}}>
       <div className="wallet-item"><b>{itemName(refund,locale)}</b><span>{x.refundable} {money(refundable)}</span></div>
       <label>{x.refundAmount}
-        <input className="sn-field" name="amount" type="number" required min="0.01" max={(refundable/100).toFixed(2)} step="0.01" defaultValue={(refundable/100).toFixed(2)}/>
+        <PortalInput name="amount" type="number" required min="0.01" max={(refundable/100).toFixed(2)} step="0.01" defaultValue={(refundable/100).toFixed(2)}/>
       </label>
       <label>{t.note}<textarea className="sn-field" name="note" required maxLength={320}/></label>
       <p>{refundNotice[locale][refund.kind==='plan'?'plan':'component']} {x.demoRefund}</p>
       {message}
-      <footer><Action disabled={busy} plain click={closeRefund}>{w.cancel}</Action><Action disabled={busy}>{t.send}</Action></footer>
+      <footer><DialogActions label={t.refund} disabled={busy} secondary={w.cancel} onSecondary={closeRefund} primary={t.send}/></footer>
     </form></Dialog>}
     {payout&&<Dialog title={payout==='full'?label.full:x.customPayout} onClose={closePayout}><form className="sp-form wallet-form earn-form" onSubmit={event=>{
       const v=fields(event)
@@ -286,7 +292,7 @@ export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
     }}>
       <div className="wallet-item"><b>{label.available}</b><strong>{yuan(b.withdrawable)}</strong></div>
       <label>{x.amount}
-        <input className="sn-field" name="amount" type="number" required min={(minimum/100).toFixed(2)} max={(b.withdrawable/100).toFixed(2)}
+        <PortalInput name="amount" type="number" required min={(minimum/100).toFixed(2)} max={(b.withdrawable/100).toFixed(2)}
           readOnly={payout==='full'} step="0.01" defaultValue={(b.withdrawable/100).toFixed(2)}
           onChange={e=>request(Math.round(e.currentTarget.valueAsNumber*100))}/>
       </label>
@@ -294,10 +300,11 @@ export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
         <span>{label.min} {yuan(minimum)}</span>
         <span>{label.after} <b>{requested>=minimum&&requested<=b.withdrawable?yuan(b.withdrawable-requested):'—'}</b></span>
       </div>
-      <label>{x.note}<input className="sn-field" name="note" maxLength={160}/></label>
+      <label>{x.note}<PortalInput name="note" maxLength={160}/></label>
       <p>{x.demoRefund}</p>
       {message}
-      <footer><Action disabled={busy} plain click={closePayout}>{w.cancel}</Action><Action disabled={busy||b.withdrawable<=0||!(requested>=minimum&&requested<=b.withdrawable)}>{t.settle}</Action></footer>
+      <footer><DialogActions label={label.payout} disabled={busy} secondary={w.cancel} onSecondary={closePayout} primary={t.settle}
+        primaryDisabled={b.withdrawable<=0||!(requested>=minimum&&requested<=b.withdrawable)}/></footer>
     </form></Dialog>}
   </div>
 }

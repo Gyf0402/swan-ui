@@ -1,11 +1,11 @@
 import { SwanSelect } from '@/site/controls/choice'
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowLeft02Icon, ArrowRight02Icon, ArrowUpRight01Icon, CopyIcon, Search01Icon } from '@hugeicons/core-free-icons'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { aiLabels } from './ai-labels'
 import { rawFile, readerPages, readingFile, type ReaderPage } from './ai-pages'
@@ -18,6 +18,7 @@ import './ai-reader.css'
 
 type Part = {title:string; body:string; index:number}
 type Props = {locale:Locale; doc:ReaderPage}
+const searchOptics = {shadow:.5,shadowOffset:.7,shadowSoftness:2.6}
 
 // A hash in a shell example is a comment. Only split on Markdown headings
 // outside fenced code so examples and prop tables remain intact.
@@ -59,8 +60,9 @@ const RichText = memo(function RichText({text,locale}: {text:string;locale:Local
   return <div className="air-text"><Markdown skipHtml components={render} remarkPlugins={[remarkGfm]}>{text}</Markdown></div>
 })
 
-function Book({text,locale,doc}: Props & {text:string}) {
-  const t=aiLabels(locale)
+const Book = memo(function Book({text,locale,doc}: Props & {text:string}) {
+  const t=useMemo(()=>aiLabels(locale),[locale])
+  const l=useMemo(()=>labels(locale),[locale])
   const words=UI[locale].docs
   const book=doc==='llms-full'
   const [query,setQuery]=useState('')
@@ -70,23 +72,38 @@ function Book({text,locale,doc}: Props & {text:string}) {
   const chapter=useLocation({select:l=>Number((l.search as {chapter?:unknown}).chapter) || 0})
   const parts=useMemo(()=>splitDocument(text,book),[text,book])
   const current=book ? parts[chapter] ?? parts[0] : parts[0]
-  const items=book ? parts : parts.slice(1)
+  const items=useMemo(()=>book ? parts : parts.slice(1),[book,parts])
   const selected=book ? current?.index : active
-  const visible=items.filter(p=>(p.title+' '+p.body).toLowerCase().includes(query.trim().toLowerCase()))
+  const searchText=useMemo(()=>items.map(p=>(p.title+' '+p.body).toLowerCase()),[items])
+  const term=query.trim().toLowerCase()
+  const visible=useMemo(()=>term ? items.filter((_,i)=>searchText[i].includes(term)) : items,[items,searchText,term])
+  const sections=useMemo(()=>!book && items.map(p=><section key={p.index} id={'part-'+p.index} data-index={p.index}>
+    <h2>{p.title}</h2>
+    <RichText text={p.body.replace(/\nSource: \/[^\n]+\s*$/,'')} locale={locale} />
+  </section>),[book,items,locale])
   useEffect(()=>{
     if (book) return
-    const sections=Array.from(document.querySelectorAll<HTMLElement>('.air-article section'))
+    const nodes=document.querySelectorAll<HTMLElement>('.air-article > section')
+    // Ordered headings allow locating the active section without measuring every row.
+    let frame=0
     function track() {
-      let index=1
-      for (const node of sections) if (node.getBoundingClientRect().top<130) index=Number(node.dataset.index)
-      if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-3) index=sections.length
-      select(index)
+      frame=0
+      if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-3) return select(nodes.length)
+      let low=0,high=nodes.length
+      while(low<high){
+        const mid=(low+high)>>>1
+        if(nodes[mid].getBoundingClientRect().top<130)low=mid+1
+        else high=mid
+      }
+      select(Math.max(1,low))
     }
+    function schedule(){if(!frame)frame=requestAnimationFrame(track)}
     const hash=window.location.hash.slice(1)
     if (/^part-\d+$/.test(hash)) document.getElementById(hash)?.scrollIntoView()
     track()
-    window.addEventListener('scroll',track,{passive:true})
-    return ()=>window.removeEventListener('scroll',track)
+    window.addEventListener('scroll',schedule,{passive:true})
+    window.addEventListener('resize',schedule)
+    return ()=>{window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);cancelAnimationFrame(frame)}
   },[book,parts])
   if (!current) return <p role="alert">{t.failed}</p>
   const link = (p:Part,go?:string) => {
@@ -99,9 +116,9 @@ function Book({text,locale,doc}: Props & {text:string}) {
   return <div className="air-body">
     <aside>
       <div className="air-toc">
-        <GlassInput value={query} onValueChange={setQuery} clearLabel={labels(locale).clear} placeholder={t.find}
+        <GlassInput value={query} onValueChange={setQuery} clearLabel={l.clear} placeholder={t.find}
           className="w-full" aria-label={t.find} start={<HugeiconsIcon icon={Search01Icon} size={16} />}
-          optics={{shadow:.5,shadowOffset:.7,shadowSoftness:2.6}} />
+          optics={searchOptics} />
         <h2>{t.contents}<span>{visible.length}</span></h2>
         <SwanSelect aria-label={t.contents} value={visible.some(p=>p.index===selected)?selected:''}
           onValueChange={value=>{
@@ -109,21 +126,18 @@ function Book({text,locale,doc}: Props & {text:string}) {
             if (book) void navigate({to:'/{-$locale}/ai/$document',params,search:{chapter:index||undefined}})
             else window.location.hash='part-'+index
           }}>
-          <option value="" disabled>{visible.length ? t.contents : labels(locale).empty}</option>
+          <option value="" disabled>{visible.length ? t.contents : l.empty}</option>
           {visible.map(p=><option key={p.index} value={p.index}>{p.title}</option>)}
         </SwanSelect>
         <nav aria-label={t.contents}>
-          {visible.length ? visible.map(p=>link(p)) : <p>{labels(locale).empty}</p>}
+          {visible.length ? visible.map(p=>link(p)) : <p>{l.empty}</p>}
         </nav>
       </div>
     </aside>
     <article className="air-article">
       {book && <h2>{current.title}</h2>}
       <RichText text={current.body} locale={locale} />
-      {!book && items.map(p=><section key={p.index} id={'part-'+p.index} data-index={p.index}>
-        <h2>{p.title}</h2>
-        <RichText text={p.body.replace(/\nSource: \/[^\n]+\s*$/,'')} locale={locale} />
-      </section>)}
+      {sections}
       <div className="air-steps">
         {book && current.index>0 && link(parts[current.index-1],words.prev)}
         {book && current.index<parts.length-1 && link(parts[current.index+1],words.next)}
@@ -131,7 +145,7 @@ function Book({text,locale,doc}: Props & {text:string}) {
       </div>
     </article>
   </div>
-}
+})
 
 export function AIReader({locale,doc}:Props) {
   const t=aiLabels(locale)
@@ -139,6 +153,8 @@ export function AIReader({locale,doc}:Props) {
   const [file,setFile]=useState<string|null>(null)
   const [attempt,retry]=useState(0)
   const [feedback,show]=useState('')
+  const timer=useRef<number>(undefined)
+  useEffect(()=>()=>window.clearTimeout(timer.current),[])
   useEffect(()=>{
     const ctrl=new AbortController()
     fetch(readingFile(doc,locale),{signal:ctrl.signal}).then(r=>r.ok ? r.text() : Promise.reject())
@@ -155,7 +171,8 @@ export function AIReader({locale,doc}:Props) {
       await navigator.clipboard.writeText(file)
       show(UI[locale].code.copied)
     } catch { show(labels(locale).copyFailed) }
-    window.setTimeout(()=>show(''),1800)
+    window.clearTimeout(timer.current)
+    timer.current=window.setTimeout(()=>show(''),1800)
   }
   return <main className={column+' air'}>
     <header className="air-header">
@@ -164,12 +181,16 @@ export function AIReader({locale,doc}:Props) {
       </a>
       <div className="air-heading">
         <h1 className="font-display">{t[doc]}</h1>
-        <div className="air-actions">
-          <a href={name} data-swan-hint={name} target="_blank" rel="noreferrer">{t.raw}<HugeiconsIcon icon={ArrowUpRight01Icon} size={14}/></a>
-          <GlassButton size="sm" disabled={!file} onClick={copy} icon={<HugeiconsIcon icon={CopyIcon} size={14}/>}>
-            <span aria-live="polite">{feedback || t.copyAll}</span>
-          </GlassButton>
-        </div>
+        <GlassButtonGroup size="sm" className="air-actions bg-surface text-foreground dark:bg-neutral-800" aria-label={t[doc]}>
+          <GlassButtonGroupItem asChild>
+            <a href={name} data-swan-hint={name} target="_blank" rel="noreferrer">{t.raw}<HugeiconsIcon icon={ArrowUpRight01Icon} size={14}/></a>
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem disabled={!file} onClick={copy} aria-label={t.copyAll}>
+            <HugeiconsIcon icon={CopyIcon} size={14}/><span>{feedback || t.copyAll}</span>
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
+        <span className="sr-only" role="status">{feedback}</span>
       </div>
       <nav aria-label={UI[locale].nav.ai}>
         {readerPages.map(key=><Link key={key} to="/{-$locale}/ai/$document" params={{locale:localeParam(locale),document:key}}

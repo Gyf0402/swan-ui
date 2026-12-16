@@ -152,8 +152,10 @@ export function openStudio(db,ops,check,hooks={}) {
       .run(row.id,row.id)
   }
   const scopes=new Map()
-  async function compile(actor,data){
+  const previewScope=identifier()
+  async function compile(actor,data,{signal,validateOnly=false,recheck}={}){
     signed(actor)
+    signal?.throwIfAborted()
     if(data.format!=='code')return {preview:previewDocument(data.code,check)}
     const project=studioProject(data.code,check)
     const now=Date.now()
@@ -166,15 +168,29 @@ export function openStudio(db,ops,check,hooks={}) {
     check(slot.left>0,'编译过于频繁，请稍后再试。',429)
     slot.left--
     const {renderProject}=await import('./studio-runtime.mjs')
-    return renderProject(project,data.known,check)
+    const result=await renderProject(project,data.known,check,{
+      scope:previewScope+'/draft/'+actor.id,signal,validateOnly,
+    })
+    signal?.throwIfAborted()
+    const current=signed(recheck?recheck():actor)
+    check(current.id===actor.id,'当前账号已改变，请刷新工作台',409)
+    return result
   }
-  async function publishedPreview(work){
+  async function publishedPreview(work,recheck){
     // The caller has already applied publication and purchase checks. Public
     // requests cannot supply source text or reference a private draft.
     check(work?.format==='code'&&work.code&&(!work.price||work.unlocked),'作品不可预览。',404)
     const project=studioProject(work.code,check)
     const {renderProject}=await import('./studio-runtime.mjs')
-    return renderProject(project,null,check)
+    const result=await renderProject(project,null,check,{
+      scope:previewScope+'/edition/'+work.id+'/'+work.published,
+    })
+    // A queued task can outlive an edition, a session, or a paid entitlement.
+    const latest=detail(work.id)
+    check(latest?.format==='code'&&latest.published===work.published&&latest.code===work.code,'作品不可预览。',404)
+    const allowed=recheck?recheck(latest):work
+    check(allowed?.code===work.code&&(!(allowed.price||latest.price)||allowed.unlocked),'作品不可预览。',404)
+    return result
   }
   function asset(id,mode,actor) {
     check(valid(id),'找不到作品',404)

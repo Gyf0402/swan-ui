@@ -125,14 +125,20 @@ function seedTraffic(db, time) {
 
 // Invoked once per local process. The dev server takes a free port, while
 // the stand-alone walkthrough serves an existing static build on 4196.
-export async function startDemo() {
+export async function startDemo({ developmentReady } = {}) {
   if (process.env.NODE_ENV === 'production') throw Error('演示服务仅限本地开发。')
   const site = join(import.meta.dirname, '../../liquid-glass', import.meta.main ? '.output/public' : 'public')
   if (import.meta.main && !existsSync(join(site, 'index.html'))) {
     throw Error('请先运行 pnpm --dir liquid-glass build，或使用 node tools/dev.mjs 直接开发。')
   }
 
+  // Allow only these two opt-in local modes. Never inherit database paths,
+  // network destinations, credentials, or billing flags into the demo.
+  const mockGeneration = process.env.SWAN_GENERATION === 'mock'
+  const compileWorker = process.env.SWAN_COMPILE_MODE === 'worker'
   for (const name of Object.keys(process.env)) if (name.startsWith('SWAN_')) delete process.env[name]
+  if (mockGeneration) process.env.SWAN_GENERATION = 'mock'
+  if (compileWorker) process.env.SWAN_COMPILE_MODE = 'worker'
   const root = mkdtempSync(join(tmpdir(), 'swan-local-demo-'))
   const database = join(root, 'users.db')
   const opsFile = join(root, 'ops.db')
@@ -149,6 +155,7 @@ export async function startDemo() {
         if (role === 'operator') return {name:names[0], password:demoPassword}
       },
       database, opsFile, site, dist:site, cookieName:'swan_demo', publicOrigin:'', demo:true,
+      developmentReady: import.meta.main ? undefined : developmentReady,
       libraryFile:':memory:', motionFile:':memory:', webSources:'', publicSources:'', autoSources:false,
     })
     const db = new DatabaseSync(database)

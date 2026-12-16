@@ -1,6 +1,6 @@
 // Site chrome strings (navigation, buttons, landing copy). Docs text lives in src/docs/content.ts.
-import { interfaceCopy } from './east-asian'
-import { LANGUAGE_NAMES } from './i18n'
+import { interfaceCopy } from './east-asian.ts'
+import { LANGUAGE_NAMES } from './i18n.ts'
 
 export const sitesLabel = {
   zh: '网站案例', en: 'Sites', ja: 'サイト事例', ko: '웹사이트', tr: 'Siteler',
@@ -17,8 +17,15 @@ export const UI = {
   en: {
     nav: { docs: 'Docs', components: 'Components', ai: 'For AI', sponsors: 'Credits', github: 'GitHub', stars: 'stars', skip: 'Skip to content', menu: 'Menu', close: 'Close', primary: 'Primary', whatsNew: 'What\'s new', allComponents: 'All components', llms: 'Plain text for language models' },
     lang: { label: 'Language', ...LANGUAGE_NAMES },
+    typography: {
+      label: 'Font & size',
+      font: 'Font',
+      size: 'Text size',
+      fonts: { default: 'Default', system: 'System sans', serif: 'Serif', mono: 'Monospace' },
+      sizes: { compact: 'Compact', default: 'Standard', comfortable: 'Comfortable' },
+    },
     theme: { label: 'Toggle theme', light: 'Light', dark: 'Dark' },
-    code: { copy: 'Copy', copied: 'Copied', preview: 'Preview', code: 'Code', packageManager: 'Package manager', example: 'Example' },
+    code: { copy: 'Copy', copied: 'Copied', copyFailed: 'Copy failed', preview: 'Preview', code: 'Code', packageManager: 'Package manager', example: 'Example' },
     tempo: { label: 'Speed', default: 'Default', quick: 'Quick', quickHint: 'Emil Kowalski\'s timings: in by 250 ms, out by 200' },
     docs: {
       pagination: 'Previous and next page',
@@ -28,6 +35,8 @@ export const UI = {
       noDeps: 'No dependencies',
       copyPage: 'Copy page',
       copied: 'Copied',
+      copyFailed: 'Couldn’t copy. Open Markdown to copy the text manually.',
+      markdownFailed: 'Couldn’t load the page text. Try again.',
       markdown: 'Markdown',
       source: 'Source',
       prev: 'Previous',
@@ -89,8 +98,15 @@ export const UI = {
   tr: {
     nav: { docs: 'Doküman', components: 'Bileşenler', ai: 'Yapay zekâ', sponsors: 'Katkılar', github: 'GitHub', stars: 'yıldız', skip: 'İçeriğe geç', menu: 'Menü', close: 'Kapat', primary: 'Ana menü', whatsNew: 'Yenilikler', allComponents: 'Tüm bileşenler', llms: 'Dil modelleri için düz metin' },
     lang: { label: 'Dil', ...LANGUAGE_NAMES },
+    typography: {
+      label: 'Yazı tipi ve boyut',
+      font: 'Yazı tipi',
+      size: 'Yazı boyutu',
+      fonts: { default: 'Varsayılan', system: 'Sistem sans', serif: 'Serif', mono: 'Eşit aralıklı' },
+      sizes: { compact: 'Sıkı', default: 'Standart', comfortable: 'Rahat' },
+    },
     theme: { label: 'Temayı değiştir', light: 'Açık', dark: 'Koyu' },
-    code: { copy: 'Kopyala', copied: 'Kopyalandı', preview: 'Önizleme', code: 'Kod', packageManager: 'Paket yöneticisi', example: 'Örnek' },
+    code: { copy: 'Kopyala', copied: 'Kopyalandı', copyFailed: 'Kopyalanamadı', preview: 'Önizleme', code: 'Kod', packageManager: 'Paket yöneticisi', example: 'Örnek' },
     tempo: { label: 'Hız', default: 'Varsayılan', quick: 'Hızlı', quickHint: 'Emil Kowalski\'nin süreleri: 250 ms\'de açılır, 200 ms\'de kapanır' },
     docs: {
       pagination: 'Önceki ve sonraki sayfa',
@@ -100,6 +116,8 @@ export const UI = {
       noDeps: 'Bağımlılık yok',
       copyPage: 'Sayfayı kopyala',
       copied: 'Kopyalandı',
+      copyFailed: 'Kopyalanamadı. Metni elle kopyalamak için Markdown bağlantısını açın.',
+      markdownFailed: 'Sayfa metni yüklenemedi. Tekrar deneyin.',
       markdown: 'Markdown',
       source: 'Kaynak',
       prev: 'Önceki',

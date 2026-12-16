@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { segmentKeys } from '../controls/segment-keys'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import type { Locale } from '../i18n'
 import { labWords } from './lab-words'
 import { words } from './words'
@@ -99,7 +101,7 @@ export function useLabFullscreen(enabled:boolean){
     viewport?.addEventListener('resize',resize)
     viewport?.addEventListener('scroll',resize)
     if(!node.contains(document.activeElement)||document.activeElement?.matches('.wl-expand')){
-      node.querySelector<HTMLButtonElement>('.wl-layout [aria-pressed=true]')?.focus({preventScroll:true})
+      node.querySelector<HTMLButtonElement>('.wl-layout [role=radio][aria-checked=true]')?.focus({preventScroll:true})
     }
     return ()=>{
       for(const other of siblings)other.inert=false
@@ -133,12 +135,12 @@ function Corners({exit=false}:{exit?:boolean}){
   </svg>
 }
 
-export function ExpandButton({label,onClick}:{label:string;onClick:()=>void}){
-  return <button type="button" className="wl-expand" aria-label={label} aria-keyshortcuts={shortcut}
+export const ExpandButton=memo(function ExpandButton({label,onClick}:{label:string;onClick:()=>void}){
+  return <GlassButton size="sm" material="tinted" pull={false} className="wl-expand bg-surface text-foreground" aria-label={label} aria-keyshortcuts={shortcut}
     data-swan-hint={label+' · Ctrl / ⌘ + Shift + Enter'} onClick={onClick}>
     <Corners/><span>{label}</span>
-  </button>
-}
+  </GlassButton>
+})
 
 const paths={
   code:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
@@ -149,44 +151,38 @@ type Props={
   locale:Locale;view:View;change:(view?:View)=>void;title:string
   status:ReactNode;error:string;disabled:boolean;save:()=>void
 }
-export function FullscreenBar({locale,view,change,title,status,error,disabled,save}:Props){
+export const FullscreenBar=memo(function FullscreenBar({locale,view,change,title,status,error,disabled,save}:Props){
   const l=labWords(locale),saveLabel=writing(locale).save
   const labels={code:l.codeView,split:l.splitView,preview:words(locale).preview}
-  return <div className="wl-fullbar">
+  return <div className="wl-fullbar" onKeyDown={segmentKeys}>
     <div className="wl-document">
       <bdi>{title||l.untitled}</bdi>
       {status}
     </div>
-    <div role="group" className="sn-segments wl-layout" aria-label={l.layout}
-      onKeyDown={e=>{
-        const index=views.indexOf(view)
-        const next=e.key==='Home'?0:e.key==='End'?2:e.key==='ArrowLeft'?(index+2)%3:e.key==='ArrowRight'?(index+1)%3:-1
-        if(next<0)return
-        e.preventDefault()
-        change(views[next])
-        e.currentTarget.querySelectorAll('button')[next].focus({preventScroll:true})
-      }}>
-      {views.map(option=><button type="button" key={option} data-view={option} aria-label={labels[option]}
-        aria-pressed={option===view} tabIndex={option===view?0:-1} data-swan-hint={labels[option]} onClick={()=>change(option)}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d={paths[option]}/>
-        </svg>
-        <span>{labels[option]}</span>
-      </button>)}
-    </div>
-    <div className="wl-full-actions">
-      <button className="sn-button sn-quiet wl-save" type="button" aria-label={saveLabel} data-swan-hint={saveLabel+' · Ctrl / ⌘ + S'}
+    <GlassTabs<View> className="wl-layout" aria-label={l.layout} value={view} onValueChange={change}
+      options={views.map(option=>({
+        value:option,'aria-label':labels[option],
+        label:<span data-view={option} data-swan-hint={labels[option]}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d={paths[option]}/>
+          </svg>
+          <span>{labels[option]}</span>
+        </span>,
+      }))}/>
+    <GlassButtonGroup size="sm" tempo="quick" className="wl-full-actions bg-surface text-foreground" aria-label={l.editor}>
+      <GlassButtonGroupItem className="wl-save" aria-label={saveLabel} aria-keyshortcuts="Control+s Meta+s" data-swan-hint={saveLabel+' · Ctrl / ⌘ + S'}
         disabled={disabled} onClick={save}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v6h9V3M7 21v-7h10v7"/>
         </svg>
-        <span>{saveLabel}</span>
-      </button>
-      <button className="sn-button wl-collapse" type="button" aria-label={l.exitFullscreen} aria-keyshortcuts={'Escape '+shortcut}
+        <span className="wl-action-label">{saveLabel}</span>
+      </GlassButtonGroupItem>
+      <GlassButtonGroupSeparator/>
+      <GlassButtonGroupItem className="wl-collapse" aria-label={l.exitFullscreen} aria-keyshortcuts={'Escape '+shortcut}
         data-swan-hint={l.exitFullscreen+' · Esc'} onClick={()=>change()}>
-        <Corners exit/><span>{l.exitFullscreen}</span><kbd className="sn-kbd" aria-hidden>Esc</kbd>
-      </button>
-    </div>
+        <Corners exit/><span className="wl-action-label">{l.exitFullscreen}</span><kbd className="sn-kbd" aria-hidden>Esc</kbd>
+      </GlassButtonGroupItem>
+    </GlassButtonGroup>
     {error&&<small role="alert" className="uc-error">{error}</small>}
   </div>
-}
+})

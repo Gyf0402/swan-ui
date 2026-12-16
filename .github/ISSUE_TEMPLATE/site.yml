@@ -1,59 +1,57 @@
-name: 站点页面、产品功能或内容
-description: 首页、导航、案例、专题、社区、工作台、后台、文档、翻译和工具都可提案
+name: 站点、内容与工具 · Site, content or tools
+description: 从错字、翻译到跨页功能或工具改进 · Propose any change from a typo fix to a feature or tool.
 title: "[站点] "
 labels: ["site"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        先查[开放任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen)和[进行中的 PR](https://github.com/ithtelab/swan-ui/pulls)。已有任务请回原 Issue 协调分工。新任务请写清范围和验收步骤。
+        想负责实现，请在已有或新建的 Issue 下单独评论 `/claim` 或 `认领`，系统会自动指派。**在 Assignees 里看到自己即可动工。**
+
+        Check open issues and PRs first. Coordinate on the original issue or open one with the scope and acceptance criteria.
+        To take on the work, comment with only `/claim` or `认领` on the issue for automatic assignment. **Start work as soon as you see your name under Assignees.**
   - type: dropdown
     id: area
     attributes:
-      label: 想改哪一部分
+      label: 想改哪一部分 · Area
       options:
-        - 首页与站点导航
-        - 组件库、搜索、筛选与推荐
-        - 网站案例、灵感、收录和专题
-        - 社区、创作者主页和工作台
-        - 文档、文案、翻译与无障碍
-        - 账号、后台与服务端
-        - AI 接入、CLI、编辑器扩展和构建
-        - 其他跨页改动
+        - 首页与站点导航 · Home and navigation
+        - 组件库、搜索、筛选与推荐 · Gallery and discovery
+        - 网站案例、灵感、收录和专题 · Examples and editorial
+        - 社区、创作者主页和工作台 · Community and creators
+        - 文档、文案、翻译与无障碍 · Docs, copy, translations and accessibility
+        - 账号、后台与服务端 · Accounts, admin and server
+        - AI 接入、CLI、编辑器扩展和构建 · Developer tools
+        - 其他跨页改动 · Other changes
     validations:
       required: true
   - type: input
     id: path
     attributes:
-      label: 页面路径或源码文件
+      label: 页面路径或源码文件 · Page or file path
       placeholder: /sites 或 liquid-glass/src/site/home-copy.ts
-      description: 请用相对路径，删除账号、查询串和敏感参数。
+      description: 请用相对路径，删除账号、查询串和敏感参数。Use a relative path without personal data or query parameters.
     validations:
       required: true
   - type: textarea
     id: problem
     attributes:
-      label: 谁在哪一步遇到了什么问题
-      description: 编辑类贡献请写明原句、建议改法和出处。推荐链接只发公开原页。
+      label: 谁在哪一步遇到了什么问题 · User and problem
+      description: 编辑类贡献写明原句、改法和出处。推荐链接只发公开原页。For edits, include the original, revision and source. Use public links only.
     validations:
       required: true
   - type: textarea
     id: outcome
     attributes:
-      label: 怎么确认改好了
-      description: 给一个可以复查的操作或内容标准，标出不准备修改的部分。
+      label: 范围与验收步骤 · Scope and acceptance criteria
+      description: 说明改动边界和可复查的结果。Describe what changes, what stays the same and how to check.
     validations:
       required: true
   - type: input
     id: overlap
     attributes:
-      label: 关联工作和分工
-      placeholder: 已搜哪些关键词、相关 Issue 或 PR、我想负责哪一块
-    validations:
-      required: true
-  - type: dropdown
-    id: claim
-    attributes:
-      label: 参与方式
-      options:
-        - 我希望认领
-        - 我愿意参与讨论或验收
-        - 欢迎其他伙伴认领
+      label: 关联工作和分工 · Related work
+      placeholder: 查重关键词、相关 Issue 或 PR、已有分工 · Searches, issues, PRs and roles
     validations:
       required: true

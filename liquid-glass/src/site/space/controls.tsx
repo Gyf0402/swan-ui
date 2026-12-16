@@ -1,7 +1,8 @@
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { kinds, type Kind } from './model'
 import { words } from './words'
+import { writing } from './writing'
 import type { Locale } from '../i18n'
 import './controls.css'
 
@@ -46,19 +47,21 @@ export function Icon({name,size=17,fill=false}:{name:keyof typeof paths;size?:nu
   return <svg viewBox="0 0 24 24" width={size} height={size} fill={fill?'currentColor':'none'} stroke="currentColor" strokeWidth={name==='more'?3.6:1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={paths[name]}/></svg>
 }
 
+const searchOptics={shadow:.5,shadowOffset:.68,shadowSoftness:2.5}
 export function Search({locale,q,change}:{locale:Locale;q:string;change:(q:string)=>void}) {
   const t=words(locale)
   return <div role="search" className="uc-search"><GlassInput value={q} onValueChange={change} start={<Icon name="search" size={17}/>}
     className="w-full" aria-label={t.search} placeholder={t.search} clearLabel={t.reset}
-    optics={{shadow:.5,shadowOffset:.68,shadowSoftness:2.5}}
+    optics={searchOptics}
     onKeyDown={e=>{if(e.key==='Escape')change('')}} /></div>
 }
 export type Filter='all'|Kind
 export function Filters({locale,kind,change}:{locale:Locale;kind:Filter;change:(kind:Filter)=>void}) {
   const t=words(locale)
-  return <nav className="uc-kinds" aria-label={t.all}>
-    {(['all',...kinds] as const).map(x=><button key={x} type="button" aria-pressed={x===kind} onClick={()=>change(x)}>{t[x]}</button>)}
-  </nav>
+  return <div className="sn-toolbar-rail uc-filter-list">
+    <GlassTabs aria-label={writing(locale).kind} value={kind} onValueChange={change} className="uc-kinds uc-filter-tabs"
+      options={(['all',...kinds] as const).map(value=>({value,label:t[value]}))}/>
+  </div>
 }
 export function More({locale,load}:{locale:Locale;load:()=>void}) {
   return <div className="uc-more"><GlassButton size="sm" onClick={load}>{words(locale).more}</GlassButton></div>

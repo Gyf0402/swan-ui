@@ -21,9 +21,8 @@ liquid-glass/scripts/workspace.tsx
 !liquid-glass/public/LICENSE.txt
 !liquid-glass/public/swan.svg
 !liquid-glass/upstream.json
-!liquid-glass/tests/upstream*.mjs
-!liquid-glass/tests/async-glass.test.mjs
-!liquid-glass/tests/counters.test.mjs
+# Match the top-level frontend test modules required by deploy/pack.py.
+!liquid-glass/tests/*.mjs
 !prototype/server.mjs
 !prototype/package.json
 !prototype/package-lock.json

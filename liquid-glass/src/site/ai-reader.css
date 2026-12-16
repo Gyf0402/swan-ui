@@ -1,14 +1,15 @@
 .air { --air-pad:clamp(24px,5vw,72px); min-height:calc(100dvh - 4rem); color:var(--foreground); overflow-x:clip }
 .air-header { padding:30px var(--air-pad) 0; border-bottom:1px solid var(--border) }
-.air-parent,.air-actions,.air-actions a,.air-header nav,.air-heading,.air-toc h2,.air-steps,.air-wait { display:flex; align-items:center }
-.air-parent,.air-actions a { color:var(--muted-foreground); gap:6px; width:fit-content; font-weight:500; font-size:13px }
+.air-parent,.air-header nav,.air-heading,.air-toc h2,.air-steps,.air-wait { display:flex; align-items:center }
+.air-parent { color:var(--muted-foreground); gap:6px; width:fit-content; font-weight:500; font-size:13px }
 .air-heading { justify-content:space-between; margin:20px 0 16px; gap:16px; flex-wrap:wrap }
 .air-heading h1 { font-size:clamp(30px,3vw,42px); letter-spacing:-.02em; line-height:1.15 }
-.air-actions { gap:16px }
+.air-actions { max-width:100% }
+.air-actions > button { height:auto; min-height:30px; padding-block:4px; flex-shrink:1; min-width:0; white-space:normal; overflow-wrap:anywhere }
 .air-header nav { gap:28px; font-size:14px; color:var(--muted-foreground); flex-wrap:wrap }
 .air-header nav a { padding:12px 0; border-bottom:2px solid transparent }
 .air-header nav a[aria-current=page] { color:var(--foreground); border-color:currentColor; font-weight:550 }
-.air-header a:hover,.air-steps a:hover { color:var(--brand) }
+.air-header a:hover,.air-steps a:hover { color:var(--kind-improved) }
 .air-wait { padding:50px var(--air-pad); gap:20px }
 .air-body { display:grid; grid-template-columns:clamp(210px,20vw,276px) minmax(0,1fr); gap:var(--air-pad); padding:36px var(--air-pad) 80px }
 .air-toc { position:sticky; top:90px; display:flex; flex-direction:column; max-height:calc(100dvh - 114px); gap:14px }
@@ -56,7 +57,7 @@
   .air-header nav { gap:0 16px; font-size:13px }
   .air-header nav a { padding:10px 0 }
   .air-heading { margin:14px 0 10px; gap:12px }
-  .air-actions { gap:12px }
+  .air-actions > :is(a,button) { min-height:36px; padding-inline:9px; font-size:12px }
   .air-text { font-size:14px }
   .air-article h2 { font-size:19px }
   .air-article>h2:first-child { font-size:22px }

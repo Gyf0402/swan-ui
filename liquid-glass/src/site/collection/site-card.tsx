@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 import { AgentCopy } from '../ai-prompt'
 import { SaveComponent } from '../account'
 import { localeParam, type Locale } from '../i18n'
@@ -35,7 +35,7 @@ function CreatorCover({ work, locale }: { work: Work; locale: Locale }) {
 
 type Props = { row: SiteRow; locale: Locale; state: SiteHistory }
 
-export function SiteCard({ row, locale, state }: Props) {
+export const SiteCard = memo(function SiteCard({ row, locale, state }: Props) {
   const t = siteWords(locale)
   const params = { locale: localeParam(locale) }
   const { source, id, group, mode } = row
@@ -108,4 +108,4 @@ export function SiteCard({ row, locale, state }: Props) {
       </div>
     </article>
   )
-}
+})

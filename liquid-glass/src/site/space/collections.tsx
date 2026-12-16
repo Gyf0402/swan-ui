@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassLens, GlassTabs } from '@/components/liquid-glass'
 import { SwanSelect } from '@/site/controls/choice'
 import { brand, dashboardPath, localizedPath, type Locale } from '../i18n'
 import { ApiIssue, api, notifyPublication, useData, type Desk, type Edition, type Kind, type Work } from './model'
-import { Badge } from './portal'
+import { Badge, PortalInput } from './portal'
 import { Avatar, Dialog, PassivePreview, WorkPreview } from './preview'
 import { Icon, Search } from './controls'
 import { words } from './words'
@@ -410,7 +410,10 @@ export function CurationTabs<T extends string>({
     onChange(next.value)
     requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus())
   }
-  return <div className={'sn-segments curation-tabs ' + className} role="tablist" aria-label={label} ref={root}
+  // Both collection and challenge panels refer to these tab IDs. The kit's
+  // lens supports a tablist directly, including press-and-drag selection.
+  return <div className="curation-scroll"><div className={'curation-tabs ' + className} role="tablist"
+    data-glass-host="" aria-label={label} ref={root}
     onKeyDown={event => {
       const current = (event.target as HTMLElement).dataset.index
       if (current === undefined) return
@@ -429,6 +432,7 @@ export function CurationTabs<T extends string>({
         select(options.length - 1)
       }
     }}>
+    <GlassLens value={value} orientation="horizontal"/>
     {options.map((option, index) => <button
       key={option.value}
       id={idBase + '-tab-' + option.value}
@@ -441,10 +445,11 @@ export function CurationTabs<T extends string>({
       data-value={option.value}
       onClick={() => onChange(option.value)}
     >
+      {option.value === value && <span aria-hidden data-glass-highlight="" className="absolute inset-0 rounded-full bg-white dark:bg-neutral-700"/>}
       <span>{option.label}</span>
       {option.count !== undefined && <small>{option.count}</small>}
     </button>)}
-  </div>
+  </div></div>
 }
 
 function MiniButton({
@@ -459,15 +464,15 @@ function MiniButton({
   href?: string
   download?: boolean
 }) {
-  const className = 'sn-button sn-icon sn-quiet co-icon-btn' + (danger ? ' co-danger' : '')
-  if (anchor && href) return <a className={className} href={href} aria-label={label} title={label} data-swan-hint={label} download={download}>
-    {children}
-  </a>
-  return <button type="button" className={className} aria-label={label} title={label} data-swan-hint={label}
-    disabled={disabled} onClick={onClick}>{children}</button>
+  const className = 'co-icon-btn' + (danger ? ' co-danger' : '')
+  if (anchor && href) return <GlassButtonGroupItem asChild className={className}>
+    <a href={href} aria-label={label} title={label} data-swan-hint={label} download={download}>{children}</a>
+  </GlassButtonGroupItem>
+  return <GlassButtonGroupItem className={className} aria-label={label} title={label} data-swan-hint={label}
+    disabled={disabled} onClick={onClick}>{children}</GlassButtonGroupItem>
 }
 
-function CollectionCover({ item, label }: { item?: CollectionWorkItem; label?: string }) {
+const CollectionCover = memo(function CollectionCover({ item, label }: { item?: CollectionWorkItem; label?: string }) {
   const source = coverSource(item)
   const [failed, setFailed] = useState('')
   if (source && source !== failed) return <img className="co-cover-img" src={source} alt={label || ''}
@@ -482,7 +487,35 @@ function CollectionCover({ item, label }: { item?: CollectionWorkItem; label?: s
   return <span className="co-cover-fallback" data-kind={item?.kind || 'portfolio'} aria-hidden>
     {initial ? <b>{initial}</b> : <Icon name="albums" size={26} />}
   </span>
-}
+})
+
+const CollectionPreview = memo(WorkPreview)
+
+const CandidateButton = memo(function CandidateButton({candidate,locale,position,disabled,onToggle,labels}:{
+  candidate:CollectionCandidate;locale:Locale;position:number;disabled:boolean
+  onToggle:(work:string)=>void;labels:ReturnType<typeof words>
+}){
+  const {item,work,own}=candidate
+  const kindLabel=item.kind ? labels[item.kind as Kind] || item.kind : ''
+  return <button type="button" className="co-pick" aria-pressed={position>0} disabled={disabled}
+    onClick={()=>onToggle(item.work)}>
+    <span className="co-pick-art">
+      {work ? <CollectionPreview tile work={work} locale={locale}/> :
+        <CollectionCover item={item} label={item.title}/>}
+      <i>{position || '+'}</i>
+    </span>
+    <span className="co-pick-text">
+      <b><bdi>{item.title || item.work}</bdi></b>
+      <small>
+        <bdi>{item.creator || item.author || item.credit || collectionWords(locale).unknownCreator}</bdi>
+        {kindLabel && <> · {kindLabel}</>}
+        {own && <> · {labels.works}</>}
+      </small>
+    </span>
+  </button>
+})
+
+const noCollections:readonly CollectionData[]=[]
 
 function CollectionStatus({ state, visibility, locale }: { state: string; visibility?: string; locale: Locale }) {
   const t = collectionWords(locale)
@@ -520,7 +553,7 @@ export function CollectionsStudio({ locale, desk, data, reload }: CollectionsStu
   const ownIds = useMemo(() => new Set(works.map(work => work.id)), [works])
   const community = useData<Work[]>('/api/community')
   const gallery = useData<GalleryPage>('/api/gallery?group=all&sort=featured&page=1')
-  const collections = data.collections || []
+  const collections = data.collections || noCollections
   const candidates = useMemo(() => {
     const map = new Map<string, CollectionCandidate>()
     for (const work of works) map.set(work.id, candidateFromWork(work, true))
@@ -550,11 +583,15 @@ export function CollectionsStudio({ locale, desk, data, reload }: CollectionsStu
     hidden: collections.filter(collection => matchesFilter(collection, 'hidden')).length,
     review: collections.filter(collection => matchesFilter(collection, 'review')).length,
   }
-  const terms = pickerQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const eligibleCandidates = editing?.kind === 'portfolio'
+  const pickerLabels = useMemo(() => words(locale), [locale])
+  const eligibleCandidates = useMemo(() => editing?.kind === 'portfolio'
     ? candidates.filter(candidate => ownIds.has(candidate.item.work))
-    : candidates
-  const pickerCandidates = eligibleCandidates.filter(candidate => matchesCandidate(candidate, terms))
+    : candidates, [editing?.kind, candidates, ownIds])
+  const pickerCandidates = useMemo(() => {
+    const terms = pickerQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    return terms.length ? eligibleCandidates.filter(candidate => matchesCandidate(candidate, terms)) : eligibleCandidates
+  }, [pickerQuery, eligibleCandidates])
+  const selectedPositions = useMemo(() => new Map(editing?.items.map((item,index) => [item.work,index+1])), [editing?.items])
   const publicLoading = editing?.kind === 'topic' && (!community.data || !gallery.data) && !community.failed && !gallery.failed
   const publicFailed = editing?.kind === 'topic' && (community.failed || gallery.failed)
 
@@ -595,14 +632,16 @@ export function CollectionsStudio({ locale, desk, data, reload }: CollectionsStu
     })
     setDialogError('')
   }
-  function toggleWork(workId: string) {
-    if (!editing) return
-    if (editing.kind === 'portfolio' && !ownIds.has(workId)) return
-    const present = editing.items.some(item => item.work === workId)
-    if (present) return changeItems(editing.items.filter(item => item.work !== workId))
-    if (editing.items.length >= 30) return
-    changeItems([...editing.items, { work: workId, note: '' }])
-  }
+  const toggleWork = useCallback((workId: string) => {
+    setEditing(current => {
+      if (!current || (current.kind === 'portfolio' && !ownIds.has(workId))) return current
+      if (current.items.some(item => item.work === workId)) {
+        return { ...current, items:current.items.filter(item => item.work !== workId) }
+      }
+      if (current.items.length >= 30) return current
+      return { ...current, items:[...current.items, { work:workId, note:'' }] }
+    })
+  }, [ownIds])
   function moveItem(index: number, delta: number) {
     if (!editing) return
     const nextIndex = index + delta
@@ -742,7 +781,7 @@ export function CollectionsStudio({ locale, desk, data, reload }: CollectionsStu
             const live = isLivePublic(collection)
             return <article className="co-card" key={collection.id}>
               <div className="co-card-cover">
-                {firstCandidate?.work ? <WorkPreview tile work={firstCandidate.work} locale={locale}/> :
+                {firstCandidate?.work ? <CollectionPreview tile work={firstCandidate.work} locale={locale}/> :
                   <CollectionCover item={firstCandidate?.item || firstItem} label={collection.title}/>}
               </div>
               <div className="co-card-body">
@@ -754,9 +793,9 @@ export function CollectionsStudio({ locale, desk, data, reload }: CollectionsStu
                 <h3><bdi>{collection.title}</bdi></h3>
                 {collection.description && <p className="co-card-description">{collection.description}</p>}
                 {collection.reason && <p className="co-review-note"><b>{t.reviewReason}</b><span>{collection.reason}</span></p>}
-                <div className="co-card-actions">
-                  <button type="button" className="sn-button" disabled={busy}
-                    onClick={() => openEdit(collection)}><Icon name="edit" size={14}/>{t.edit}</button>
+                <div className="co-card-actions" role="group" aria-label={collection.title}>
+                  <GlassButtonGroupItem className="co-edit" disabled={busy}
+                    onClick={() => openEdit(collection)}><Icon name="edit" size={14}/>{t.edit}</GlassButtonGroupItem>
                   <div className="co-card-tools">
                     {live && <MiniButton anchor href={collectionSharePath(locale, collection.id)} label={t.openPublic}>
                       <Icon name="forward" size={16}/>
@@ -794,8 +833,8 @@ export function CollectionsStudio({ locale, desk, data, reload }: CollectionsStu
             <div className="co-section-head"><div><h3>{t.detailsTitle}</h3><p>{t.coverHint}</p></div></div>
             <label>{t.titleLabel}
               <span className="co-counted">
-                <input className="sn-field" value={editing.title} required maxLength={42} autoFocus placeholder={t.titlePlaceholder}
-                  onChange={event => setEditing(current => current ? { ...current, title: event.target.value } : current)}/>
+                <PortalInput className="co-title-input" value={editing.title} required maxLength={42} autoFocus placeholder={t.titlePlaceholder}
+                  onValueChange={title => setEditing(current => current ? { ...current, title } : current)}/>
                 <small>{editing.title.length}/42</small>
               </span>
             </label>
@@ -841,14 +880,14 @@ export function CollectionsStudio({ locale, desk, data, reload }: CollectionsStu
                 const candidate = candidateMap.get(item.work)
                 return <li key={item.work} className="co-selected-item">
                   <div className="co-selected-art">
-                    {candidate?.work ? <WorkPreview tile work={candidate.work} locale={locale}/> :
+                    {candidate?.work ? <CollectionPreview tile work={candidate.work} locale={locale}/> :
                       <CollectionCover item={candidate?.item || { work: item.work, title: item.work }} label={candidate?.item.title}/>}
                     <small>{index === 0 ? t.cover : index + 1}</small>
                   </div>
                   <div className="co-selected-detail">
                     <div className="co-selected-heading">
                       <strong><bdi>{candidate?.item.title || item.work}</bdi></strong>
-                      <div className="co-selected-tools">
+                      <div className="co-selected-tools" role="group" aria-label={candidate?.item.title || item.work}>
                         {index > 0 && <MiniButton label={t.setCover} onClick={() => setCover(index)} disabled={busy}>
                           <Icon name="albums" size={15}/>
                         </MiniButton>}
@@ -880,39 +919,14 @@ export function CollectionsStudio({ locale, desk, data, reload }: CollectionsStu
             <Search locale={locale} q={pickerQuery} change={setPickerQuery}/>
             {publicFailed && <p className="co-inline-notice" role="status">
               <span>{t.publicLoadFailed}</span>
-              <button type="button" onClick={() => { community.retry(); gallery.retry() }}>{t.retry}</button>
+              <GlassButton size="sm" onClick={() => { community.retry(); gallery.retry() }}>{t.retry}</GlassButton>
             </p>}
             {pickerCandidates.length ? <div className="co-picker">
               {pickerCandidates.map(candidate => {
                 const workId = candidate.item.work
-                const selectedIndex = editing.items.findIndex(item => item.work === workId)
-                const selected = selectedIndex >= 0
-                const blocked = !selected && editing.items.length >= 30
-                const kindLabel = typeof candidate.item.kind === 'string'
-                  ? words(locale)[candidate.item.kind as 'component' | 'site' | 'inspiration'] || candidate.item.kind
-                  : ''
-                return <button
-                  key={workId}
-                  type="button"
-                  className="co-pick"
-                  aria-pressed={selected}
-                  disabled={blocked || busy}
-                  onClick={() => toggleWork(workId)}
-                >
-                  <span className="co-pick-art">
-                    {candidate.work ? <WorkPreview tile work={candidate.work} locale={locale}/> :
-                      <CollectionCover item={candidate.item} label={candidate.item.title}/>}
-                    <i>{selected ? selectedIndex + 1 : '+'}</i>
-                  </span>
-                  <span className="co-pick-text">
-                    <b><bdi>{candidate.item.title || workId}</bdi></b>
-                    <small>
-                      <bdi>{candidate.item.creator || candidate.item.author || candidate.item.credit || t.unknownCreator}</bdi>
-                      {kindLabel && <> · {kindLabel}</>}
-                      {candidate.own && <> · {words(locale).works}</>}
-                    </small>
-                  </span>
-                </button>
+                const position = selectedPositions.get(workId) || 0
+                return <CandidateButton key={workId} candidate={candidate} locale={locale} labels={pickerLabels}
+                  position={position} disabled={busy || (!position && editing.items.length >= 30)} onToggle={toggleWork}/>
               })}
             </div> : publicLoading ? <p className="co-inline-empty" role="status">{t.publicLoading}</p> :
               <p className="co-inline-empty">{pickerQuery.trim() || eligibleCandidates.length ? t.noPickerResults : t.noPickerWorks}</p>}
@@ -1255,19 +1269,21 @@ export function PublicCollection({
 
   return <article className="co-detail" aria-labelledby="co-detail-title">
     <div className="curation-toolbar co-detail-toolbar">
-      {onBack ? <button className="sn-button sn-quiet" type="button" onClick={onBack}>
-        <Icon name="back" size={16}/>{t.backToCollections}</button> :
-        <a className="sn-button sn-quiet" href={localizedPath('/community?tab=collections', locale)}>
-          <Icon name="back" size={16}/>{t.backToCollections}</a>}
-      <div className="sn-actions co-detail-actions">
-        <button type="button" className="sn-button" onClick={() => void share()}>
-          <Icon name="pin" size={15}/>{t.shareCollection}</button>
-        {owned && (onEdit ? <GlassButton size="sm" material="tinted" className="curation-primary" icon={<Icon name="edit" size={15}/>}
-          onClick={() => onEdit(current)}>{t.editCollection}</GlassButton> :
-          <GlassButton size="sm" material="tinted" className="curation-primary" asChild icon={<Icon name="edit" size={15}/>}>
-            <a href={dashboardPath(locale, 'albums')}>{t.editCollection}</a>
-          </GlassButton>)}
-      </div>
+      {onBack ? <GlassButton size="sm" icon={<Icon name="back"/>} iconPosition="start" onClick={onBack}>
+        {t.backToCollections}</GlassButton> :
+        <GlassButton asChild size="sm" icon={<Icon name="back"/>} iconPosition="start">
+          <a href={localizedPath('/community?tab=collections', locale)}>{t.backToCollections}</a>
+        </GlassButton>}
+      {owned ? <GlassButtonGroup size="sm" className="co-detail-actions bg-surface text-foreground" aria-label={current.title}>
+        <GlassButtonGroupItem onClick={() => void share()}><Icon name="pin"/>{t.shareCollection}</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        {onEdit ? <GlassButtonGroupItem onClick={() => onEdit(current)}><Icon name="edit"/>{t.editCollection}</GlassButtonGroupItem> :
+          <GlassButtonGroupItem asChild>
+            <a href={dashboardPath(locale, 'albums')}><Icon name="edit"/>{t.editCollection}</a>
+          </GlassButtonGroupItem>}
+      </GlassButtonGroup> : <GlassButton size="sm" icon={<Icon name="pin"/>} iconPosition="start" onClick={share}>
+        {t.shareCollection}
+      </GlassButton>}
     </div>
     {shareState && <p className={'curation-feedback' + (shareState === t.copied ? '' : ' curation-error')} role="status">{shareState}</p>}
 
@@ -1282,13 +1298,16 @@ export function PublicCollection({
       </div>
     </header>
 
-    {owned && ownPublic.length > 1 && <nav className="co-switcher" aria-label={t.switchCollection}>
-      {ownPublic.map(candidate => <button key={candidate.id} type="button"
-        aria-current={candidate.id === current.id ? 'page' : undefined}
-        onClick={() => switchCollection(candidate)}>
-        <span><bdi>{candidate.title}</bdi></span><small>{candidate.items.length}</small>
-      </button>)}
-    </nav>}
+    {owned && ownPublic.length > 1 && <div className="co-switcher">
+      <GlassTabs size="sm" aria-label={t.switchCollection} value={current.id}
+        onValueChange={id=>{
+          const next=ownPublic.find(candidate=>candidate.id===id)
+          if(next)switchCollection(next)
+        }}
+        options={ownPublic.map(candidate=>({value:candidate.id,label:<span className="co-switcher-label">
+          <bdi>{candidate.title}</bdi><small>{candidate.items.length}</small>
+        </span>}))}/>
+    </div>}
 
     <section className="co-items sn-rail" aria-labelledby="co-items-title">
       <h3 id="co-items-title">{t.itemsHeading} <span>{items.length}</span></h3>

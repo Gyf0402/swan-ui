@@ -44,14 +44,19 @@ const empty: SnapshotEntry[] = []
 
 export function useSnapshot(enabled: boolean) {
   const { generation } = usePublication()
-  const [last, setIndex] = useState(() => cached)
+  // An old empty index must be revalidated before it can remove a bookmarked
+  // source. Keep its ETag for 304s and keep non-empty grids on back navigation.
+  const [last, setIndex] = useState(() => cached?.entries.length ? cached : undefined)
   const index=last?.generation===generation?last:undefined
   const [error, setError] = useState<number>()
   const [attempt, retry] = useState(0)
   const failed = enabled && error===generation
   useEffect(() => {
     setError(undefined)
-    if (!enabled) return
+    if (!enabled) {
+      setIndex(previous => previous?.entries.length ? previous : undefined)
+      return
+    }
     if (location.protocol === 'file:') {
       setIndex({ entries: empty, etag: null, generation })
       return

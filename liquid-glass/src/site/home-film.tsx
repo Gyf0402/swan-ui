@@ -5,6 +5,7 @@ import { lazy, Suspense, useRef, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowRight02Icon } from '@hugeicons/core-free-icons'
 
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { usePublication } from './publication'
 import { pageBySlug } from '@/docs/directory'
 import { brand, localeParam, type Locale } from './i18n'
@@ -129,14 +130,15 @@ function FilmTrigger({ locale }: { locale: Locale }) {
 
   return (
     <>
-      <button className="home-watch enter" type="button" ref={trigger} aria-haspopup="dialog"
-        onPointerEnter={warm} onFocus={warm} onClick={() => change(true)}>
-        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <circle cx="10" cy="10" r="8.7" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M8 6.85a.54.54 0 0 1 .84-.45l4.7 3.15a.54.54 0 0 1 0 .9l-4.7 3.15a.54.54 0 0 1-.84-.45Z" fill="currentColor" />
-        </svg>
-        {t.watch}<span>1:24</span>
-      </button>
+      <GlassButton asChild material="tinted" size="sm" tempo="quick" className="home-watch enter bg-surface text-foreground">
+        <button type="button" ref={trigger} aria-haspopup="dialog" onPointerEnter={warm} onFocus={warm} onClick={() => change(true)}>
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="8.7" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M8 6.85a.54.54 0 0 1 .84-.45l4.7 3.15a.54.54 0 0 1 0 .9l-4.7 3.15a.54.54 0 0 1-.84-.45Z" fill="currentColor" />
+          </svg>
+          {t.watch}<span className="home-duration">1:24</span>
+        </button>
+      </GlassButton>
       {mounted && (
         <Suspense fallback={null}>
           <HomeScreening

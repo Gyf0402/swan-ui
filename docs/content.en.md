@@ -2,7 +2,7 @@
 
 # Edit Swan UI content
 
-Open a pull request to clarify a prompt, fix a translation or explain a design decision. Start with the page where readers will see your change. To recommend someone else’s work, skip to [Suggest an external link](#suggest-an-external-link).
+For copy, translations, design notes and [external links](#suggest-an-external-link), follow the [contribution guide](../CONTRIBUTING.en.md). Check for duplicates. If there’s no match, open an issue with the scope and acceptance criteria. Comment with only `/claim` or `认领` on the open issue for automatic assignment. Start work as soon as you see your name under **Assignees**.
 
 ## Find the source file
 
@@ -33,7 +33,7 @@ With the current prices, choose “Tide Line No. 1”, A3 and Matte black. One p
 
 ## Suggest an external link
 
-From the repository root, run `node tools/community.mjs find "keyword or URL"`. If the resource already exists, update its record. Otherwise, add one `content/sources/<slug>.json` per link. See the [slider proposal](../content/sources/wai-slider-pattern.json) for a real entry. The sample `print-size-guide.json` below is fictional. Replace its details with information you have verified.
+From the repository root, run `node tools/community.mjs find "keyword or URL"`. Once assigned, update the existing record or add one `content/sources/<slug>.json` per link. See the [slider proposal](../content/sources/wai-slider-pattern.json) for a real entry. The sample `print-size-guide.json` below is fictional. Replace its details with information you have verified.
 
 ```json
 {
@@ -70,4 +70,4 @@ Run the relevant checks from the repository root. Node.js 24 is enough to search
 | Pages, documentation or translations | `pnpm --dir liquid-glass build` and `pnpm --dir liquid-glass exec tsc --noEmit` |
 | Full-page examples or the demo shop | Also run `node --test prototype/tests/showcase.test.mjs` |
 
-Run `node tools/dev.mjs` to preview the site. Check line wrapping, keyboard controls, link destinations and the languages you changed at mobile and desktop widths. In your PR, include the page path, reason for the edit, test results and anything still untested. For visual changes, share before-and-after screenshots using sample data.
+Run `node tools/dev.mjs` to preview the site. Check line wrapping, keyboard controls, link destinations and the languages you changed at mobile and desktop widths. Link an open issue in this repository assigned to you in your PR. Include the page path, reason for the edit, test results and anything still untested. For visual changes, share before-and-after screenshots using sample data.

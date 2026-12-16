@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 export type RecommendationFocus='balanced'|'fresh'|'style'
+export type RecommendationView='auto'|'new'
 export type RecommendationPreferences={version:1;enabled:boolean;focus:RecommendationFocus;dismissed:string[]}
 export type RecommendationEntry={reason:string;fresh:boolean;item:{id:string}}
 
@@ -80,11 +81,15 @@ export function useRecommendationPreferences(){
 }
 
 const reasonRank:Record<string,number>={style:0,purpose:1,pair:2,topic:3,category:4}
-export function applyRecommendationControls<T extends RecommendationEntry>(rows:readonly T[],prefs:RecommendationPreferences){
+export function applyRecommendationControls<T extends RecommendationEntry>(
+  rows:readonly T[],
+  prefs:RecommendationPreferences,
+  view:RecommendationView='auto',
+){
   const dismissed=new Set(prefs.enabled?prefs.dismissed:[])
   const indexed=rows.map((row,order)=>({row,order}))
   const shown=indexed.filter(({row})=>!dismissed.has(row.item.id))
-  if(!prefs.enabled||prefs.focus==='balanced')return {items:shown.map(row=>row.row),hidden:indexed.length-shown.length}
+  if(!prefs.enabled||view==='new'||prefs.focus==='balanced')return {items:shown.map(row=>row.row),hidden:indexed.length-shown.length}
   const ordered=[...shown].sort((a,b)=>{
     const pin=Number(b.row.reason==='pin')-Number(a.row.reason==='pin')
     if(pin)return pin

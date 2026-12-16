@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { DailyStrip } from './operations-center'
 import { Engagement } from './engagement'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -31,6 +31,7 @@ const icons:Record<string,typeof Home01Icon> = {
   '/docs/ai':AiBrain01Icon,'/inspiration':Image01Icon,'/docs':BookOpen01Icon,
 }
 const periods=['7','30','90'].map(value=>({value,label:value+' 天'}))
+const searchOptics={shadow:.38,shadowOffset:.5,shadowSoftness:2.4}
 const percent=(n:number,denom:number)=>denom?(n/denom*100).toFixed(1)+'%':'—'
 const periodLabel=(p:Scope)=>{
   const [a,b]=[p.series[0].day,p.series.at(-1)!.day]
@@ -47,6 +48,14 @@ function download(scope:Scope,name:string) {
 }
 
 type SortKey = 'views'|'starts'|'mobile'
+const Sparkline=memo(function Sparkline({series}:{series:number[]}) {
+  const floor=.93*Math.min(...series)
+  const path=pathFor(series.map(v=>v-floor),Math.max(1,Math.max(...series)-floor),24,96)
+  return <svg viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden>
+    <path d={path} fill="none" stroke="var(--ops-line)" strokeWidth="1.7" vectorEffect="non-scaling-stroke" strokeLinecap="round"/>
+  </svg>
+})
+
 function Pages({stats,detail,active,choose}:{
   stats:Overview['stats'];detail:boolean;active?:string;choose:(path?:string)=>void
 }) {
@@ -55,7 +64,8 @@ function Pages({stats,detail,active,choose}:{
   const result=useMemo(()=>{
     if(!detail) return stats.top.slice(0,5)
     const score=(r:Ranking)=>sort.key==='mobile'?r.mobile/r.views:r[sort.key]
-    return stats.top.filter(r=>(r.path+' '+(names[r.path]||'')).toLowerCase().includes(query.trim().toLowerCase()))
+    const text=query.trim().toLowerCase()
+    return stats.top.filter(r=>(r.path+' '+(names[r.path]||'')).toLowerCase().includes(text))
       .sort((a,b)=>(sort.desc?-1:1)*(score(a)-score(b)))
   },[detail,stats,sort,query])
   const heading=(key:SortKey,title:string)=><th scope="col" className={'op-by-'+key}
@@ -66,10 +76,10 @@ function Pages({stats,detail,active,choose}:{
   return <section className="ops-box op-pages" data-short={!detail}>
     <div className="ops-row">
       <h2>热门页面{detail && <small>{stats.top.length}</small>}</h2>
-      {detail?<GlassInput size="sm" className="op-search" aria-label="搜索热门页面" placeholder="搜索页面或路径"
+      {detail?<GlassInput size="sm" className="op-search" aria-label="搜索热门页面" aria-keyshortcuts="/" placeholder="搜索页面或路径"
         start={<HugeiconsIcon icon={Search01Icon} size={16}/>} clearLabel="清空" value={query}
-        onValueChange={filter} onInputCapture={e=>filter(e.currentTarget.value)}
-        optics={{shadow:.38,shadowOffset:.5,shadowSoftness:2.4}}/>:
+        onValueChange={filter} onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing)filter('')}}
+        optics={searchOptics}/>:
         <a className="ops-link" href="#analytics">查看统计<HugeiconsIcon icon={ArrowRight01Icon} size={14}/></a>}
     </div>
     {result.length===0?<p>{stats.top.length?'没有匹配的页面':'当前时间段暂无浏览记录'}</p>:
@@ -92,9 +102,7 @@ function Pages({stats,detail,active,choose}:{
               <td className="op-by-starts">{fmt(r.starts)}</td>
               <td className="op-by-mobile">{percent(r.mobile,r.views)}</td>
             </>}
-            <td className="op-mini"><svg viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden>
-              <path d={pathFor(r.series.map(v=>v-.93*Math.min(...r.series)),Math.max(1,Math.max(...r.series)-.93*Math.min(...r.series)),24,96)} fill="none" stroke="var(--ops-line)" strokeWidth="1.7" vectorEffect="non-scaling-stroke" strokeLinecap="round"/>
-            </svg></td>
+            <td className="op-mini"><Sparkline series={r.series}/></td>
             {detail && <td className="op-open"><a href={r.path} aria-label={'访问 '+caption} target="_blank" rel="noreferrer"><HugeiconsIcon size={15} icon={LinkSquare01Icon}/></a></td>}
           </tr>
         })}</tbody>
@@ -102,7 +110,7 @@ function Pages({stats,detail,active,choose}:{
   </section>
 }
 
-export function Analytics({days,period,detail,refresh,owner}:{
+export const Analytics=memo(function Analytics({days,period,detail,refresh,owner}:{
   days:string;period:(v:string)=>void; detail:boolean; refresh:number;owner:boolean
 }) {
   const [overview,set]=useState<Overview>()
@@ -117,7 +125,7 @@ export function Analytics({days,period,detail,refresh,owner}:{
   },[days,refresh,retry])
   const stats=overview?.stats
   const item=stats?.top.find(r=>r.path===active)
-  const scope=item?{...item,series:item.daily}:stats
+  const scope=useMemo(()=>item?{...item,series:item.daily}:stats,[item,stats])
   const pending=scope?.series.length!==Number(days)
   const name=item?(names[item.path]||item.path):'全站'
   function change(path?:string) {
@@ -130,7 +138,8 @@ export function Analytics({days,period,detail,refresh,owner}:{
     <div className="ops-heading">
       <div className="op-title">
         <h1>{detail?'访问统计':'运营总览'}</h1>
-        {item && <button className="op-focus" onClick={()=>choose(undefined)} data-swan-hint="清除页面筛选">{name}<HugeiconsIcon icon={Cancel01Icon} size={13}/></button>}
+        {item && <GlassButton size="sm" className="op-focus" onClick={()=>choose(undefined)} aria-label={'清除页面筛选 · '+name}
+          data-swan-hint="清除页面筛选" icon={<HugeiconsIcon icon={Cancel01Icon} size={13} aria-hidden/>}><span>{name}</span></GlassButton>}
         {scope && <span className="op-period"><HugeiconsIcon icon={Calendar03Icon} size={15}/>{periodLabel(scope)}</span>}
       </div>
       <div className="ops-tools">
@@ -139,7 +148,7 @@ export function Analytics({days,period,detail,refresh,owner}:{
           onClick={()=>scope&&download(scope,name)}>导出 CSV</GlassButton>
       </div>
     </div>
-    {error?<div role="alert">{error} <button onClick={()=>again(n=>n+1)}>重试</button></div>:!scope||!overview?<div role="status" className="op-placeholder">正在读取数据…</div>:
+    {error?<div role="alert">{error} <GlassButton size="sm" onClick={()=>again(n=>n+1)}>重试</GlassButton></div>:!scope||!overview?<div role="status" className="op-placeholder">正在读取数据…</div>:
       <div className="ops-analytics" aria-busy={pending}>
         {!detail&&<DailyStrip refresh={refresh} owner={owner}/>}
         <div className="op-main-row">
@@ -154,4 +163,4 @@ export function Analytics({days,period,detail,refresh,owner}:{
         {detail&&<p className="op-method">北京时间 · 页面按浏览量取前 15 名。移动端指宽度小于 768 像素的屏幕。打开新标签页或间隔 30 分钟重新浏览计一次访问，首个页面记一次入口。{scope.prior?'涨跌对比前一个等长周期。':'暂无完整上期数据。'}</p>}
       </div>}
   </>
-}
+})

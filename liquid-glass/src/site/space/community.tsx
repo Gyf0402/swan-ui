@@ -3,14 +3,14 @@ import { AgentMenu } from '../ai-handoff'
 import { SwanSelect } from '@/site/controls/choice'
 import { useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { column } from '../chrome'
 import { SaveComponent, useAccount } from '../account'
 import { FeedbackLink } from './feedback-link'
 import { measure, useSearchMeasure } from '../activity'
 import { arranged, useDiscovery } from './discovery'
 import { FeatureIntro } from './feature'
-import { localizedPath, type Locale, brand } from '../i18n'
+import { dashboardPath, localizedPath, type Locale, brand } from '../i18n'
 import { usePublication } from '../publication'
 import { EntryCards } from '../collection/cards'
 import { collection } from '../collection/catalog'
@@ -50,7 +50,8 @@ export function Community({locale}:LocaleProp){
   const search=ready?params:{}
   const item=plain(search.item)
   const curation=!!plain(search.collection)||!!plain(search.challenge)||search.tab==='collections'||search.tab==='challenges'
-  const routed=ready&&Object.keys(search).some(key=>search[key]!==undefined)
+  // Do not remount filters or refetch the feed when changing a local facet.
+  const routed=ready&&Object.keys(search).some(key=>key!=='kind'&&key!=='origin'&&search[key]!==undefined)
   return <main className={column+' uc-community'}>
     {item?<ReadWork key={'item:'+item} id={item} locale={locale}/>:curation?<CurationHub key={routed?'routed':'base'} locale={locale} search={search}/>:<Discover key={routed?'routed':'base'} locale={locale} search={search}/>}
   </main>
@@ -82,10 +83,12 @@ function CommunityTabs({locale,section,pick}:{locale:Locale;section:CommunitySec
     if(rect.right>bounds.right)root.scrollLeft+=rect.right-bounds.right+16
     if(rect.left<bounds.left)root.scrollLeft+=rect.left-bounds.left-16
   },[section,locale])
-  return <nav ref={nav} className="uc-main-switch" aria-label={communityName[locale]}>
-    {entries.map(([key,icon,text])=><button key={key} type="button"
-      aria-current={section===key?'page':undefined} aria-pressed={section===key}
-      onClick={()=>pick(key)}><Icon name={icon}/>{text}</button>)}
+  // Some destinations open a new route. Let arrows move focus without navigating.
+  return <nav ref={nav} className="uc-main-switch sn-toolbar-rail" aria-label={communityName[locale]}>
+    <GlassButtonGroup size="md" tempo="quick" className="bg-surface text-foreground" aria-label={communityName[locale]}>
+      {entries.map(([key,icon,text])=><GlassButtonGroupItem key={key} aria-current={section===key?'page':undefined}
+        onClick={()=>pick(key)}><Icon name={icon}/>{text}</GlassButtonGroupItem>)}
+    </GlassButtonGroup>
   </nav>
 }
 
@@ -104,7 +107,7 @@ function CurationHub({locale,search}:{locale:Locale;search:Record<string,unknown
     network.retry()
     if(userId)deskRequest.retry()
   }
-  const create=()=>location.assign('/dashboard#new')
+  const create=()=>location.assign(dashboardPath(locale,'new'))
   const tab=(next:CommunitySection)=>location.assign(localizedPath('/community'+(next==='latest'?'':'?tab='+next),locale))
   return <>
     <div className="uc-head">
@@ -115,7 +118,7 @@ function CurationHub({locale,search}:{locale:Locale;search:Record<string,unknown
     {hub.failed?<Empty title={t.failed} text={t.retry} action={hub.retry}/>:
       !hub.data?<div className="uc-pending" aria-busy>{t.loading}</div>:
       collections?<PublicCollections locale={locale} hub={hub.data} ownCollections={network.data?.collections}
-          onEdit={()=>location.assign(localizedPath('/dashboard#albums',locale))}/>:
+          onEdit={()=>location.assign(dashboardPath(locale,'albums'))}/>:
         <ChallengesBoard locale={locale} hub={hub.data} desk={desk} data={network.data||null} reload={reload}/>}
   </>
 }
@@ -134,7 +137,7 @@ function Discover({locale,search}:{locale:Locale;search:Record<string,unknown>})
   const [limit,take]=useState(18)
   const author=plain(search.author)
   const {query,setQuery,state}=useLocalSearch({section:'community',search})
-  const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const terms=useMemo(()=>query.trim().toLowerCase().split(/\s+/).filter(Boolean),[query])
   const curatedList=useDiscovery(picks)
   const current=curatedList.data?.feature
   const requested=plain(search.feature)
@@ -167,24 +170,31 @@ function Discover({locale,search}:{locale:Locale;search:Record<string,unknown>})
     document.title=label
     return ()=>{if(document.title===label)document.title=before}
   },[pageName,locale])
-  const selected=arranged(curatedList.data).filter(item=>(!focused||current.items.includes(item.id))&&(kind==='all'||item.kind===kind)&&terms.every(word=>
-    [item.title,item.author,item.category,item.editorNote,item.work?.tags,item.work?.description].join(' ').toLowerCase().includes(word)))
+  const curated=useMemo(()=>arranged(curatedList.data),[curatedList.data])
+  const selected=useMemo(()=>curated.filter(item=>(!focused||current.items.includes(item.id))&&(kind==='all'||item.kind===kind)&&terms.every(word=>
+    [item.title,item.author,item.category,item.editorNote,item.work?.tags,item.work?.description].join(' ').toLowerCase().includes(word))),
+    [curated,focused,current,kind,terms])
   const siteMatches=useMemo(()=>{
     if(kind!=='site'||!query.trim())return
     const score=createSearchQuery(query)
     return new Set((latest.data||[]).filter(w=>w.kind==='site'&&score(indexCreator(w).document)>0).map(w=>w.id))
   },[latest.data,kind,query])
-  const works=(latest.data||[]).filter(w=>(!author||w.creator===author)&&(!origin||w.origin===origin)&&
-    (kind==='all'||w.kind===kind)&&(siteMatches?siteMatches.has(w.id):matches(w,terms)))
-  const orderedWorks=author&&album?(ordered||[]).map(id=>works.find(w=>w.id===id)).filter((w):w is Work=>!!w):works
-  const list=hot?chart.data?.items||[]:picks?selected:orderedWorks.map(asResource)
-  const curated=collection.filter(item=>item.kind==='community'&&!hidden.has(item.id))
-  const studies=(!hot&&!picks&&!author&&(!origin||origin==='find')&&(kind==='all'||kind==='component'))?curated.filter(item=>
-    item.kind==='community'&&(origin==='find'?!!item.sample.reference:true)&&terms.every(word=>
-      [item.sample.reference,item.sample.author,item.sample.keywords,...Object.values(item.title),...Object.values(item.sample.summary)].join(' ').toLowerCase().includes(word))):[]
+  const list=useMemo(()=>{
+    if(hot)return chart.data?.items||[]
+    if(picks)return selected
+    const works=(latest.data||[]).filter(w=>(!author||w.creator===author)&&(!origin||w.origin===origin)&&
+      (kind==='all'||w.kind===kind)&&(!terms.length||(siteMatches?siteMatches.has(w.id):matches(w,terms))))
+    if(!author||!album)return works.map(asResource)
+    const byId=new Map(works.map(work=>[work.id,work]))
+    return (ordered||[]).map(id=>byId.get(id)).filter((w):w is Work=>!!w).map(asResource)
+  },[hot,chart.data,picks,selected,latest.data,author,origin,kind,terms,siteMatches,album,ordered])
+  const studies=useMemo(()=>(!hot&&!picks&&!author&&(!origin||origin==='find')&&(kind==='all'||kind==='component'))?collection.filter(item=>
+    item.kind==='community'&&!hidden.has(item.id)&&(origin!=='find'||!!item.sample.reference)&&terms.every(word=>
+      [item.sample.reference,item.sample.author,item.sample.keywords,...Object.values(item.title),...Object.values(item.sample.summary)].join(' ').toLowerCase().includes(word))):[],
+    [hot,picks,author,origin,kind,hidden,terms])
   const spotlight=studies.length>0
   useSearchMeasure(query,list.length+studies.length,!hot&&!!status.data)
-  const create=()=>location.assign('/dashboard#new')
+  const create=()=>location.assign(dashboardPath(locale,'new'))
   return <>
     <div className="uc-head">
       <div>{author?<a className="uc-back" href={localizedPath('/community',locale)}><Icon name="back"/>{communityName[locale]}</a>:<h1>{communityName[locale]}</h1>}</div>
@@ -206,8 +216,14 @@ function Discover({locale,search}:{locale:Locale;search:Record<string,unknown>})
         <Search locale={locale} q={query} change={q=>{take(18);setQuery(q)}}/>}
     </div>
     {hot?<p className="uc-about">{t.chartInfo}</p>:picks?null:
-      <div className="uc-scopes">{(['all',...origins] as const).map(o=><button key={o} type="button"
-        aria-pressed={(origin||'all')===o} onClick={()=>update({origin:o==='all'?undefined:o})}>{o==='all'?t.allOrigins:t[o]}</button>)}</div>}
+      <div className="uc-scopes sn-toolbar-rail">
+        <GlassTabs size="sm" aria-label={t.allOrigins} value={origin||'all'}
+          options={[
+            {value:'all','aria-label':t.allOrigins,label:<><span className="uc-scope-full">{t.allOrigins}</span><span className="uc-scope-short">{t.all}</span></>},
+            ...origins.map(value=>({value,label:t[value]})),
+          ]}
+          onValueChange={value=>update({origin:value==='all'?undefined:value})}/>
+      </div>}
     {status.failed?<Empty title={t.failed} text={t.retry} action={status.retry}/>:
       !status.data?<div className="uc-pending" aria-busy>{t.loading}</div>:
         !!list.length?<div className="sw-grid uc-feed">
@@ -279,13 +295,18 @@ function ReadWork({locale,id}:LocaleProp&{id:string}){
         {purchase}
         {work.ai&&!work.price&&work.license!=='reference'&&work.origin!=='find'&&
           <AgentMenu id={id} title={work.title} locale={locale} image={work.picture?'/api/showcase/'+id+'/cover?v='+work.published:undefined}/>}
-        {reuse&&<GlassButton size="sm" material="tinted" className="uc-primary" asChild><a href={'/dashboard#remix='+id}>{w.remixAction}</a></GlassButton>}
-        {link&&!local&&<GlassButton size="sm" asChild><a href={link} target="_blank" rel="noopener noreferrer ugc nofollow">{t.visit} ↗</a></GlassButton>}
-        <GlassButton size="sm" className="size-8 p-0!" onClick={()=>void share()} data-swan-hint={t.copyLink} aria-label={t.copyLink}>
-          <Icon name={linkState==='copied'?'check':'pin'} size={16}/>
-        </GlassButton>
-        <FeedbackLink locale={locale} id={id}/>
-        <SaveComponent slug={id} locale={locale}/>
+        {reuse&&<GlassButton size="sm" material="tinted" className="uc-primary" asChild><a href={dashboardPath(locale,'remix='+id)}>{w.remixAction}</a></GlassButton>}
+        <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={work.title}>
+          {link&&!local&&<>
+            <GlassButtonGroupItem asChild><a href={link} target="_blank" rel="noopener noreferrer ugc nofollow">{t.visit} ↗</a></GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+          </>}
+          <GlassButtonGroupItem className="size-8! p-0!" onClick={share} data-swan-hint={t.copyLink} aria-label={t.copyLink}>
+            <Icon name={linkState==='copied'?'check':'pin'} size={16}/>
+          </GlassButtonGroupItem>
+          <FeedbackLink grouped locale={locale} id={id}/>
+          <SaveComponent grouped slug={id} locale={locale}/>
+        </GlassButtonGroup>
         {linkState&&<span className="uc-copy-alert" role="status">{t[linkState]}</span>}
       </div>
     </div>
@@ -308,8 +329,12 @@ function ReadWork({locale,id}:LocaleProp&{id:string}){
         {related?.parent&&<p>{t.originalWork}<a href={link}><bdi>{related.parent.title}</bdi> →</a></p>}
         <p>{t.license}<b>{work.license==='reference'?t.reference:work.license}</b></p>
         <p>{t.published}<b>{new Date(work.published!).toLocaleDateString(locale)}</b></p>
-        <a className="sp-link" href={'/dashboard#rights='+id}>{copyFor(locale).copyright} ↗</a>
-        <button disabled={received} onClick={()=>enter(()=>show(true))}>{received?t.reported:t.report}</button>
+        <GlassButtonGroup size="sm" tempo="quick" className="uc-rights bg-surface text-foreground" aria-label={t.license}>
+          <GlassButtonGroupItem asChild><a href={dashboardPath(locale,'rights='+id)}>{copyFor(locale).copyright} ↗</a></GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem disabled={received} onClick={()=>enter(()=>show(true))}>{t.report}</GlassButtonGroupItem>
+        </GlassButtonGroup>
+        {received&&<p role="status">{t.reported}</p>}
       </aside>
     </div>
     <WorkSocial locale={locale} work={id}/>
@@ -343,7 +368,7 @@ function Report({locale,id,cancel,finish}:LocaleProp&{id:string;cancel:()=>void;
     <label>{t.report}<SwanSelect name="reason">{(['copyright','broken','unsafe','other'] as const).map(x=><option key={x} value={x}>{t[x]}</option>)}</SwanSelect></label>
     <label>{t.note}<textarea name="note" rows={4} maxLength={480}/></label>
     {error&&<p role="alert" className="uc-error">{error}</p>}
-    <footer><GlassButton size="sm" type="button" onClick={cancel}>{t.cancel}</GlassButton>
+    <footer><GlassButton size="sm" disabled={busy} onClick={cancel}>{t.cancel}</GlassButton>
       <GlassButton size="sm" type="submit" material="tinted" className="uc-primary" disabled={busy||!profile}>{t.confirm}</GlassButton></footer>
   </form></Dialog>
 }

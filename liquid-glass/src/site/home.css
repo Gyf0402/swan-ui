@@ -17,7 +17,7 @@
   cursor:pointer;
   transition:color 160ms;
 }
-.home-watch span {
+.home-watch .home-duration {
   font-size:var(--text-ui);
   font-weight:400;
   font-variant-numeric:tabular-nums;

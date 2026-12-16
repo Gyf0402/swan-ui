@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { RefreshIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { useData } from '../space/model'
 import { Icon } from '../space/controls'
 import { dateTime, type Management, useDesk } from './management'
@@ -18,7 +18,7 @@ type Manual=Item&{confirmed:number;signature:string;days:number}
 type Service={healthy:boolean;uptime:number;size:number|null;free:number|null;low:boolean;errors:number}
 type Health={entries:Item[];manual:Manual[];demo:boolean;now:number;runtime:Service}
 const labels={pass:'已通过',blocked:'待解决',review:'建议核对',todo:'待确认',changed:'配置已变',expired:'已到期'}
-const stamp=(n:number)=>new Date(n).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+const stamp=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format
 const age=(now:number,time:number)=>{
   const minutes=Math.max(0,Math.floor((now-time)/60000))
   if(minutes<60)return minutes<1?'不到 1 分钟':minutes+' 分钟'
@@ -55,14 +55,15 @@ export function Today(props:Management){
           <h2>{total?<><strong>{total}</strong> 项等待处理</>:'待办已清空'}</h2>
           <p>{late&&top?<><b>{late} 项超时</b>，建议先处理{top.title}。</>:top?'下一项可以处理'+top.title+'。':'可以去候选池挑选新的设计。'}</p>
         </div>
-        <div className="oc-ctas">
-          <GlassButton size="sm" className="ops-primary" material="tinted" asChild icon={<Icon name="forward" size={14}/>}>
-            <a href={top?.href||'#manage/curate'}>{top?'去处理':'浏览候选'}</a>
-          </GlassButton>
-          <button type="button" className="sn-button sn-icon" onClick={retry} aria-label="刷新待办" data-swan-hint="刷新待办">
+        <GlassButtonGroup className="ops-toolbar oc-ctas" tempo="quick" aria-label="今日待办操作">
+          <GlassButtonGroupItem asChild>
+            <a href={top?.href||'#manage/curate'}>{top?'去处理':'浏览候选'}<Icon name="forward" size={14}/></a>
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem onClick={retry} aria-label="刷新待办" data-swan-hint="刷新待办">
             <HugeiconsIcon icon={RefreshIcon} size={16} strokeWidth={1.6}/>
-          </button>
-        </div>
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
       </div>
       <div className="oc-metrics">
         {stats.map(([label,n,href])=><a href={href||undefined} key={label}><span>{label}{href&&<Icon name="out" size={13}/>}</span><strong>{n.toLocaleString('zh-CN')}</strong></a>)}
@@ -222,9 +223,11 @@ export function Readiness(props:Management){
           </div>
           {confirm===row.id&&<div className="oc-verify">
             <span>{row.status==='pass'?'撤回后该项将重新列为待确认。':'已完成「'+row.title+'」的实际检查，并确认结果通过。'}</span>
-            <button className="sn-button sn-quiet" disabled={busy} onClick={cancel}>取消</button>
-            <GlassButton size="sm" material="tinted" className="ops-primary" disabled={busy} onClick={()=>mark(row)}>
-              {row.status==='pass'?'确认撤回':'确认通过'}</GlassButton>{issue}
+            <GlassButtonGroup className="ops-toolbar" size="sm" tempo="quick" aria-label="人工验收操作" disabled={busy}>
+              <GlassButtonGroupItem onClick={cancel}>取消</GlassButtonGroupItem>
+              <GlassButtonGroupSeparator/>
+              <GlassButtonGroupItem onClick={()=>mark(row)}>{row.status==='pass'?'确认撤回':'确认通过'}</GlassButtonGroupItem>
+            </GlassButtonGroup>{issue}
           </div>}
         </div>)}
         {!manual.length&&<p className="oc-empty" role="status">当前筛选下没有待验收事项</p>}

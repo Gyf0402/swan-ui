@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { memo, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { SwanSelect } from '@/site/controls/choice'
 import { PreviewStage } from '../collection/preview-stage'
 import { brand, dashboardPath, localizedPath, type Locale } from '../i18n'
@@ -345,8 +345,11 @@ function EntryPreviewDialog({ locale, target, onClose }: {
     {failed ? <div className="ch-preview-message" role="alert">
       <Icon name="works" size={25}/>
       <p>{t.unavailable}</p>
-      <div><GlassButton size="sm" onClick={retry}>{t.retry}</GlassButton>
-        <GlassButton size="sm" asChild><a href={workHref}>{t.openWork}</a></GlassButton></div>
+      <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={t.previewWork}>
+        <GlassButtonGroupItem onClick={retry}>{t.retry}</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem asChild><a href={workHref}>{t.openWork}</a></GlassButtonGroupItem>
+      </GlassButtonGroup>
     </div> : !work ? <div className="ch-preview-message" role="status" aria-busy>
       <Icon name="works" size={25}/><p>{t.loading}</p>
     </div> : <>
@@ -541,6 +544,55 @@ export function ChallengesBoard({
   </section>
 }
 
+// Rows keep their native links and controls. Typing an entry note must not
+// rerender every work preview or allocate a lens for each ranked work.
+const Ranking = memo(function Ranking({ locale, visibleRanked, workIndex, setPreview }: {
+  locale: Locale
+  visibleRanked: EntryDisplay[]
+  workIndex: ChallengeDetailProps['workIndex']
+  setPreview: (target: PreviewTarget) => void
+}) {
+  const t = challengeWords(locale)
+  return <ol className="ch-ranking">
+    {visibleRanked.map(({ entry, rank }) => {
+      const work = workIndex?.get(entry.work)
+      const title = entry.title || entry.work
+      const openPreview = () => setPreview({ work: entry.work, title, credit: entry.credit, note: entry.note })
+      return <li className="ch-entry" key={entry.id} data-pick={entry.editorPick || undefined}>
+        <button type="button" className="ch-entry-art" aria-label={t.previewWork + ': ' + title} onClick={openPreview}>
+          {work ? <WorkPreview tile work={work} locale={locale}/> :
+            <span aria-hidden>{Array.from(title)[0]}</span>}
+        </button>
+        <div className="ch-entry-main">
+          <div className="ch-entry-meta">
+            <span className="ch-rank">{String(rank).padStart(2, '0')}</span>
+            {entry.editorPick && <span className="ch-pick-badge">{t.editorPick}</span>}
+            <span className="ch-likes" aria-label={likeCountText(locale, entryLikes(entry))}>
+              <svg width="15" height="15" aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.6" strokeLinejoin="round">
+                <path d="M12 20.5 4.2 13C-1.5 7.4 5.7.4 11 5.7L12 6.8l1-1.1C18.3.4 25.5 7.4 19.8 13Z"/>
+              </svg>
+              {entryLikes(entry).toLocaleString(locale)}
+            </span>
+          </div>
+          <h4><button type="button" onClick={openPreview}><bdi>{title}</bdi></button></h4>
+          <div className="ch-entry-credit">
+            <bdi>{entry.credit}</bdi>
+            {entry.approvedAt != null && <span>{t.approvedOn} {moment(entry.approvedAt, locale, t.dateUnavailable)}</span>}
+          </div>
+          {entry.note && <blockquote className="ch-entry-note"><bdi>{entry.note}</bdi></blockquote>}
+          <div className="sn-actions ch-entry-links">
+            <button type="button" className="sn-button" onClick={openPreview}>
+              <Icon name="play" size={14}/>{t.previewWork}</button>
+            <a className="sn-button sn-quiet" href={localizedPath('/community?item=' + encodeURIComponent(entry.work), locale)}>
+              {t.openWork}<Icon name="out" size={14}/></a>
+          </div>
+        </div>
+      </li>
+    })}
+  </ol>
+})
+
 export function ChallengeDetail({
   locale, challenge, workIndex, desk, data, reload, onBack,
 }: ChallengeDetailProps) {
@@ -555,15 +607,17 @@ export function ChallengeDetail({
   const afterEnd = state === 'open' && endsAt !== null && now >= endsAt
   const accepting = state === 'open' && !beforeStart && !afterEnd
   const canSubmit = !!desk && accepting
-  const rawOwnEntries = (data?.challengeEntries || []).filter(entry => entry.challenge === challenge.id)
-  const ownEntries = rawOwnEntries.map(entry => {
+  const rawOwnEntries = useMemo(() => (data?.challengeEntries || []).filter(entry => entry.challenge === challenge.id),
+    [data?.challengeEntries, challenge.id])
+  const ownEntries = useMemo(() => rawOwnEntries.map(entry => {
     const local = localStates.get(entry.id)
     return local ? { ...entry, state: local.state } : entry
-  })
-  const staleOwnIds = new Set(ownEntries.filter(entry => entry.state !== 'approved').map(entry => entry.id))
-  const rawPublicEntries = challenge.entries || []
-  const removedStaleCount = rawPublicEntries.filter(entry => staleOwnIds.has(entry.id)).length
-  const entries = sortedEntries(rawPublicEntries.filter(entry => !staleOwnIds.has(entry.id)))
+  }), [rawOwnEntries, localStates])
+  const entries = useMemo(() => {
+    const staleOwnIds = new Set(ownEntries.filter(entry => entry.state !== 'approved').map(entry => entry.id))
+    return sortedEntries(challenge.entries?.filter(entry => !staleOwnIds.has(entry.id)))
+  }, [challenge.entries, ownEntries])
+  const removedStaleCount = (challenge.entries?.length || 0) - entries.length
   const visibleEntryTotal = Math.max(entries.length, entryTotal(challenge) - removedStaleCount)
   const activeOwn = ownEntries.filter(isActiveEntry)
   const activeWorkIds = new Set([...activeOwn.map(entry => entry.work), ...pendingSubmissions])
@@ -581,8 +635,10 @@ export function ChallengeDetail({
   const [shareState, setShareState] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const hasPicks = entries.some(entry => entry.editorPick)
-  const ranked: EntryDisplay[] = entries.map((entry, index) => ({ entry, rank: index + 1 }))
-  const visibleRanked = entryView === 'picks' ? ranked.filter(item => item.entry.editorPick) : ranked
+  const visibleRanked = useMemo(() => {
+    const ranked = entries.map((entry, index) => ({ entry, rank: index + 1 }))
+    return entryView === 'picks' ? ranked.filter(item => item.entry.editorPick) : ranked
+  }, [entries, entryView])
   const chosen = availableWorks.find(work => work.id === selectedWork)
 
   useEffect(() => {
@@ -762,12 +818,16 @@ export function ChallengeDetail({
 
   return <article className="ch-detail" aria-labelledby="ch-detail-title">
     <div className="curation-toolbar ch-detail-toolbar">
-      {onBack ? <button className="sn-button sn-quiet" type="button" onClick={onBack}>
-        <Icon name="back" size={16}/>{t.backToChallenges}</button> :
-        <a className="sn-button sn-quiet" href={localizedPath('/community?tab=challenges', locale)}>
-          <Icon name="back" size={16}/>{t.backToChallenges}</a>}
-      <button className="sn-button" type="button" disabled={busy === 'share'} onClick={() => void copyShare()}>
-        <Icon name="pin" size={15}/>{t.share}</button>
+      <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-labelledby="ch-detail-title">
+        {onBack ? <GlassButtonGroupItem onClick={onBack}>
+          <Icon name="back" size={16}/>{t.backToChallenges}</GlassButtonGroupItem> :
+          <GlassButtonGroupItem asChild><a href={localizedPath('/community?tab=challenges', locale)}>
+            <Icon name="back" size={16}/>{t.backToChallenges}</a></GlassButtonGroupItem>}
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem disabled={busy !== null} aria-label={t.share} data-swan-hint={t.share} onClick={copyShare}>
+          <Icon name="pin" size={15}/><span className="ch-share-label">{t.share}</span>
+        </GlassButtonGroupItem>
+      </GlassButtonGroup>
     </div>
     {shareState && <p className={'curation-feedback' + (shareState === t.copied ? '' : ' curation-error')} role="status">{shareState}</p>}
 
@@ -776,12 +836,12 @@ export function ChallengeDetail({
         <ChallengeMeta challenge={challenge} locale={locale} state={contextualState}/>
         <h2 id="ch-detail-title" ref={heading} tabIndex={-1}><bdi>{challenge.title}</bdi></h2>
         {challenge.brief && <p className="ch-hero-brief"><bdi>{challenge.brief}</bdi></p>}
-        {accepting && <button type="button" className="sn-button sn-primary ch-jump"
+        {accepting && <GlassButton size="sm" material="tinted" className="curation-primary ch-jump"
           onClick={() => {
             const target = document.getElementById('ch-submit-title')
             target?.focus({ preventScroll: true })
             target?.scrollIntoView({ block: 'start' })
-          }}>{t.submissionTitle}</button>}
+          }}>{t.submissionTitle}</GlassButton>}
       </div>
       <dl className="ch-period">
         <div><dt>{t.starts}</dt><dd>{moment(challenge.starts, locale, t.dateUnavailable)}</dd></div>
@@ -808,44 +868,8 @@ export function ChallengeDetail({
             ]}
           />}
         </header>
-        {visibleRanked.length ? <ol className="ch-ranking">
-          {visibleRanked.map(({ entry, rank }) => {
-            const work = workIndex?.get(entry.work)
-            const title = entry.title || entry.work
-            const openPreview = () => setPreview({ work: entry.work, title, credit: entry.credit, note: entry.note })
-            return <li className="ch-entry" key={entry.id} data-pick={entry.editorPick || undefined}>
-              <button type="button" className="ch-entry-art" aria-label={t.previewWork + ': ' + title} onClick={openPreview}>
-                {work ? <WorkPreview tile work={work} locale={locale}/> :
-                  <span aria-hidden>{Array.from(title)[0]}</span>}
-              </button>
-              <div className="ch-entry-main">
-                <div className="ch-entry-meta">
-                  <span className="ch-rank">{String(rank).padStart(2, '0')}</span>
-                  {entry.editorPick && <span className="ch-pick-badge">{t.editorPick}</span>}
-                  <span className="ch-likes" aria-label={likeCountText(locale, entryLikes(entry))}>
-                    <svg width="15" height="15" aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="1.6" strokeLinejoin="round">
-                      <path d="M12 20.5 4.2 13C-1.5 7.4 5.7.4 11 5.7L12 6.8l1-1.1C18.3.4 25.5 7.4 19.8 13Z"/>
-                    </svg>
-                    {entryLikes(entry).toLocaleString(locale)}
-                  </span>
-                </div>
-                <h4><button type="button" onClick={openPreview}><bdi>{title}</bdi></button></h4>
-                <div className="ch-entry-credit">
-                  <bdi>{entry.credit}</bdi>
-                  {entry.approvedAt != null && <span>{t.approvedOn} {moment(entry.approvedAt, locale, t.dateUnavailable)}</span>}
-                </div>
-                {entry.note && <blockquote className="ch-entry-note"><bdi>{entry.note}</bdi></blockquote>}
-                <div className="sn-actions ch-entry-links">
-                  <button type="button" className="sn-button" onClick={openPreview}>
-                    <Icon name="play" size={14}/>{t.previewWork}</button>
-                  <a className="sn-button sn-quiet" href={localizedPath('/community?item=' + encodeURIComponent(entry.work), locale)}>
-                    {t.openWork}<Icon name="out" size={14}/></a>
-                </div>
-              </div>
-            </li>
-          })}
-        </ol> : <EmptyPanel icon={<Icon name="works" size={25}/>} title={t.emptyEntriesTitle} text={emptyEntryText}/>}
+        {visibleRanked.length ? <Ranking locale={locale} visibleRanked={visibleRanked} workIndex={workIndex} setPreview={setPreview}/> :
+          <EmptyPanel icon={<Icon name="works" size={25}/>} title={t.emptyEntriesTitle} text={emptyEntryText}/>}
         {visibleEntryTotal > entries.length && <p className="ch-pending-note">{t.pendingEntriesNote}</p>}
       </section>
 
@@ -943,10 +967,14 @@ export function ChallengeDetail({
       <div className="ch-confirm-target"><Icon name="works" size={17}/><bdi>{ownTitle(withdrawing)}</bdi></div>
       {dialogError && <p className="uc-error" role="alert">{dialogError}</p>}
       <footer>
-        <GlassButton size="sm" disabled={busy === 'withdraw'} onClick={() => setWithdrawing(null)}>{t.cancel}</GlassButton>
-        <GlassButton size="sm" material="tinted" className="ch-withdraw-button" disabled={busy === 'withdraw'} onClick={() => void confirmWithdraw()}>
-          {busy === 'withdraw' ? t.withdrawing : t.confirmWithdraw}
-        </GlassButton>
+        <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={t.withdrawTitle}
+          disabled={busy === 'withdraw'} aria-busy={busy === 'withdraw'}>
+          <GlassButtonGroupItem onClick={() => setWithdrawing(null)}>{t.cancel}</GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem className="text-kind-removed" onClick={confirmWithdraw}>
+            {busy === 'withdraw' ? t.withdrawing : t.confirmWithdraw}
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
       </footer>
     </Dialog>}
   </article>

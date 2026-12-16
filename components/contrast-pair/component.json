@@ -1,0 +1,20 @@
+{
+  "slug": "contrast-pair",
+  "name": "ContrastPair",
+  "title": "配色对照卡",
+  "summary": "预览前景与背景在标题、正文和按钮中的可读性，实时计算对比度并分别复制色值。",
+  "category": "cards",
+  "tags": [
+    "配色",
+    "对比度",
+    "颜色",
+    "无障碍",
+    "WCAG",
+    "HEX",
+    "color",
+    "contrast"
+  ],
+  "author": "zhuzhuc",
+  "license": "MIT",
+  "entry": "index.tsx"
+}

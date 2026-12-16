@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from '@tanstack/react-router'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { useMeasurements, usePrivacy } from './activity'
 import type { Locale } from './i18n'
 
@@ -9,12 +10,13 @@ type Publication = {
   inviteOnly: boolean
   analytics: boolean
   announcement: string
+  demo: boolean
   revision?: number
   generation: number
 }
 
 const initial: Publication = {
-  hidden: new Set(), registration: false, inviteOnly:false, analytics: false, announcement: '', generation: 0,
+  hidden: new Set(), registration: false, inviteOnly:false, analytics: false, announcement: '', demo: false, generation: 0,
 }
 const Context = createContext(initial)
 
@@ -41,10 +43,11 @@ export function PublicationProvider({ children }: { children: ReactNode }) {
           const inviteOnly = registration && data.inviteOnly === true
           const analytics = data.analytics === true
           const announcement = typeof data.announcement === 'string' ? data.announcement.trim() : ''
-          if (!changed && prev.registration === registration && prev.inviteOnly === inviteOnly && prev.analytics === analytics && prev.announcement === announcement) return prev
+          const demo = data.demo === true
+          if (!changed && prev.registration === registration && prev.inviteOnly === inviteOnly && prev.analytics === analytics && prev.announcement === announcement && prev.demo === demo) return prev
           return {
             hidden: changed ? new Set<string>(data.hidden) : prev.hidden,
-            revision: data.revision, registration, inviteOnly, analytics, announcement,
+            revision: data.revision, registration, inviteOnly, analytics, announcement, demo,
             // Initial index requests already read the active revision.
             generation: prev.generation + (changed && prev.revision !== undefined ? 1 : 0),
           }
@@ -137,11 +140,11 @@ export function AnnouncementBar({ locale, announcement, dismissNotice }: {
     <div data-sweep-above="" className="border-b border-rail bg-brand/5">
       <div className="relative mx-auto flex min-h-10 max-w-5xl items-center justify-center px-12 py-2">
         <p role="status" dir="auto" className="text-center text-ui text-pretty wrap-anywhere">{announcement}</p>
-        <button type="button" aria-label={dismiss[locale]} className="absolute right-1 grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" onClick={dismissNotice}>
+        <GlassButton material="tinted" size="sm" tempo="quick" aria-label={dismiss[locale]} className="absolute! right-1 w-8 bg-surface p-0! text-muted-foreground hover:text-foreground" onClick={dismissNotice}>
           <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
             <path d="m4 4 8 8m0-8-8 8" />
           </svg>
-        </button>
+        </GlassButton>
       </div>
     </div>
   )

@@ -141,7 +141,7 @@ export function SiteFooter({ locale, pathname = '/' }: { locale: Locale; pathnam
       {/* Below lg the name runs across the top, and the short lists (Docs, Resources) share a row
           above the long one: Resources sits beside Docs, not under Components with nothing next to it.
           On lg the four are columns, Components before Resources. */}
-      <div className={`${column} grid grid-cols-2 gap-10 px-6 pt-14 pb-10 sm:px-10 lg:grid-cols-[1.4fr_1fr_1fr_1fr]`}>
+      <div className={`${column} grid grid-cols-2 gap-10 px-6 pt-14 pb-10 sm:px-10 lg:grid-cols-[1.4fr_0.9fr_1.7fr_1fr]`}>
         <Rivets />
         <div className="col-span-2 flex flex-col items-start gap-4 lg:col-span-1">
           <Link to="/{-$locale}" params={p} aria-label={brand(locale)} className="relative flex text-foreground">
@@ -199,16 +199,18 @@ export function SiteFooter({ locale, pathname = '/' }: { locale: Locale; pathnam
             llms.txt
           </a>
         </nav>
-        <nav aria-label={t.nav.components} className="flex flex-col gap-2 lg:col-start-3 lg:row-start-1">
+        <nav aria-label={t.nav.components} className="col-span-2 flex flex-col gap-2 lg:col-span-1 lg:col-start-3 lg:row-start-1">
           <p className={head}>{t.nav.components}</p>
-          <Link to="/{-$locale}/components" params={p} activeOptions={exactActive} className={link}>
-            {t.nav.allComponents}
-          </Link>
-          {CATALOG.filter(x => !hidden.has(x.slug)).map((x) => (
-            <DocLink key={x.slug} page={x} locale={locale} className={link}>
-              {x.title[locale]}
-            </DocLink>
-          ))}
+          <div className="columns-2 gap-x-4">
+            <Link to="/{-$locale}/components" params={p} activeOptions={exactActive} className={`${link} mb-2 block break-inside-avoid`}>
+              {t.nav.allComponents}
+            </Link>
+            {CATALOG.filter(x => !hidden.has(x.slug)).map((x) => (
+              <DocLink key={x.slug} page={x} locale={locale} className={`${link} mb-2 block break-inside-avoid`}>
+                {x.title[locale]}
+              </DocLink>
+            ))}
+          </div>
         </nav>
       </div>
       <div className="border-t border-rail">

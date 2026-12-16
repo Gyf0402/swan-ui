@@ -132,14 +132,14 @@ export function mailService(ctx,{resolve=lookup,transport=createTransport}={}) {
     const owner=ownerOf(address)
     permit(id,1,60000,owner||userId)
     if(userId)permit('member:'+userId,8,ttl)
+    const ok={ok:true,expires:600,resend:60}
     if(action==='bind')check(!owner||owner===userId,'该邮箱无法绑定。',409)
     if(action==='close')check(owner===userId,'请验证当前绑定邮箱。',409)
-    if(action==='cancel')check(owner===userId,'请验证当前绑定邮箱。',409)
+    // Unknown reset or cancel pairs receive the same public reply.
+    if(action==='cancel'&&(!userId||owner!==userId))return ok
+    if(action==='reset'&&(!owner||!active(owner)))return ok
     const code=String(randomInt(1000000)).padStart(6,'0')
     const row={signature:signature(id,code),until:now+ttl,left:5,owner:userId||owner,address,ready:demo}
-    const ok={ok:true,expires:600,resend:60}
-    // Unknown reset addresses and disabled users receive the same public reply.
-    if(action==='reset'&&(!owner||!active(owner)))return ok
     pending.set(id,row)
     if(demo){
       if(assisted){row.simulatedDelivery=code;return ok}
@@ -158,7 +158,7 @@ export function mailService(ctx,{resolve=lookup,transport=createTransport}={}) {
       run("INSERT INTO ops.audit(actorId,actor,action,target,detail,time) VALUES('system','系统','邮件投递失败','SMTP','请检查发件配置或服务商状态',?)",Date.now())
       check(false,'验证邮件投递失败，请稍后重试。',503)
     })
-    if(action==='reset'&&!assisted)void send().catch(()=>{})
+    if((action==='reset'||action==='cancel')&&!assisted)void send().catch(()=>{})
     else await send()
     return ok
   }

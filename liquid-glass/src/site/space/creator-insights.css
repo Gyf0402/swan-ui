@@ -50,7 +50,7 @@
 .ci-credit+h3{margin-top:18px}
 @container insights (max-width:650px){
   .ci-head .swan-choice{margin:0;max-width:100%}
-  .ci-head>.sn-actions{margin-inline-start:auto}
+  .ci-head>.ci-actions{margin-inline-start:auto;max-width:100%}
   .ci-summaries,.ci-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .ci-metrics{gap:4px 10px;border:none;margin-block:14px 18px}
   .ci-metrics button{padding:10px 4px;border-radius:0;border-bottom:1px solid var(--rail)}
@@ -59,12 +59,13 @@
   .ci-credit{grid-template-columns:minmax(0,1fr) 16px;gap:4px}
   .ci-credit span{grid-column:1}
   .ci-credit svg{grid-area:1/2}
-  .ci-period.sn-segments button{padding-inline:8px;font-size:12px;min-height:32px}
+  .ci-period [role=radio]{padding-inline:8px;min-height:32px}
 }
 @container insights (max-width:430px){
   .ci-head .swan-choice{flex:1 1 140px}
-  .ci-period.sn-segments{width:100%}
-  .ci-period.sn-segments button{padding-inline:4px;flex:1}
+  .ci-period{width:100%}
+  .ci-period [role=radio]{padding-inline:4px;flex:1}
+  .ci-actions a{padding-inline:8px}
   .ci-current strong{width:100%}
 }
 @media(prefers-reduced-motion:no-preference){

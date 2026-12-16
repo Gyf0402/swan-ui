@@ -13,7 +13,7 @@
 .op-scores button[aria-pressed=true]::after {transform:scaleX(1)}
 .op-scores button:hover {background-color:var(--ops-bg)}
 .op-scores button:focus-visible {outline-offset:-4px}
-.op-scores button>span,.op-scores button>div,.op-key,.op-key span,.op-key button,.op-plot-types,.op-trend-top,.op-pop span {display:flex;align-items:center;gap:8px}
+.op-scores button>span,.op-scores button>div,.op-key,.op-key span,.op-key button,.op-trend-top,.op-pop span {display:flex;align-items:center;gap:8px}
 .op-scores button>span {font-size:13px;color:var(--ops-muted);font-weight:500}
 .op-scores button[aria-pressed=true]>span {color:var(--ops-accent)}
 .op-scores button>div {align-items:center;margin-top:9px;flex-wrap:wrap;gap:8px}
@@ -28,9 +28,9 @@
 .op-key i {width:19px;border-top:2.5px solid var(--ops-line);border-radius:2px}
 .op-key button i {border-top:2px dashed var(--ops-previous)}
 .op-key button[aria-pressed=false] {text-decoration:line-through;opacity:.62}
-.op-plot-types {padding:3px;gap:2px;border:1px solid var(--ops-border);background:var(--ops-bg);border-radius:9px}
-.op-plot-types button {display:grid;place-items:center;color:var(--ops-muted);height:24px;min-width:30px;border-radius:6px}
-.op-plot-types button[aria-pressed=true] {color:var(--ops-ink);background:var(--ops-surface);box-shadow:0 1px 4px rgba(3,17,51,.13),0 0 0 1px var(--ops-border)}
+.op-plot-types [role=radio] {width:34px;height:30px;padding:0}
+.op-plot-types [role=radio] svg {width:16px;height:16px}
+.op-plot-types [aria-checked=true] {color:var(--ops-accent)}
 .op-chart {display:flex;flex:1;min-height:clamp(194px,15vw,246px);margin:24px calc(var(--ops-inset) + 12px) 48px var(--ops-inset);font-size:11px;color:var(--ops-muted)}
 @media(min-width:1800px) {
   .op-chart {min-height:clamp(246px, min(15vw, 27vh), 368px)}
@@ -38,6 +38,7 @@
 .op-axis {display:grid;grid-template-rows:repeat(4,1fr) 0;text-align:right;line-height:0;margin-right:15px;min-width:2.5em}
 .ops-plot {flex:1;min-width:0;position:relative;touch-action:pan-y;cursor:crosshair}
 .ops-plot>svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ops-plot>svg:has(>use) .op-ink {opacity:.59}
 .op-axis-x {position:absolute;top:calc(100% + 14px);inset-inline:0}
 .op-axis-x span {position:absolute;transform:translateX(-50%)}
 .op-pop span {white-space:nowrap}
@@ -57,8 +58,8 @@
 .op-dial svg[viewBox^="-122"] {display:block;width:100%;overflow:visible;align-self:center}
 .op-groove {cursor:pointer}
 .op-groove path {transition:transform .36s cubic-bezier(.17,.92,.28,1.25),opacity .32s}
-.op-groove path[data-on=false] {opacity:.85;transform:translateY(2px) scaleY(.975)}
-.op-groove path[data-edge=true] {opacity:.16}
+.op-dial[data-active=desktop] [data-device=mobile] path,.op-dial[data-active=mobile] [data-device=desktop] path {opacity:.85;transform:translateY(2px) scaleY(.975)}
+.op-dial .op-groove path[data-edge=true] {opacity:.16}
 .op-dial-value {position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--ops-muted);font-size:12px;flex-direction:column}
 .op-dial-value strong {font-size:clamp(26px,8.8cqw,34px);letter-spacing:-.04em;color:var(--ops-ink);line-height:1.2}
 .op-dial-value strong small {font-size:.66em}
@@ -69,7 +70,8 @@
 .op-device-legend small {text-align:right;color:var(--ops-muted);font-size:12px}
 .op-device-legend button:nth-child(2) i {background:var(--ops-teal)}
 .op-swan-panel {position:relative;isolation:isolate;overflow:hidden;border-radius:var(--ops-radius);border:1px solid var(--ops-border);background:radial-gradient(ellipse at 54% 68%,#527dfd,transparent 54%),linear-gradient(164deg,#193999 0%,#2666ef 51%,#093bba 87%);color:white;padding:var(--ops-inset);display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--ops-shadow),inset 0 1px 1px rgba(255,255,255,.42)}
-.op-swan-panel .ops-row a {display:grid;place-items:center;border:1px solid #ffffff47;background:#ffffff14;border-radius:50%;width:30px;height:30px}
+.op-swan-panel .ops-row a {width:34px;height:34px;padding:0}
+.op-swan-panel .ops-row a svg {width:18px;height:18px}
 .op-swan-scene {position:absolute;inset:0;z-index:-1;display:grid;place-items:center;pointer-events:none}
 .op-swan-scene>svg {width:100%;height:100%;position:absolute;inset:0}
 .op-swan-scene .ops-art {width:min(98%,clamp(410px, min(22vw, 41vh), 510px));transform:translateY(-13%);filter:brightness(1.55) drop-shadow(0 10px 12px #04145f55)}

@@ -3,13 +3,13 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { CheckIcon, CloudIcon, CopyIcon, NavigationIcon, RotateCcwIcon } from '@hugeicons/core-free-icons'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
-import { GlassCard, GlassLayer, type GlassOptics } from '@/components/liquid-glass'
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassCard, GlassLayer, GlassTabs, type GlassOptics } from '@/components/liquid-glass'
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle, GlassDialogTrigger } from '@/components/liquid-glass/glass-dialog'
 import { NumberPop } from '@/components/ui/number-pop'
 
 import { column } from './chrome'
 import type { Locale } from './i18n'
-import { setTheme, useTheme, type Theme } from './theme'
+import { setTheme, useTheme } from './theme'
 
 // Development only (route /tune, a 404 in production): GlassCard's glass on sliders, like the
 // reference shader's panel. Tune it by eye on the card demo, copy the values, and they become
@@ -324,16 +324,15 @@ const range = 'h-5 w-full cursor-pointer accent-[var(--brand)]'
 /** A small "back to default" button, shown only once the value has moved. */
 function ResetOne({ show, title, onClick }: { show: boolean; title: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
+    <GlassButtonGroupItem
       onClick={onClick}
       data-swan-hint={title}
       aria-label={title}
-      className={`press flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground ${show ? '' : 'pointer-events-none opacity-0'}`}
+      className={`press flex size-5! min-w-5! px-0! cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground ${show ? '' : 'pointer-events-none opacity-0'}`}
       tabIndex={show ? 0 : -1}
     >
       <HugeiconsIcon icon={RotateCcwIcon} className="size-3" />
-    </button>
+    </GlassButtonGroupItem>
   )
 }
 
@@ -808,58 +807,32 @@ export function GlassTuner({ locale: selected }: { locale: Locale }) {
         <div className="flex flex-col gap-5 rounded-[20px] border border-border bg-surface p-5">
           <div className="flex items-center justify-between gap-3">
             <span className={label}>{t.view}</span>
-            <div role="group" aria-label={t.view} className="flex rounded-full border border-border p-0.5 text-[12px]">
-              {VIEWS.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  onClick={() => setView(v)}
-                  className={`press h-7 cursor-pointer rounded-full px-3 ${view === v ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                >
-                  {t[v]}
-                </button>
-              ))}
-            </div>
+            <GlassTabs size="sm" aria-label={t.view} value={view} onValueChange={setView}
+              options={VIEWS.map(value=>({value,label:t[value]}))} />
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className={label}>{t.mode}</span>
-            <div role="group" aria-label={t.mode} className="flex rounded-full border border-border p-0.5 text-[12px]">
-              {(['light', 'dark'] as Theme[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={theme === m}
-                  onClick={() => setTheme(m)}
-                  className={`press h-7 cursor-pointer rounded-full px-3 capitalize ${theme === m ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
+            <GlassTabs size="sm" aria-label={t.mode} value={theme} onValueChange={setTheme}
+              className="capitalize" options={(['light','dark'] as const).map(value=>({value,label:value}))} />
           </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
+          <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={t.view}>
+            <GlassButtonGroupItem
               onClick={() => {
                 if (view === 'lens') return setLens(LENS_DEFAULTS)
                 setTuning(base)
                 if (view === 'dialog') setDim(DIM)
               }}
-              className="press flex h-9 cursor-pointer items-center gap-2 rounded-full border border-border px-4 text-[13px] text-foreground hover:bg-muted"
+              className="flex-1"
             >
               <HugeiconsIcon icon={RotateCcwIcon} className="size-3.5" />
               {t.reset}
-            </button>
-            <button
-              type="button"
-              onClick={copy}
-              className="press flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-4 text-[13px] font-medium text-background hover:opacity-90"
-            >
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator />
+            <GlassButtonGroupItem onClick={copy} className="flex-1">
               {copied ? <HugeiconsIcon icon={CheckIcon} className="size-3.5" /> : <HugeiconsIcon icon={CopyIcon} className="size-3.5" />}
               {copied ? t.copied : t.copy}
-            </button>
-          </div>
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
 
           {view === 'lens' && (
             <Group title={t.lensTitle} note={t.lensNote}>
@@ -889,21 +862,10 @@ export function GlassTuner({ locale: selected }: { locale: Locale }) {
           {view !== 'lens' && (
           <>
           <Group title={t.preset} note={t.presetNote}>
-            <div role="group" aria-label={t.preset} className="flex flex-wrap gap-1.5">
-              {presets.map((preset) => {
-                const on = JSON.stringify(preset.tuning) === JSON.stringify(tuning)
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setTuning(preset.tuning)}
-                    className={`press h-8 cursor-pointer rounded-full border px-3.5 text-[12.5px] ${on ? 'border-foreground bg-foreground text-background' : 'border-border text-foreground hover:bg-muted'}`}
-                  >
-                    {preset.label[locale]}
-                  </button>
-                )
-              })}
+            <div className="sn-toolbar-rail">
+              <GlassTabs size="sm" aria-label={t.preset} value={presets.find(preset => JSON.stringify(preset.tuning) === JSON.stringify(tuning))?.id ?? null}
+                options={presets.map(preset=>({value:preset.id,label:preset.label[locale]}))}
+                onValueChange={id=>{const preset=presets.find(p=>p.id===id);if(preset)setTuning(preset.tuning)}} />
             </div>
           </Group>
 
@@ -937,19 +899,8 @@ export function GlassTuner({ locale: selected }: { locale: Locale }) {
                   <span lang="en" className={label}>
                     Bend mode
                   </span>
-                  <div role="group" aria-label={t.bend} className="flex rounded-full border border-border p-0.5 text-[12px]">
-                    {(['radial', 'edge', 'bezel'] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        aria-pressed={tuning.bendMode === m}
-                        onClick={() => set({ bendMode: m })}
-                        className={`press h-7 cursor-pointer rounded-full px-3 capitalize ${tuning.bendMode === m ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
+                  <GlassTabs size="sm" aria-label={t.bend} value={tuning.bendMode} onValueChange={bendMode=>set({bendMode})}
+                    className="capitalize" options={(['radial','edge','bezel'] as const).map(value=>({value,label:value}))} />
                 </div>
               )}
               {s.controls.map(slider)}

@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Toolbar } from '@ui-sdk/react/toolbar'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { Popover } from 'radix-ui'
 import { localizedPath, PACKAGE_MANAGERS, PM_KEY, type PackageManager } from '../i18n'
 import { measure } from '../activity'
@@ -47,26 +49,30 @@ function manager():PackageManager {
     return PACKAGE_MANAGERS.find(p=>p===v)??'npm'
   }catch{return 'npm'}
 }
-// Tab also reaches the title bar. Arrows move directly between actions.
-const actions='.ah-option:not(:disabled),.ah-icon:not(:disabled),a[href]'
+function FileActions({grouped,label,children}:{grouped?:boolean;label:string;children:ReactNode}){
+  const group=<GlassButtonGroup className="ah-actions bg-surface text-foreground dark:bg-neutral-800" size="sm" aria-label={label}>
+    {children}
+  </GlassButtonGroup>
+  // Portals retain React context. Give a grouped trigger's popup a separate
+  // toolbar so its items don't join the trigger's roving focus order.
+  return grouped?<Toolbar aria-label={label}>{group}</Toolbar>:group
+}
+// The file toolbar owns horizontal navigation. Vertical keys cross menu rows.
+const actions=':is(.ah-option,.ah-icon):not(:disabled,[aria-disabled=true]),a[href]'
 function keyboard(e:KeyboardEvent) {
-  if(!(e.target instanceof HTMLElement)||e.target instanceof HTMLTextAreaElement||e.ctrlKey||e.metaKey||e.altKey)return
-  const horizontal=e.key==='ArrowLeft'||e.key==='ArrowRight'
-  const scope=horizontal?e.target.closest('.ah-actions'):e.currentTarget
-  if(!scope)return
-  const buttons=[...scope.querySelectorAll<HTMLElement>(actions)]
+  if(e.defaultPrevented||!(e.target instanceof HTMLElement)||e.target instanceof HTMLTextAreaElement||e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown'&&(e.target.closest('.ah-actions')||!['Home','End'].includes(e.key)))return
+  const buttons=[...e.currentTarget.querySelectorAll<HTMLElement>(actions)]
   const total=buttons.length
   if(!total)return
   const i=buttons.indexOf(document.activeElement as HTMLElement)
-  const next=e.key==='ArrowDown'||e.key==='ArrowRight'?(i+1)%total:e.key==='ArrowUp'||e.key==='ArrowLeft'?(i<=0?total-1:i-1):
-    e.key==='Home'?0:e.key==='End'?total-1:-1
-  if(next<0)return
+  const next=e.key==='ArrowDown'?(i+1)%total:e.key==='ArrowUp'?(i<=0?total-1:i-1):e.key==='Home'?0:total-1
   e.preventDefault()
   e.stopPropagation()
   buttons[next].focus()
 }
 
-export function Panel({id,title,locale,image,example,anchor,quick,interactive,done,panelId,initialFocus}:PanelProps) {
+export function Panel({id,title,locale,image,example,anchor,quick,interactive,done,panelId,initialFocus,grouped}:PanelProps) {
   const t=words(locale)
   const ref=useRef<HTMLDivElement>(null),manualRef=useRef<HTMLTextAreaElement>(null)
   const refocus=useRef(true)
@@ -247,9 +253,9 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
           {issue&&<div className="ah-notice" role="alert">{issue}</div>}
           {manual?<><p className="ah-notice">{t.manual}</p>
             <textarea rows={7} aria-label={t.manual} readOnly ref={manualRef} onFocus={e=>e.currentTarget.select()} value={manual}/>
-            <button type="button" className="ah-option" onClick={()=>manualRef.current?.select()}><Glyph name="copy"/>{t.all}</button></>:
-          photo?<button type="button" className="ah-option" onClick={()=>{download(photo,'swan-preview.png');done()}}><Glyph name="download"/>{t.saveImage}</button>:
-          !item?issue?<button type="button" className="ah-option" onClick={reset}><Glyph name="retry"/>{t.retry}</button>:<p role="status" className="ah-notice">{t.pending}</p>:
+            <GlassButton size="sm" material="tinted" className="ah-option bg-surface dark:bg-neutral-800" onClick={()=>manualRef.current?.select()}><Glyph name="copy"/>{t.all}</GlassButton></>:
+          photo?<GlassButton size="sm" material="tinted" className="ah-option bg-surface dark:bg-neutral-800" onClick={()=>{download(photo,'swan-preview.png');done()}}><Glyph name="download"/>{t.saveImage}</GlassButton>:
+          !item?issue?<GlassButton size="sm" material="tinted" className="ah-option bg-surface dark:bg-neutral-800" onClick={reset}><Glyph name="retry"/>{t.retry}</GlassButton>:<p role="status" className="ah-notice">{t.pending}</p>:
           files?<>{item.files.map(f=><button type="button" className="ah-option ah-filename"
             key={f} data-current={path===f||undefined} aria-pressed={path===f} onClick={()=>pick(f)}>
             <Glyph name="file"/><bdi>{f}</bdi>{path===f&&<Glyph name="check" size={15}/>}</button>)}</>:
@@ -262,13 +268,14 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
             </button>
             {saved&&!issue&&<div className="ah-notice" role="status">{t.savedLibrary}</div>}
             {item.sourceAvailable===false?<p className="ah-foot">{t.noSource}</p>:
-              <div className="ah-actions" role="group" aria-label={t.files}>
-                <button type="button" title={t.copy+' · '+path} aria-label={t.copy+' · '+path} className="ah-option"
-                  disabled={busy} onClick={()=>void act('file')}><Glyph name="code"/><bdi>{current}</bdi></button>
-                {list&&<button type="button" data-swan-hint={t.choose} aria-label={t.choose} className="ah-icon" disabled={busy} onClick={()=>pick()}>{item.files.length}<Glyph name="arrow" size={13}/></button>}
-                <button type="button" data-swan-hint={t.download} aria-label={t.download} className="ah-icon" disabled={busy}
-                  onClick={()=>void act('download')}><Glyph name="download" size={16}/></button>
-              </div>}
+              <FileActions label={t.files} grouped={grouped}>
+                <GlassButtonGroupItem title={t.copy+' · '+path} aria-label={t.copy+' · '+path} className="ah-option"
+                  disabled={busy} onClick={()=>void act('file')}><Glyph name="code"/><bdi>{current}</bdi></GlassButtonGroupItem>
+                {list&&<GlassButtonGroupItem data-swan-hint={t.choose} aria-label={t.choose} className="ah-icon" disabled={busy} onClick={()=>pick()}>{item.files.length}<Glyph name="arrow" size={13}/></GlassButtonGroupItem>}
+                <GlassButtonGroupSeparator/>
+                <GlassButtonGroupItem data-swan-hint={t.download} aria-label={t.download} className="ah-icon" disabled={busy}
+                  onClick={()=>void act('download')}><Glyph name="download" size={16}/></GlassButtonGroupItem>
+              </FileActions>}
             {image&&<button type="button" className="ah-option" disabled={busy} onClick={()=>void act('image')}><Glyph name="photo"/>{t.image}</button>}
             {code&&<button type="button" className="ah-option" disabled={busy} title={code} onClick={()=>void act('cli')}>
               <Glyph name="cli"/>{registry(item)?t.installer:t.cli}

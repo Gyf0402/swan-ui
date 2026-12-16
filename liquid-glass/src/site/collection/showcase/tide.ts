@@ -279,7 +279,7 @@ export function tideHtml(locale: Locale): string {
     h1 em { display: block; font-style: italic; color: var(--sea); }
     .intro { margin-top: 25px; max-width: 47ch; color: var(--muted); font-size: 16px; line-height: 1.8; }
     .hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 31px; }
-    .button { min-height: 44px; padding: 0 19px; border-radius: 999px; border: 1px solid var(--line); background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-weight: 650; font-size: 13px; text-decoration: none; }
+    .button { min-height: 44px; padding: 0 19px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-weight: 650; font-size: 13px; text-decoration: none; }
     .button.primary { background: var(--sea); color: white; border-color: var(--sea); box-shadow: 0 12px 24px -15px rgba(7,81,91,.75); }
     .button:hover { transform: translateY(-1px); }
     .button { transition: transform .18s ease, background .18s ease; }
@@ -288,6 +288,8 @@ export function tideHtml(locale: Locale): string {
     .far-island { position: absolute; inset: auto 0 32% 0; height: 32%; width: 100%; }
     .hero-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
     .tide-card { position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 17px; border-radius: 18px; color: #f7fbf9; background: rgba(5,54,63,.35); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(14px); }
+    .tide-card { scroll-margin-top: 24px; }
+    .tide-card:target { outline: 2px solid white; outline-offset: 3px; }
     .tide-card b { display: block; font-size: 13px; letter-spacing: .02em; }
     .tide-card small { display: block; margin-top: 3px; font-size: 11px; opacity: .78; }
     .tide-level { text-align: right; font-variant-numeric: tabular-nums; }
@@ -389,8 +391,9 @@ export function tideHtml(locale: Locale): string {
       <a class="brand" href="#top" aria-label="${copy.brand}">${icon}<span>${copy.brand}<small>${copy.brandEn}</small></span></a>
       <nav class="nav-links" aria-label="${copy.nav[0]}">
         <a href="#stay">${copy.nav[0]}</a>
-        <a href="#moments">${copy.nav[1]}</a>
-        <a href="#plan" class="nav-pill">${copy.primary}</a>
+        <a href="#plan">${copy.nav[1]}</a>
+        <a href="#moments">${copy.nav[2]}</a>
+        <a href="#stay" class="nav-pill">${copy.primary}</a>
       </nav>
     </header>
     <main id="top">
@@ -401,19 +404,19 @@ export function tideHtml(locale: Locale): string {
           <p class="intro">${copy.intro}</p>
           <div class="hero-actions">
             <a class="button primary" href="#stay">${copy.primary} <span aria-hidden="true">↘</span></a>
-            <span class="button">${copy.secondary}</span>
+            <a class="button" href="#tide-now">${copy.secondary}</a>
           </div>
         </div>
-        <div class="hero-art" role="img" aria-label="${copy.artAlt}">
+        <div class="hero-art">
           <span class="sun"></span>
-          <svg viewBox="0 0 600 430" preserveAspectRatio="none" aria-hidden="true">
+          <svg viewBox="0 0 600 430" preserveAspectRatio="none" role="img" aria-label="${copy.artAlt}">
             <path d="M0 250C90 190 135 225 210 214c82-12 122-57 208-33 78 22 113 13 182-21v270H0Z" fill="#1a6977" opacity=".7"/>
             <path d="M0 296c112-38 186 16 277-5 104-24 190-10 323 33v106H0Z" fill="#0c4f5c" opacity=".9"/>
             <path class="wave-a" d="M-40 338c110-24 178 20 273 0s193-15 407 26" fill="none" stroke="#c8eded" stroke-opacity=".7" stroke-width="2"/>
             <path class="wave-b" d="M-40 366c126-19 224 15 319-2s195 2 360 30" fill="none" stroke="#ecfafa" stroke-opacity=".4" stroke-width="1.3"/>
           </svg>
-          <div class="tide-card">
-            <div><b>${copy.tideNow}</b><small>${copy.tideNote}</small></div>
+          <div class="tide-card" id="tide-now" tabindex="-1" role="region" aria-labelledby="tide-now-title">
+            <div><b id="tide-now-title">${copy.tideNow}</b><small>${copy.tideNote}</small></div>
             <div class="tide-level"><strong>1.8<small> m</small></strong></div>
           </div>
         </div>

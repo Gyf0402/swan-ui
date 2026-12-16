@@ -1,4 +1,4 @@
-import type { Locale } from '../../i18n.ts'
+import { localizedPath, SWAN_ORIGIN, type Locale } from '../../i18n.ts'
 
 type Label = Record<Locale,string>
 export const lang=(zh:string,en:string,ko:string,ja:string,tr:string):Label=>({zh,en,ko,ja,tr})
@@ -31,3 +31,5 @@ export const originals:Example[]=[
 ]
 export const byExample=(id:string)=>originals.find(row=>row.id===id)
 export const examplePath=(id:string)=>'/sites?project='+id
+// Use the configured public origin even when the page runs behind a proxy or in a local preview.
+export const exampleUrl=(id:string,locale:Locale)=>SWAN_ORIGIN+localizedPath(examplePath(id),locale)

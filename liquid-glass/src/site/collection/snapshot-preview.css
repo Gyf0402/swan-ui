@@ -40,8 +40,6 @@
   font-size: 13px;
   color: var(--muted-foreground);
 }
-.sw-render-note button { text-decoration: underline; text-underline-offset: 3px; color: var(--foreground) }
-.sw-render-note > div { display:flex; gap:16px }
 .sw-render[data-tile] img { object-fit:cover }
 .sw-render[data-tile][data-state=failed] { background: color-mix(in srgb,var(--foreground) 4%,var(--background)) }
 .sw-render-note i {

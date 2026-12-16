@@ -6,12 +6,12 @@ import {
   Clock01Icon, RefreshIcon, Menu01Icon, Cancel01Icon, CheckmarkCircle02Icon,
   FileValidationIcon, ShieldUserIcon,
 } from '@hugeicons/core-free-icons'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { SwanArtwork } from '../swan/Artwork'
-import { turnTheme, useTheme } from '../theme'
-import { request } from './api'
+import { turnTheme, useTheme, warmTheme } from '../theme'
+import { createAdminSessionGuard, opsFetch, readOpsResponse, request } from './api'
 import { Analytics } from './analytics'
 import { SitePreview } from './preview'
 import { Invitations } from './invitations'
@@ -98,13 +98,11 @@ const queryPage = () => {
 
 type Session = {user:User|null}
 async function post(path:string, body:object, account?:string):Promise<Session> {
-  const response = await fetch(path, {
+  const response = await opsFetch(path, {
     method:'POST', mode:'same-origin', redirect:'error',
     headers:{'Content-Type':'application/json', ...(account?{'X-Swan-Account':account}:{})}, body:JSON.stringify(body),
   })
-  const result = await response.json()
-  if (!response.ok) throw new Error(result.error || '请稍后重试')
-  return result
+  return readOpsResponse<Session>(response, '请稍后重试')
 }
 function Brand() {
   return <a className="ops-brand" href="/" data-swan-hint="访问天鹅 UI"><img src="/swan.svg" alt="" width="30" height="30" />天鹅 UI</a>
@@ -246,6 +244,19 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
   },[])
   useEffect(()=>{ document.title=pages[page][0]+' · 天鹅 UI' },[page])
   useEffect(()=>{
+    function shortcut(event:KeyboardEvent) {
+      if (event.key!=='/' || event.defaultPrevented || event.isComposing || event.ctrlKey ||
+          event.metaKey || event.altKey || event.repeat || !(event.target instanceof Element)) return
+      if (event.target.closest('input,textarea,select,[contenteditable],[role=menu],[role=listbox],[role=combobox],dialog,[role=dialog],[role=alertdialog]')) return
+      const input=document.querySelector<HTMLInputElement>('.ops-main input[aria-keyshortcuts~="/"]:enabled')
+      if (!input || !input.getClientRects().length) return
+      event.preventDefault()
+      input.focus()
+    }
+    window.addEventListener('keydown',shortcut)
+    return ()=>window.removeEventListener('keydown',shortcut)
+  },[])
+  useEffect(()=>{
     if (!showNav) return
     document.querySelector<HTMLAnchorElement>('#ops-navigation [aria-current]')?.focus({preventScroll:true})
     const close = (e:KeyboardEvent) => { if(e.key==='Escape'){toggle(false);menuButton.current?.focus()} }
@@ -261,8 +272,8 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
     <header className="ops-bar">
       <div className="ops-top">
         <div className="ops-start">
-          <button className="ops-mobile" ref={menuButton} aria-label={showNav?'关闭菜单':'展开菜单'} aria-expanded={showNav}
-            aria-controls="ops-navigation" onClick={()=>toggle(!showNav)}><HugeiconsIcon icon={showNav?Cancel01Icon:Menu01Icon} size={21}/></button>
+          <GlassButton size="sm" className="ops-mobile" ref={menuButton} aria-label={showNav?'关闭菜单':'展开菜单'} aria-expanded={showNav}
+            aria-controls="ops-navigation" onClick={()=>toggle(!showNav)}><HugeiconsIcon icon={showNav?Cancel01Icon:Menu01Icon} size={21} aria-hidden/></GlassButton>
           <Brand/>
           {demo && <span className="ops-demo" data-swan-hint="仅展示独立的模拟数据">演示环境</span>}
         </div>
@@ -277,10 +288,16 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
           </div>)}
         </nav>
         <div className="ops-end">
-          <button className="ops-icon" aria-label="刷新数据" data-swan-hint="刷新数据" onClick={()=>{bump(n=>n+1)}}>
-            <HugeiconsIcon key={refresh} className={refresh?'ops-rotate':''} icon={RefreshIcon} size={17}/></button>
-          <button className="ops-icon" aria-label="切换主题" data-swan-hint="切换主题" onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}>
-            <HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={18}/></button>
+          <GlassButtonGroup className="ops-toolbar" aria-label="后台工具" tempo="quick">
+            <GlassButtonGroupItem className="ops-icon" aria-label="刷新数据" data-swan-hint="刷新数据" onClick={()=>bump(n=>n+1)}>
+              <HugeiconsIcon key={refresh} className={refresh?'ops-rotate':''} icon={RefreshIcon} size={17} aria-hidden/>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+            <GlassButtonGroupItem className="ops-icon" aria-label="切换主题" aria-pressed={dark} data-swan-hint={dark?'切换到浅色':'切换到深色'}
+              onPointerEnter={warmTheme} onFocus={warmTheme} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}>
+              <HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={18} aria-hidden/>
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
           <GlassDropdownMenu tempo="quick">
             <GlassDropdownMenuTrigger className="ops-profile" aria-label="账号与网站">
               <Identity name={user.name}/><span className="ops-profile-name">{user.name}</span><HugeiconsIcon icon={ArrowDown01Icon} size={14}/>
@@ -314,7 +331,7 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
           page==='roles'?<Roles account={user.id} owner={owner} refresh={refresh} changed={changed} notify={notify}/>:
           page==='settings' ? <Configuration account={user.id} refresh={refresh} onSaved={changed} notify={notify}/> :
             <Tables key={page} account={user.id} page={page} refresh={refresh} role={owner?'owner':'editor'}
-              editable={page==='resources'?can(user,'content.edit'):page==='users'?can(user,'members.manage'):page==='audit'}
+              editable={page==='resources'?can(user,'content.edit'):page==='users'?owner&&can(user,'members.manage'):page==='audit'}
               onChanged={changed} notify={notify}/>}
       </div>
     </main>
@@ -326,22 +343,32 @@ export function Admin() {
   const [user,enter] = useState<User|null>()
   const demo=useWalkthrough()
   const [error,fail] = useState(false)
+  const guardRef=useRef<ReturnType<typeof createAdminSessionGuard<User>>|null>(null)
+  const setSession=useCallback((next:User|null)=>{
+    if (guardRef.current) guardRef.current.set(next)
+    else { enter(next); fail(false) }
+  },[])
   useEffect(()=>{
-    let alive=true
-    const check=()=>request<Session>('/api/me').then(s=>{
-      if (alive){enter(s.user);fail(false)}
-    }).catch(()=>{if (alive) fail(true)})
-    const restored=(e:PageTransitionEvent)=>{if(e.persisted)void check()}
-    void check()
+    const guard=createAdminSessionGuard<User>(()=>request<Session>('/api/me'),enter,fail)
+    guardRef.current=guard
+    const check=()=>{void guard.check()}
+    const restored=(e:PageTransitionEvent)=>{if(e.persisted)check()}
+    check()
     window.addEventListener('swan-role-check',check)
     window.addEventListener('focus',check)
     window.addEventListener('pageshow',restored)
-    return ()=>{alive=false;window.removeEventListener('swan-role-check',check);window.removeEventListener('focus',check);window.removeEventListener('pageshow',restored)}
+    return ()=>{
+      guard.dispose()
+      if (guardRef.current===guard) guardRef.current=null
+      window.removeEventListener('swan-role-check',check)
+      window.removeEventListener('focus',check)
+      window.removeEventListener('pageshow',restored)
+    }
   },[])
   return <div className="ops-page">
     {error ? <main className="ops-gate"><section><p>暂时无法连接账号服务</p><GlassButton onClick={()=>location.reload()}>重试</GlassButton></section></main> :
       user===undefined ? <main className="ops-gate" role="status">正在核对权限…</main> :
-      user&&isStaff(user) ? <Dashboard key={user.id} user={user} demo={demo} exit={()=>enter(null)}/> :
-        <Gate user={user} enter={enter} demo={demo}/>}
+      user&&isStaff(user) ? <Dashboard key={user.id} user={user} demo={demo} exit={()=>setSession(null)}/> :
+        <Gate user={user} enter={setSession} demo={demo}/>}
   </div>
 }
