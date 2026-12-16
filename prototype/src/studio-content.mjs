@@ -1,4 +1,5 @@
 import { parseFragment } from 'parse5'
+import { domainToUnicode } from 'node:url'
 import { previewScroll } from './preview-scroll.mjs'
 import { categories } from '../../liquid-glass/src/site/collection/classify.ts'
 import { isProjectCode, projectLimit, readProject, singleProject } from '../../liquid-glass/src/site/space/lab-project.ts'
@@ -109,6 +110,22 @@ function link(value,check) {
   return u.href
 }
 
+function sourceLength(source) {
+  if (!source) return 0
+  let readable=source
+  if (URL.canParse(source)) {
+    const url=new URL(source)
+    // IDNA and the optional root slash can expand previously accepted input.
+    readable=url.protocol+'//'+domainToUnicode(url.hostname)+
+      (url.pathname==='/'?'':url.pathname)+url.search+url.hash
+  }
+  // Decode each UTF-8 sequence separately. A malformed escape must not stop
+  // adjacent valid Chinese text from being counted as its readable characters.
+  return readable.replace(/%(?:[0-7][\da-f]|[cd][\da-f]%[89ab][\da-f]|e[\da-f](?:%[89ab][\da-f]){2}|f[0-4](?:%[89ab][\da-f]){3})/gi,encoded=>{
+    try { return decodeURI(encoded) } catch { return encoded }
+  }).length
+}
+
 export function workFields(input,submit,hasCover,check) {
   check(input && typeof input==='object' && !Array.isArray(input),'请提交作品内容。')
   const text=(k,n)=>{
@@ -134,9 +151,7 @@ export function workFields(input,submit,hasCover,check) {
   const originalLink=text('source',650*9)
   const source=origin==='remix' && /^\/community\?item=sw-[0-9a-f]{20}$/.test(originalLink)
     ?originalLink:link(originalLink,check)
-  let readableSource=source
-  try { readableSource=decodeURI(source) } catch { /* Keep malformed escapes literal. */ }
-  check(readableSource.length<=650,'字段格式有误或超出字数限制。')
+  check(sourceLength(source)<=650,'字段格式有误或超出字数限制。')
   const author=origin==='original'?'':text('author',60)
   const changes=origin==='remix'?text('changes',440):''
   const format=origin==='find'?'link':choice('format',formats,'html')

@@ -46,3 +46,18 @@ test('来源按规范化网址的可读长度校验，编码后仍保持同一�
     assert.throws(()=>fields({source:invalid}))
   }
 })
+
+test('历史网址的国际化域名、补斜杠与局部异常转义仍能重复保存',()=>{
+  for(const source of [
+    'https://例子.org/'+'a'.repeat(635),
+    'https://example.org?'+'a'.repeat(630),
+    'https://example.org/'+'天'.repeat(71)+'%',
+    'https://example.org/'+'天'.repeat(71)+'%E0%A4',
+  ]){
+    assert.ok(source.length<=650)
+    const stored=new URL(source).href
+    assert.ok(stored.length>650)
+    assert.equal(stable({source:stored}).source,stored)
+    assert.equal(stable({source}).source,stored)
+  }
+})
