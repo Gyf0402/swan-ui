@@ -229,22 +229,29 @@ function DeferredAgentCopy(props: {id:string;locale:Locale;title:string;plain?:b
 function SaveToLibrary({item,locale}:{item:Result;locale:Locale}) {
   const t=aiLabels(locale)
   const request=useRef<string>(undefined)
+  const timer=useRef<number>(undefined)
   const [state,set]=useState<'idle'|'busy'|'saved'|'failed'>('idle')
   useEffect(()=>{
     function result(event:Event) {
       const detail=(event as CustomEvent<{requestId?:string;ok?:boolean}>).detail
-      if(detail?.requestId&&detail.requestId===request.current)set(detail.ok?'saved':'failed')
+      if(detail?.requestId&&detail.requestId===request.current){
+        window.clearTimeout(timer.current)
+        set(detail.ok?'saved':'failed')
+      }
     }
     window.addEventListener('swan-ai:library-add-result',result)
-    return ()=>window.removeEventListener('swan-ai:library-add-result',result)
+    return ()=>{window.removeEventListener('swan-ai:library-add-result',result);window.clearTimeout(timer.current)}
   },[])
   function save() {
     if(state==='busy')return
     const requestId=item.id+':'+Date.now()+':'+Math.random().toString(36).slice(2)
     request.current=requestId
+    window.clearTimeout(timer.current)
     set('busy')
     window.dispatchEvent(new CustomEvent('swan-ai:ensure-studio',{detail:{requestId,id:item.id,title:item.title,source:item.source,path:item.path,description:item.description}}))
-    window.setTimeout(()=>set(value=>value==='busy'?'failed':value),3500)
+    timer.current=window.setTimeout(()=>{
+      if(request.current===requestId)set(value=>value==='busy'?'failed':value)
+    },3500)
   }
   const copy=state==='saved'?t.savedLibrary:state==='failed'?t.saveFailed:t.saveLibrary
   return <button className="ai-result-save sn-button sn-icon sn-quiet" type="button" onClick={save} disabled={state==='busy'}

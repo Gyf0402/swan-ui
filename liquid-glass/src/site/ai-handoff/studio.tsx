@@ -1640,13 +1640,15 @@ export function AiStudio({ locale }: { locale: Locale }) {
                   </>
             )}
 
-            {accountPhase === 'importing' && accountProgress && <div className="ais-account-progress"
-              data-testid="ai-account-progress">
-              <p role="status">{fill(accountT.importing, {
+            {accountPhase === 'importing' && accountProgress && (() => {
+              const progressLabel = fill(accountT.importing, {
                 done: accountProgress.done,
                 total: accountProgress.total,
-              })}</p>
-              <div className="ais-progress" role="progressbar" aria-label={accountT.importing}
+              })
+              return <div className="ais-account-progress"
+              data-testid="ai-account-progress">
+              <p role="status">{progressLabel}</p>
+              <div className="ais-progress" role="progressbar" aria-label={progressLabel}
                 aria-valuemin={0} aria-valuemax={Math.max(1, accountProgress.total)}
                 aria-valuenow={Math.min(accountProgress.done, accountProgress.total)}>
                 <span style={{ width: (accountProgress.total
@@ -1658,7 +1660,8 @@ export function AiStudio({ locale }: { locale: Locale }) {
                   {accountT.cancel}
                 </button>
               </div>
-            </div>}
+            </div>
+            })()}
 
             {accountPhase === 'done' && accountResult && <div className="ais-account-state"
               data-testid="ai-account-result">
