@@ -4,10 +4,8 @@ import { useEffect, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowLeft02Icon, ArrowUpRight01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { SaveComponent } from '../account'
 import { Related } from './related'
-import { AgentCopy } from '../ai-prompt'
-import { FeedbackLink } from '../space/feedback-link'
+import { ItemActions } from './item-actions'
 import { column } from '../chrome'
 import { usePublication } from '../publication'
 import { CodeBlock, CopyButton } from '../code'
@@ -111,7 +109,7 @@ function Viewer({ item, locale }: { item: Snapshot; locale: Locale }) {
     )}
   </PreviewStage>
     {preview&&item.issue==='blank'&&<p className="mt-3 flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
-      {detection[locale]} <button type="button" className="text-foreground underline underline-offset-4" onClick={()=>{setSample(false);rerun(n=>n+1)}}>{t.retry}</button>
+      {detection[locale]} <GlassButton size="sm" onClick={()=>{setSample(false);rerun(n=>n+1)}}>{t.retry}</GlassButton>
     </p>}
     {sample&&preview&&<p className="mt-3 text-caption text-muted-foreground">{caption[locale]}</p>}
   </>
@@ -159,13 +157,8 @@ function SnapshotBody({ id, locale }: { id: string; locale: Locale }) {
             {source && <a href={source.href} target="_blank" rel="noopener noreferrer">{source.domain}<HugeiconsIcon icon={ArrowUpRight01Icon} size={13} aria-hidden/></a>}
           </p>
         </div>
-        <div className="sw-actions">
-          <span className="sw-agent-slot" data-locale={locale}>
-            <AgentCopy locale={locale} id={item.id} title={item.title} image={item.tile||item.image?coverBlob(item.id,item.tile,item.image):undefined}/>
-          </span>
-          <FeedbackLink locale={locale} id={item.id}/>
-          <SaveComponent slug={item.id} locale={locale} />
-        </div>
+        <ItemActions locale={locale} id={item.id} title={item.title}
+          image={item.tile||item.image?coverBlob(item.id,item.tile,item.image):undefined} />
       </div>
     </header>
     <Viewer key={item.id} item={item} locale={locale} />

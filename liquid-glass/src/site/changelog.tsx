@@ -5,9 +5,8 @@ import { ChevronRightIcon, FileTextIcon, Link02Icon } from '@hugeicons/core-free
 import { Fragment, useEffect, useMemo, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { NumberPop } from '@/components/ui/number-pop'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CATALOG, CHANGE_KINDS, RELEASES, changelogGroups, pageBySlug, type Change, type ChangeKind, type Release } from '@/docs/content'
 
 import { Inline } from './chrome'
@@ -192,12 +191,20 @@ export function ChangelogPage({ locale, search: requested }: { locale: Locale; s
     return { by, all: scoped.length, total, shown: groups.reduce((n, g) => n + g.releases.reduce((m, r) => m + r.changes.length, 0), 0) }
   }, [search, groups])
 
-  // The count inside a chip: tertiary on a resting chip, the chip's own colour once it is on.
-  const count = 'text-micro tabular-nums text-faint in-data-[state=on]:text-background/75'
+  const chips = useMemo(() => (['all', ...CHANGE_KINDS] as const)
+    .filter(k => k === 'all' || counts.by[k] || search.kind === k)
+    .map(value => ({
+      value,
+      label: <span className="inline-flex items-center gap-1.5">
+        {value !== 'all' && <span aria-hidden className="size-1.5 rounded-full" style={{background: `var(--kind-${value})`}} />}
+        {value === 'all' ? t.all : t.kinds[value]}
+        <NumberPop value={value === 'all' ? counts.all : counts.by[value]} className="text-micro tabular-nums opacity-75" />
+      </span>,
+    })), [t, counts, search.kind])
   const clear = (
-    <Button variant="link" size="sm" onClick={() => set({})} className="h-auto px-0 text-muted-foreground hover:text-foreground">
+    <GlassButton material="tinted" size="sm" tempo="quick" onClick={() => set({})} className="bg-surface px-3! text-muted-foreground hover:text-foreground">
       {t.clear}
-    </Button>
+    </GlassButton>
   )
 
   return (
@@ -209,40 +216,20 @@ export function ChangelogPage({ locale, search: requested }: { locale: Locale; s
           <p className="max-w-[60ch] text-lead text-muted-foreground">{t.description}</p>
           <KitSource locale={locale} />
           <div className="pt-1">
-            <Button asChild variant="outline" size="xs" className="text-muted-foreground hover:text-foreground">
+            <GlassButton asChild material="tinted" size="sm" tempo="quick" className="bg-surface text-foreground">
               <a href={`${localizedPath('/changelog', locale)}.md`}>
                 <HugeiconsIcon icon={FileTextIcon} aria-hidden />
                 {t.markdown}
               </a>
-            </Button>
+            </GlassButton>
           </div>
         </header>
 
-        {/* Filters: kind chips (shadcn ToggleGroup) and a component picker, both in the URL. The
-            chips wrap to a second row on narrow screens instead of running off the edge. */}
-        <div className="sticky top-16 z-10 -mx-2 flex flex-wrap items-center gap-2 bg-background/85 px-2 py-3 backdrop-blur-md">
-          <ToggleGroup
-            type="single"
-            aria-label={t.filters}
-            value={search.kind ?? 'all'}
-            onValueChange={(v) => {
-              // Pressing the chip that is already on keeps it on: one kind is always chosen.
-              if (v) set({ ...search, kind: v === 'all' ? undefined : (v as ChangeKind) })
-            }}
-            className="rounded-[18px] border border-border p-0.5"
-          >
-            <ToggleGroupItem value="all">
-              {t.all}
-              <NumberPop value={counts.all} className={count} />
-            </ToggleGroupItem>
-            {CHANGE_KINDS.filter((k) => counts.by[k] || search.kind === k).map((k) => (
-              <ToggleGroupItem key={k} value={k}>
-                <span aria-hidden className="size-1.5 rounded-full" style={{ background: `var(--kind-${k})` }} />
-                {t.kinds[k]}
-                <NumberPop value={counts.by[k]} className={count} />
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+        <div className="sticky top-16 z-10 -mx-2 flex flex-wrap items-center gap-2 bg-background/90 px-2 py-3 backdrop-blur-md">
+          <div className="sn-toolbar-rail">
+            <GlassTabs size="sm" aria-label={t.filters} options={chips} value={search.kind ?? 'all'}
+              onValueChange={(v) => set({ ...search, kind: v === 'all' ? undefined : v })} />
+          </div>
           <label>
             <span className="sr-only">{t.component}</span>
             <SwanSelect value={search.c ?? ''} onValueChange={value=> set({ ...search, c: value || undefined })}>

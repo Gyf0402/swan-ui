@@ -38,7 +38,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content max-content;
   column-gap: clamp(12px, 2cqi, 22px);
+  min-width: 0;
+  border: 1px solid var(--border);
 }
+.sp-plans>[role=separator] {grid-column:1/-1}
 .sp-plans button {
   display: grid;
   grid-template-columns: subgrid;
@@ -46,43 +49,27 @@
   text-align: start;
   align-items: center;
   min-width: 0;
-  padding-block: 14px;
+  height: auto;
+  min-height: 52px;
+  padding: 12px;
+  column-gap: normal;
+  border-radius: 16px;
+  white-space: normal;
   font-size: 14px;
   font-weight: 560;
   cursor: pointer;
 }
-.sp-plans button + button {border-top: 1px solid var(--rail)}
-.sp-plans button:first-child {padding-top: 0}
-.sp-plans button:last-child {padding-bottom: 0}
 .sp-plans strong {font-size: 19px; font-weight: 620; letter-spacing: -.025em; text-align: end}
 .sp-plans small {display: block; margin-top: 2px; font-size: 12px; color: var(--kind-new); font-weight: 480}
 .wallet-plan-action {
   justify-content: center;
   min-height: 34px;
-  padding: 6px 13px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--sn-key);
+  color: var(--muted-foreground);
   font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
 }
-.sp-plans [data-primary=true] .wallet-plan-action {
-  background: var(--foreground);
-  color: var(--background);
-  border-color: transparent;
-}
-.sp-plans button:disabled {opacity: .5; cursor: wait}
-.sp-plans button:focus-visible {outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 8px}
-@media (hover: hover) {
-  .sp-plans button:enabled:hover .wallet-plan-action {border-color: var(--border-strong); background: var(--muted)}
-  .sp-plans button[data-primary=true]:enabled:hover .wallet-plan-action {background: color-mix(in srgb,var(--foreground) 85%,var(--surface))}
-}
-@media (prefers-reduced-motion: no-preference) {
-  .wallet-plan-action {transition: background-color .18s, border-color .18s, transform .18s var(--sn-ease)}
-  .sp-plans button:enabled:active .wallet-plan-action {transform: scale(.965)}
-}
+.sp-plans :is([data-primary=true],button:hover,button:focus-visible) .wallet-plan-action {color:var(--kind-improved)}
 .swan-wallet .sn-rail {margin-top: 22px; padding-top: 20px}
 .sp-numbers {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px}
 .sp-numbers > div + div {border-inline-start: 1px solid var(--rail); padding-inline-start: clamp(14px,3cqi,32px)}
@@ -137,8 +124,10 @@
 .wallet-state {font-size: 13px; color: var(--muted-foreground); text-align: end}
 .wallet-state:is([data-state=paid],[data-state=done]) {color: var(--kind-new)}
 .wallet-state:is([data-state=pending],[data-state=refunding]) {color: var(--sn-blue)}
-.wallet-entry .sn-actions {justify-content: end; gap: 4px}
-.wallet-entry .sn-button {min-height: 32px; padding: 6px 11px}
+.wallet-entry .sn-actions {justify-content: end; gap: 4px 14px}
+.wallet-entry .sn-actions button {height:auto;min-height:32px;padding:5px 0;font-size:13px;white-space:normal;line-height:1.4}
+.wallet-entry .sn-actions button:last-child {color:var(--kind-improved)}
+.wallet-entry .sn-actions button:enabled:hover {text-decoration:underline;text-underline-offset:3px}
 
 .uc-dialog:has(.wallet-form) {max-width: min(448px, calc(100vw - 24px)); border-radius: 20px}
 .uc-dialog .wallet-form {gap: 16px; text-align: start}
@@ -163,7 +152,6 @@
   .wallet-entry > strong, .wallet-entry > .wallet-state {grid-area: 1 / 2}
   .wallet-entry > strong + .wallet-state {grid-area: auto / 1 / auto / -1; text-align: start}
   .wallet-entry .sn-actions {grid-column: 1 / -1; justify-content: start; margin-top: 4px}
-  .wallet-entry .sn-actions .sn-quiet:first-child {padding-inline-start: 0}
 }
 @container wallet (max-width: 470px) {
   .sp-numbers {grid-template-columns: minmax(0,1fr); gap: 8px}
@@ -172,12 +160,14 @@
   .sp-numbers dd {margin: 0; font-size: 16px; letter-spacing: -.02em}
   .sp-numbers .wallet-pending {flex-basis: 100%; text-align: end}
   .sp-plans {column-gap: 9px}
-  .sp-plans button {font-size: 13px}
+  .sp-plans button {font-size: 13px; padding-inline: 8px}
   .sp-plans strong {font-size: 16px}
-  .wallet-plan-action {padding: 6px 11px}
 }
 @container wallet (max-width: 360px) {
   .wallet-plan-action svg {display: none}
+  .sp-plans button {grid-template-columns:minmax(0,1fr) auto;row-gap:2px;align-items:start}
+  .sp-plans strong {grid-area:1 / 2 / 3;align-self:center}
+  .wallet-plan-action {justify-content:start;min-height:0}
 }
 @media (pointer: coarse) {
   .uc-dialog .wallet-form .sn-field {font-size: 16px}

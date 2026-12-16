@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import type { Locale } from '../i18n'
 import { api, ApiIssue } from './model'
 import { Icon } from './controls'
@@ -16,6 +17,30 @@ type Props={
   locate?:(issue:SourceIssue)=>void; disabled?:boolean
 }
 const kinds=new Set(['syntax','runtime','budget','empty','module','unsafe','dynamic','large','failed','remote'])
+
+const PreviewActions=memo(function PreviewActions({locale,run,editing,disabled,capture,ready,restart,switchRun}:{
+  locale:Locale;run:boolean;editing:boolean;disabled?:boolean;capture?:()=>void;ready:boolean
+  restart:()=>void;switchRun:(next:boolean)=>void
+}){
+  const text=labWords(locale)
+  const label=run?(editing?text.pause:text.stop):text.run
+  return <GlassButtonGroup size="sm" tempo="quick" className="wl-preview-actions bg-surface text-foreground" aria-label={text.live} disabled={disabled}>
+    {capture&&run&&<>
+      <GlassButtonGroupItem className="wl-capture" aria-label={text.capture} data-swan-hint={text.capture}
+        disabled={!ready} onClick={capture}>
+        <Icon name="works" size={15}/><span>{text.capture}</span>
+      </GlassButtonGroupItem>
+      <GlassButtonGroupSeparator/>
+    </>}
+    {run&&<GlassButtonGroupItem className="wl-icon" aria-label={text.restart} data-swan-hint={text.restart}
+      aria-keyshortcuts={editing?'Control+Enter Meta+Enter':undefined} onClick={restart}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6"/></svg>
+    </GlassButtonGroupItem>}
+    <GlassButtonGroupItem className="wl-toggle" onClick={()=>switchRun(!run)} aria-label={label} data-swan-hint={label}>
+      <Icon name={run?'pause':'play'} size={16}/><span className="wl-toggle-label">{label}</span>
+    </GlassButtonGroupItem>
+  </GlassButtonGroup>
+})
 
 export function LiveFrame({locale,title,cover,code,account,item,start=true,capture,propose,onRun,locate,disabled}:Props){
   const text=labWords(locale)
@@ -40,19 +65,19 @@ export function LiveFrame({locale,title,cover,code,account,item,start=true,captu
   const busy=stage==='loading'
   const ready=stage==='ready'&&!!frame
   const mount=useRef(0)
-  function switchRun(next:boolean){toggle(next);onRun?.(next)}
-  const restart=()=>{switchRun(true);retry(v=>v+1)}
+  const switchRun=useCallback((next:boolean)=>{toggle(next);onRun?.(next)},[onRun])
+  const restart=useCallback(()=>{switchRun(true);retry(v=>v+1)},[switchRun])
 
   useEffect(()=>{
     if(!editing)return
     const key=(e:KeyboardEvent)=>{
-      if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='Enter'&&!disabled&&!e.isComposing&&!e.defaultPrevented&&!document.querySelector('dialog[open]')){
+      if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='Enter'&&!disabled&&!e.repeat&&!e.isComposing&&!e.defaultPrevented&&!document.querySelector('dialog[open]')){
         e.preventDefault();restart()
       }
     }
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
-  },[editing,disabled,onRun])
+  },[editing,disabled,restart])
 
   useEffect(()=>{
     const ctrl=new AbortController()
@@ -118,35 +143,25 @@ export function LiveFrame({locale,title,cover,code,account,item,start=true,captu
     return ()=>{window.clearTimeout(timeout);window.removeEventListener('message',receive)}
   },[frame,run,text.captured,text.captureFailed])
 
-  function take(auto=false){
-    if(!ready||frame.generation!==changed.current||!ref.current||snap.current!==undefined)return
-    automatic.current=auto;captureCode.current=code;hold(true);tell('')
+  const take=useCallback((auto=false)=>{
+    if(disabled||!ready||frame.generation!==changed.current||!ref.current||snap.current!==undefined)return
+    automatic.current=auto;captureCode.current=currentCode.current;hold(true);tell('')
     snap.current=window.setTimeout(()=>{snap.current=undefined;hold(false);tell(text.captureFailed)},4900)
     ref.current.contentWindow?.postMessage({channel:'swan-capture',token:frame.token},'*')
-  }
+  },[disabled,ready,frame,text.captureFailed])
+  const captureNow=useCallback(()=>take(),[take])
   useEffect(()=>{
     if(!propose||!ready||disabled||!run)return
     const timer=window.setTimeout(()=>take(true),550)
     return ()=>window.clearTimeout(timer)
-  },[propose,ready,frame,run,disabled])
+  },[propose,ready,run,disabled,take])
   return <section className="wl-live" aria-label={text.live} data-edit={editing||undefined}>
     <div className="wl-toolbar">
       <span role="status" className="wl-state" data-stage={run?stage:'idle'}>
         <Icon name={failure?'feedback':'albums'} size={16}/>{!run?text.paused:failure?text[failure.kind]:busy?text.compile:text.live}
       </span>
-      <div>
-        {capture&&ready&&<button type="button" className="wl-capture" aria-label={text.capture} data-swan-hint={text.capture}
-          disabled={disabled||snapping} onClick={()=>take()}>
-          <Icon name="works" size={15}/><span>{text.capture}</span>
-        </button>}
-        {run&&<button type="button" className="wl-icon" aria-label={text.restart} data-swan-hint={text.restart} disabled={disabled} onClick={restart}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6"/></svg>
-        </button>}
-        <button type="button" className="wl-toggle" onClick={()=>switchRun(!run)} aria-label={run?(editing?text.pause:text.stop):text.run}
-          disabled={disabled} data-swan-hint={run?(editing?text.pause:text.stop):text.run}>
-          <Icon name={run?'pause':'play'} size={16}/><span>{run?(editing?text.pause:text.stop):text.run}</span>
-        </button>
-      </div>
+      <PreviewActions locale={locale} run={run} editing={editing} disabled={disabled} ready={ready&&!snapping}
+        capture={capture?captureNow:undefined} restart={restart} switchRun={switchRun}/>
     </div>
     <div className="wl-viewport" aria-busy={busy}>
       {!frame&&cover&&<img src={cover} alt={title} className="uc-art" loading="lazy"/>}
@@ -159,7 +174,9 @@ export function LiveFrame({locale,title,cover,code,account,item,start=true,captu
         <b>{text[failure.kind]}</b>
         {failure.message&&<p dir="auto">{failure.message}</p>}
         {failure.file&&<code>{failure.file} · {text.location} {failure.line||1}</code>}
-        {locate&&failure.file&&<button type="button" onClick={()=>locate(failure)}>{text.jump} <Icon name="forward" size={15}/></button>}
+        {locate&&failure.file&&<GlassButton size="sm" material="tinted" className="bg-muted" disabled={disabled} onClick={()=>locate(failure)}>
+          {text.jump} <Icon name="forward" size={15}/>
+        </GlassButton>}
       </div>:!run&&!cover?<div className="wl-restart">{text.paused}</div>
       :busy&&!frame?<div className="wl-restart">{text.compile}</div>:null}
     </div>

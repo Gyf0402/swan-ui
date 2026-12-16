@@ -1,7 +1,7 @@
-import {
-  useEffect, useMemo, useRef, useState,
-  type FormEvent, type KeyboardEvent as ReactKeyboardEvent,
-} from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
+import { segmentKeys } from '../controls/segment-keys'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { SwanSelect } from '@/site/controls/choice'
 import { PACKAGE_MANAGERS, localizedPath, type Locale } from '../i18n'
 import {
@@ -14,9 +14,12 @@ import {
 } from './account-import'
 import {
   MAX_DELIVERY_ITEMS,
-  buildDelivery,
+  createDelivery,
+  deliveryJSON,
+  deliveryMarkdown,
+  deliveryPrompt,
   type DeliveryAsset,
-  type DeliveryBundle,
+  type DeliveryDocument,
   type DeliveryItemInput,
   type DeliveryRequest,
   type DeliveryWarning,
@@ -52,7 +55,8 @@ import './studio.css'
 const TARGET_SET = new Set<string>(targets)
 const PM_SET = new Set<string>(PACKAGE_MANAGERS)
 const SOURCE_SET = new Set<string>(LIBRARY_SOURCES)
-const OUTPUT_TABS = ['prompt', 'markdown', 'json'] as const
+const outputFormats = { prompt: deliveryPrompt, markdown: deliveryMarkdown, json: deliveryJSON }
+const fieldOptics = { shadow: .45, shadowOffset: .65, shadowSoftness: 2 }
 const SOURCE_MAX_FILES = 32
 const SOURCE_MAX_FILE_BYTES = 64 * 1024
 const SOURCE_MAX_TOTAL_BYTES = 320 * 1024
@@ -63,12 +67,12 @@ const TOP_LEVEL_TARGETS = targets as readonly Target[]
 type NoticeTone = 'ok' | 'error' | 'info'
 type Notice = { tone: NoticeTone; text: string }
 type StoreMode = 'loading' | 'local' | 'memory' | 'corrupt'
-type OutputTab = (typeof OUTPUT_TABS)[number]
+type OutputTab = keyof typeof outputFormats
 type SourceEntry = { contents: Record<string, string>; failures: string[] }
 type SourceCache = Record<string, SourceEntry>
 type FetchProgress = { done: number; total: number }
 type ManualCopy = { title: string; text: string }
-type BuildState = { bundle: DeliveryBundle; error?: undefined } | { bundle: null; error: string }
+type BuildState = { document: DeliveryDocument | null; error?: string }
 type AddDetail = Record<string, unknown> & { requestId?: unknown }
 type SourceJob = { itemId: string; path: string }
 type ClipboardKey = 'copy' | 'markdown' | 'json' | 'cli' | 'vscode' | 'build'
@@ -398,6 +402,13 @@ function OutputCode({ text }: { text: string }) {
   return <pre data-numbered={typeof content !== 'string'}><code>{content}</code></pre>
 }
 
+function ImportActions({ label, children }: { label: string; children: ReactNode }) {
+  return <GlassButtonGroup size="sm" aria-label={label}
+    className="ais-import-actions bg-surface text-foreground dark:bg-neutral-800">
+    {children}
+  </GlassButtonGroup>
+}
+
 type EntryEditorProps = {
   item: LibraryItem
   index: number
@@ -410,15 +421,15 @@ type EntryEditorProps = {
   onSaveDetails: (id: string, note: string, tags: string[]) => boolean
 }
 
-function EntryEditor({ item, index, total, t, source, onMove, onPin, onRemove, onSaveDetails }: EntryEditorProps) {
+const EntryEditor = memo(function EntryEditor({ item, index, total, t, source, onMove, onPin, onRemove, onSaveDetails }: EntryEditorProps) {
+  const savedTags = (item.tags ?? []).join(', ')
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState(item.note ?? '')
-  const [tagText, setTagText] = useState((item.tags ?? []).join(', '))
-  const persisted = JSON.stringify([item.note ?? '', item.tags ?? []])
+  const [tagText, setTagText] = useState(savedTags)
   useEffect(() => {
     setNote(item.note ?? '')
-    setTagText((item.tags ?? []).join(', '))
-  }, [item.id, persisted])
+    setTagText(savedTags)
+  }, [item.id, item.note, savedTags])
 
   const contentCount = Object.keys(source?.contents ?? {}).length
   const failureCount = source?.failures.length ?? 0
@@ -518,11 +529,13 @@ function EntryEditor({ item, index, total, t, source, onMove, onPin, onRemove, o
           {item.files && item.files.length > 0 && <span>{item.entryFile ?? item.files[0]}</span>}
           {item.exportName && <span>{item.exportName}</span>}
         </div>
-        <button className="ais-btn sn-button" type="submit"><StudioIcon name="check" size={15}/>{t.saveDetails}</button>
+        <GlassButton size="sm" material="tinted" className="ais-btn bg-surface text-foreground dark:bg-neutral-800" type="submit">
+          <StudioIcon name="check" size={15}/>{t.saveDetails}
+        </GlassButton>
       </div>
     </form>}
   </article>
-}
+})
 
 export function AiStudio({ locale }: { locale: Locale }) {
   const t = studioLabels(locale)
@@ -571,7 +584,6 @@ export function AiStudio({ locale }: { locale: Locale }) {
   const fetchAbortRef = useRef<AbortController | null>(null)
   const fetchTokenRef = useRef<symbol | null>(null)
   const accountAbortRef = useRef<AbortController | null>(null)
-  const outputTabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const libraryItems = library?.items ?? []
   const itemsSig = useMemo(() => itemSignature(libraryItems), [libraryItems])
@@ -753,7 +765,7 @@ export function AiStudio({ locale }: { locale: Locale }) {
   }, [tokenSignature])
 
   useEffect(() => {
-    setSourceCache({})
+    setSourceCache(previous => Object.keys(previous).length ? {} : previous)
   }, [itemsSig])
 
   useEffect(() => {
@@ -780,7 +792,7 @@ export function AiStudio({ locale }: { locale: Locale }) {
   }, [])
 
   const deliveryBuild: BuildState = useMemo(() => {
-    if (!library || library.items.length === 0) return { bundle: null, error: '' }
+    if (!library || library.items.length === 0) return { document: null }
     const selected = library.items.slice(0, MAX_DELIVERY_ITEMS)
     const stack = stackSpec.invalid ? (library.settings.stack ?? []) : stackSpec.values
     const tokens = tokenSpec.tooMany ? (library.settings.styleTokens ?? {}) : tokenSpec.tokens
@@ -830,23 +842,24 @@ export function AiStudio({ locale }: { locale: Locale }) {
       ...(projectNotes.trim() ? { notes: projectNotes.trim().slice(0, 4000) } : {}),
     }
     try {
-      return { bundle: buildDelivery(request) }
+      return { document: createDelivery(request) }
     } catch (error) {
-      return { bundle: null, error: codeOf(error) }
+      return { document: null, error: codeOf(error) }
     }
   }, [library, sourceCache, stackSpec, tokenSpec, locale, projectTitle, projectNotes])
 
-  const bundle = deliveryBuild.bundle
-  const document = bundle?.document ?? null
-  const visibleText = bundle ? bundle[outputTab] : ''
+  const document = deliveryBuild.document
+  // Only format the visible output during edits. A download can request a
+  // different format directly from the same current document.
+  const visibleText = useMemo(() => document ? outputFormats[outputTab](document) : '', [document, outputTab])
 
-  function notify(tone: NoticeTone, text: string) {
+  const notify = useCallback((tone: NoticeTone, text: string) => {
     setNotice({ tone, text })
-  }
+  }, [])
 
-  function fail(error: unknown) {
+  const fail = useCallback((error: unknown) => {
     notify('error', errorText(labelsRef.current, codeOf(error)))
-  }
+  }, [notify])
 
   async function putText(text: string, title: string, mark?: ClipboardKey) {
     const activeLabels = labelsRef.current
@@ -889,7 +902,7 @@ export function AiStudio({ locale }: { locale: Locale }) {
   }
 
   function commitStack() {
-    const parsed = parseStackDraft(stackDraft)
+    const parsed = stackSpec
     if (parsed.invalid) {
       notify('error', t.errorInvalid)
       return
@@ -898,7 +911,7 @@ export function AiStudio({ locale }: { locale: Locale }) {
   }
 
   function commitTokens() {
-    const parsed = parseTokensDraft(tokensDraft)
+    const parsed = tokenSpec
     if (parsed.tooMany) {
       notify('error', t.errorInvalid)
       return
@@ -911,15 +924,15 @@ export function AiStudio({ locale }: { locale: Locale }) {
     if (parsed.invalid) notify('info', t.styleTokensInvalid)
   }
 
-  function moveItem(id: string, direction: 'up' | 'down') {
+  const moveItem = useCallback((id: string, direction: 'up' | 'down') => {
     try { storeRef.current?.move(id, direction) } catch (error) { fail(error) }
-  }
+  }, [fail])
 
-  function pinItem(id: string, pinned: boolean) {
+  const pinItem = useCallback((id: string, pinned: boolean) => {
     try { storeRef.current?.pin(id, pinned) } catch (error) { fail(error) }
-  }
+  }, [fail])
 
-  function removeItem(id: string) {
+  const removeItem = useCallback((id: string) => {
     try {
       storeRef.current?.remove(id)
       setSourceCache(previous => {
@@ -932,9 +945,9 @@ export function AiStudio({ locale }: { locale: Locale }) {
     } catch (error) {
       fail(error)
     }
-  }
+  }, [fail, notify, t])
 
-  function saveDetails(id: string, note: string, tags: string[]): boolean {
+  const saveDetails = useCallback((id: string, note: string, tags: string[]): boolean => {
     const store = storeRef.current
     if (!store) return false
     try {
@@ -946,7 +959,7 @@ export function AiStudio({ locale }: { locale: Locale }) {
       fail(error)
       return false
     }
-  }
+  }, [fail, notify, t])
 
   function accountFailure(error: unknown): string {
     if (error instanceof AccountImportError && (error.code === 'session' || error.code === 'signed-out')) {
@@ -1357,14 +1370,16 @@ export function AiStudio({ locale }: { locale: Locale }) {
   }
 
   function downloadMarkdown() {
-    if (!bundle) return
-    saveBlob(new Blob([bundle.markdown], { type: 'text/markdown;charset=utf-8' }), 'swan-ai-delivery.md')
+    if (!document) return
+    const markdown = outputTab === 'markdown' ? visibleText : deliveryMarkdown(document)
+    saveBlob(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }), 'swan-ai-delivery.md')
     notify('ok', extras.downloaded)
   }
 
   function downloadJson() {
-    if (!bundle) return
-    saveBlob(new Blob([bundle.json], { type: 'application/json;charset=utf-8' }), 'swan-ai-delivery.json')
+    if (!document) return
+    const json = outputTab === 'json' ? visibleText : deliveryJSON(document)
+    saveBlob(new Blob([json], { type: 'application/json;charset=utf-8' }), 'swan-ai-delivery.json')
     notify('ok', extras.downloaded)
   }
 
@@ -1376,24 +1391,6 @@ export function AiStudio({ locale }: { locale: Locale }) {
     } catch (error) {
       fail(error)
     }
-  }
-
-  function selectOutputTab(next: OutputTab) {
-    setOutputTab(next)
-  }
-
-  function outputTabKey(event: ReactKeyboardEvent<HTMLButtonElement>, current: OutputTab) {
-    const index = OUTPUT_TABS.indexOf(current)
-    let next = -1
-    if (event.key === 'ArrowRight') next = (index + 1) % OUTPUT_TABS.length
-    else if (event.key === 'ArrowLeft') next = (index - 1 + OUTPUT_TABS.length) % OUTPUT_TABS.length
-    else if (event.key === 'Home') next = 0
-    else if (event.key === 'End') next = OUTPUT_TABS.length - 1
-    if (next < 0) return
-    event.preventDefault()
-    const value = OUTPUT_TABS[next]
-    setOutputTab(value)
-    requestAnimationFrame(() => outputTabRefs.current[next]?.focus())
   }
 
   const selectedAccountBatch = accountCatalog?.batches.find(batch => batch.id === accountBatchId) ?? null
@@ -1434,6 +1431,7 @@ export function AiStudio({ locale }: { locale: Locale }) {
   const missingMeta = libraryItems.some(item => !item.author || !item.license)
 
   const copyKey = outputTab === 'prompt' ? 'copy' : outputTab
+  const outputLabels = { prompt: t.promptTab, markdown: t.markdownTab, json: t.jsonTab }
   const copyLabel = outputTab === 'prompt' ? t.copyPrompt : outputTab === 'markdown' ? t.copyMarkdown : t.copyJson
   const editable = mode !== 'loading' && mode !== 'corrupt' && !!library
 
@@ -1473,19 +1471,21 @@ export function AiStudio({ locale }: { locale: Locale }) {
             <span className="ais-count" data-testid="ai-library-count"
               aria-label={libraryItems.length + ' ' + t.entries}>{libraryItems.length}</span>
           </h3>
-          {editable && <div className="ais-library-actions">
-            <button className="ais-icon-button" type="button" title={t.import} aria-label={t.import}
-              aria-expanded={importOpen} onClick={openImport}>
+          {editable && <GlassButtonGroup size="sm" className="ais-library-actions bg-surface text-foreground dark:bg-neutral-800" aria-label={t.libraryTitle}>
+            <GlassButtonGroupItem className="ais-icon-button" title={t.import} aria-label={t.import}
+              aria-controls={importOpen ? 'ais-library-import' : undefined} aria-expanded={importOpen} onClick={openImport}>
               <StudioIcon name="upload"/>
-            </button>
-            <button className="ais-icon-button" type="button" title={t.export} aria-label={t.export} onClick={exportLibrary}>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem className="ais-icon-button" title={t.export} aria-label={t.export} onClick={exportLibrary}>
               <StudioIcon name="download"/>
-            </button>
-            <button className="ais-icon-button" type="button" title={t.clear} aria-label={t.clear} data-danger
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+            <GlassButtonGroupItem className="ais-icon-button" title={t.clear} aria-label={t.clear} data-danger
+              aria-controls={clearConfirm ? 'ais-library-clear' : undefined}
               disabled={!libraryItems.length} aria-expanded={clearConfirm} onClick={() => setClearConfirm(!clearConfirm)}>
               <StudioIcon name="trash"/>
-            </button>
-          </div>}
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>}
         </div>
 
         {mode === 'loading' && <div className="ais-loading" aria-busy="true">{t.loading}</div>}
@@ -1494,26 +1494,28 @@ export function AiStudio({ locale }: { locale: Locale }) {
           <strong>{t.corruptTitle}</strong>
           <p>{t.corruptDesc}</p>
           <div className="sn-actions">
-            {corruptRaw && <button className="ais-btn sn-button" type="button" onClick={downloadCorruptRaw}>
+            {corruptRaw && <GlassButton size="sm" material="tinted" className="ais-btn bg-surface text-foreground dark:bg-neutral-800" onClick={downloadCorruptRaw}>
               <StudioIcon name="download"/>{extras.rawBackup}
-            </button>}
-            <button className="ais-btn sn-button ais-danger" type="button" onClick={recoverCorrupt}>
+            </GlassButton>}
+            <GlassButton size="sm" material="tinted" className="ais-btn ais-danger bg-surface dark:bg-neutral-800" onClick={recoverCorrupt}>
               <StudioIcon name="refresh"/>{t.recoverStorage}
-            </button>
+            </GlassButton>
           </div>
           {initError && initError !== 'corrupt' && <p role="status">{errorText(t, initError)}</p>}
         </div>}
 
         {editable && <>
-          {clearConfirm && <div className="ais-confirm sn-actions">
-            <button className="ais-btn sn-button ais-danger" type="button" onClick={clearLibrary}>
-              <StudioIcon name="trash"/>{fill(t.clearConfirm, { n: libraryItems.length })}
-            </button>
-            <button className="ais-btn sn-button sn-quiet" type="button"
-              onClick={() => setClearConfirm(false)}>{t.cancel}</button>
+          {clearConfirm && <div className="ais-confirm" id="ais-library-clear">
+            <GlassButtonGroup size="sm" className="ais-import-actions bg-surface text-foreground dark:bg-neutral-800" aria-label={t.clear}>
+              <GlassButtonGroupItem className="ais-danger" onClick={clearLibrary}>
+                <StudioIcon name="trash"/>{fill(t.clearConfirm, { n: libraryItems.length })}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator/>
+              <GlassButtonGroupItem onClick={() => setClearConfirm(false)}>{t.cancel}</GlassButtonGroupItem>
+            </GlassButtonGroup>
           </div>}
 
-          {importOpen && <div className="ais-import" data-testid="ai-import-panel">
+          {importOpen && <div className="ais-import" data-testid="ai-import-panel" id="ais-library-import">
             <div className="ais-import-head">
               <div>
                 <h3>{t.importTitle}</h3>
@@ -1530,16 +1532,16 @@ export function AiStudio({ locale }: { locale: Locale }) {
             <textarea className="ais-control sn-field" aria-label={t.importPaste} value={importText}
               placeholder={t.importPlaceholder} onChange={event => { setImportText(event.currentTarget.value); setImportError('') }} />
             {importError && <p role="alert">{importError}</p>}
-            <div className="ais-import-actions sn-actions">
-              <button className="ais-btn sn-button" type="button" onClick={() => fileRef.current?.click()}>
+            <ImportActions label={t.importTitle}>
+              <GlassButtonGroupItem onClick={() => fileRef.current?.click()}>
                 <StudioIcon name="upload" size={16}/>{t.importFile}
-              </button>
-              <button className="ais-btn sn-button sn-primary" type="button" disabled={!importText.trim()} onClick={applyImport}>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem className="text-kind-improved" disabled={!importText.trim()} onClick={applyImport}>
                 <StudioIcon name="check" size={16}/>{t.importConfirm}
-              </button>
-              <button className="ais-btn sn-button sn-quiet" type="button"
-                onClick={() => { setImportOpen(false); setImportText(''); setImportError('') }}>{t.cancel}</button>
-            </div>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator/>
+              <GlassButtonGroupItem onClick={() => { setImportOpen(false); setImportText(''); setImportError('') }}>{t.cancel}</GlassButtonGroupItem>
+            </ImportActions>
           </div>}
 
           {libraryItems.length === 0 ? <div className="ais-empty" data-testid="ai-library-empty">
@@ -1560,17 +1562,17 @@ export function AiStudio({ locale }: { locale: Locale }) {
             />)}
           </div>}
           <div className="ais-library-foot">
-            <button className="ais-btn sn-button" type="button" data-testid="ai-account-import-toggle"
-              aria-expanded={accountOpen} disabled={accountPhase === 'importing'}
+            <GlassButton size="sm" material="tinted" className="ais-btn bg-surface text-foreground dark:bg-neutral-800" data-testid="ai-account-import-toggle"
+              aria-controls={accountOpen ? 'ais-account-import' : undefined} aria-expanded={accountOpen} disabled={accountPhase === 'importing'}
               onClick={() => { if (accountOpen) closeAccount(); else void openAccount() }}>
               <StudioIcon name="folder"/>{accountT.toggle}
-            </button>
+            </GlassButton>
             <span className="ais-local" title={t.libraryDesc}>
               <StudioIcon name="shield" size={14}/>{t.localOnly}
             </span>
           </div>
 
-          {accountOpen && <div className="ais-import ais-account" data-testid="ai-account-import-panel">
+          {accountOpen && <div className="ais-import ais-account" data-testid="ai-account-import-panel" id="ais-account-import">
             <div className="ais-import-head">
               <div>
                 <h3>{accountT.title}</h3>
@@ -1587,28 +1589,28 @@ export function AiStudio({ locale }: { locale: Locale }) {
 
             {accountPhase === 'error' && <div className="ais-account-state">
               <p role="alert" data-testid="ai-account-error">{accountError || accountT.error}</p>
-              <div className="ais-import-actions sn-actions">
-                <button className="ais-btn sn-button" type="button" onClick={() => void openAccount()}>
+              <ImportActions label={accountT.title}>
+                <GlassButtonGroupItem onClick={() => void openAccount()}>
                   <StudioIcon name="refresh" size={16}/>{accountT.retry}
-                </button>
-                <button className="ais-btn sn-button sn-quiet" type="button" onClick={closeAccount}>
-                  {accountT.close}
-                </button>
-              </div>
+                </GlassButtonGroupItem>
+                <GlassButtonGroupSeparator/>
+                <GlassButtonGroupItem onClick={closeAccount}>{accountT.close}</GlassButtonGroupItem>
+              </ImportActions>
             </div>}
 
             {accountPhase === 'ready' && accountCatalog && (
               !accountCatalog.signedIn
                 ? <div className="ais-account-state" data-testid="ai-account-signed-out">
                     <p role="status">{accountT.signedOut}</p>
-                    <div className="ais-import-actions sn-actions">
-                      <a className="ais-btn sn-button sn-primary" href={localizedPath('/dashboard', locale)}>
-                        {accountT.signIn}
-                      </a>
-                      <button className="ais-btn sn-button" type="button" onClick={() => void openAccount()}>
+                    <ImportActions label={accountT.title}>
+                      <GlassButtonGroupItem asChild>
+                        <a className="text-kind-improved" href={localizedPath('/dashboard', locale)}>{accountT.signIn}</a>
+                      </GlassButtonGroupItem>
+                      <GlassButtonGroupSeparator/>
+                      <GlassButtonGroupItem onClick={() => void openAccount()}>
                         <StudioIcon name="refresh" size={16}/>{accountT.retry}
-                      </button>
-                    </div>
+                      </GlassButtonGroupItem>
+                    </ImportActions>
                   </div>
                 : <>
                     {accountCatalog.boardsUnavailable && <p className="ais-account-warning" role="status">
@@ -1627,15 +1629,14 @@ export function AiStudio({ locale }: { locale: Locale }) {
                               </option>)}
                             </SwanSelect>
                           </div>
-                          <div className="ais-import-actions sn-actions">
-                            <button className="ais-btn sn-button sn-primary" type="button" disabled={!selectedAccountBatch}
+                          <ImportActions label={accountT.title}>
+                            <GlassButtonGroupItem className="text-kind-improved" disabled={!selectedAccountBatch}
                               data-testid="ai-account-start" onClick={() => void startAccountImport()}>
                               <StudioIcon name="download" size={16}/>{accountT.start}
-                            </button>
-                            <button className="ais-btn sn-button sn-quiet" type="button" onClick={closeAccount}>
-                              {accountT.close}
-                            </button>
-                          </div>
+                            </GlassButtonGroupItem>
+                            <GlassButtonGroupSeparator/>
+                            <GlassButtonGroupItem onClick={closeAccount}>{accountT.close}</GlassButtonGroupItem>
+                          </ImportActions>
                         </div>}
                   </>
             )}
@@ -1653,11 +1654,9 @@ export function AiStudio({ locale }: { locale: Locale }) {
                   ? Math.min(100, accountProgress.done / accountProgress.total * 100)
                   : 0) + '%' }} />
               </div>
-              <div className="ais-import-actions sn-actions">
-                <button className="ais-btn sn-button sn-quiet" type="button" onClick={cancelAccountImport}>
-                  {accountT.cancel}
-                </button>
-              </div>
+              <GlassButton size="sm" material="tinted" className="ais-btn bg-surface text-foreground dark:bg-neutral-800" onClick={cancelAccountImport}>
+                {accountT.cancel}
+              </GlassButton>
             </div>}
 
             {accountPhase === 'done' && accountResult && <div className="ais-account-state"
@@ -1669,14 +1668,13 @@ export function AiStudio({ locale }: { locale: Locale }) {
               {accountResult.omitted > 0 && <p className="ais-account-note">
                 {fill(accountT.omitted, { omitted: accountResult.omitted })}
               </p>}
-              <div className="ais-import-actions sn-actions">
-                <button className="ais-btn sn-button" type="button" onClick={() => void openAccount()}>
+              <ImportActions label={accountT.title}>
+                <GlassButtonGroupItem onClick={() => void openAccount()}>
                   <StudioIcon name="refresh" size={16}/>{accountT.retry}
-                </button>
-                <button className="ais-btn sn-button sn-quiet" type="button" onClick={closeAccount}>
-                  {accountT.close}
-                </button>
-              </div>
+                </GlassButtonGroupItem>
+                <GlassButtonGroupSeparator/>
+                <GlassButtonGroupItem onClick={closeAccount}>{accountT.close}</GlassButtonGroupItem>
+              </ImportActions>
             </div>}
           </div>}
 
@@ -1699,9 +1697,10 @@ export function AiStudio({ locale }: { locale: Locale }) {
               {libraryItems.length > 0 && <>
                 <label className="ais-field" htmlFor="ais-project-title">
                   <span>{t.workspaceTitle}</span>
-                  <input id="ais-project-title" className="ais-control sn-field" type="text" maxLength={120}
+                  <GlassInput id="ais-project-title" className="ais-control w-full bg-surface text-foreground dark:bg-neutral-800"
+                    material="tinted" optics={fieldOptics} clearable={false} type="text" maxLength={120}
                     value={projectTitle} placeholder={t.workspaceTitlePlaceholder}
-                    onChange={event => setProjectTitle(event.currentTarget.value)} />
+                    onValueChange={setProjectTitle} />
                 </label>
                 <label className="ais-field" htmlFor="ais-project-notes">
                   <span>{t.workspaceNotes}</span>
@@ -1712,11 +1711,12 @@ export function AiStudio({ locale }: { locale: Locale }) {
               </>}
               <label className="ais-field" htmlFor="ais-stack">
                 <span>{t.stack} <small>{t.stackHint}</small></span>
-                <input id="ais-stack" className="ais-control sn-field" type="text" autoComplete="off"
+                <GlassInput id="ais-stack" className="ais-control w-full bg-surface text-foreground dark:bg-neutral-800"
+                  material="tinted" optics={fieldOptics} clearable={false} type="text" autoComplete="off"
                   value={stackDraft} placeholder="React 19, Next.js, Tailwind CSS"
-                  onChange={event => setStackDraft(event.currentTarget.value)}
+                  onValueChange={setStackDraft}
                   onBlur={commitStack}
-                  onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
+                  onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }} />
               </label>
               <label className="ais-field" htmlFor="ais-tokens">
                 <span>{t.styleTokens} <small>{t.styleTokensHint}</small></span>
@@ -1731,30 +1731,18 @@ export function AiStudio({ locale }: { locale: Locale }) {
       </article>
 
       <article className="ais-delivery" aria-labelledby="ais-output-heading">
-        <div className="ais-bar ais-output-head">
+        <div className="ais-bar ais-output-head" onKeyDown={segmentKeys}>
           <h3 id="ais-output-heading">{t.output}</h3>
-          <div className="ais-tabs sn-segments" role="tablist" aria-label={t.output}>
-            {OUTPUT_TABS.map((tab, index) => <button
-              key={tab}
-              ref={element => { outputTabRefs.current[index] = element }}
-              className="ais-tab"
-              type="button"
-              role="tab"
-              id={'ais-tab-' + tab}
-              aria-controls={bundle ? 'ais-output-' + tab : undefined}
-              aria-selected={outputTab === tab}
-              tabIndex={outputTab === tab ? 0 : -1}
-              disabled={!bundle}
-              onClick={() => selectOutputTab(tab)}
-              onKeyDown={event => outputTabKey(event, tab)}
-            >{tab === 'prompt' ? t.promptTab : tab === 'markdown' ? t.markdownTab : t.jsonTab}</button>)}
-          </div>
-          {bundle && <button className="ais-btn sn-button sn-primary ais-copy" type="button"
-            data-testid={'ai-copy-' + outputTab} title={copyLabel} aria-label={copyLabel}
-            onClick={() => void putText(visibleText, copyLabel, copyKey)}>
-            <StudioIcon name={lastCopied === copyKey ? 'check' : 'copy'}/>
-            <span>{copyLabel}</span>
-          </button>}
+          {document && <>
+            <GlassTabs className="ais-tabs" size="sm" aria-label={t.output} value={outputTab} onValueChange={setOutputTab}
+              options={(Object.keys(outputFormats) as OutputTab[]).map(value => ({ value, label: outputLabels[value] }))} />
+            <GlassButton size="sm" material="tinted" className="ais-btn ais-copy bg-foreground text-background"
+              data-testid={'ai-copy-' + outputTab} title={copyLabel} aria-label={copyLabel}
+              onClick={() => putText(visibleText, copyLabel, copyKey)}>
+              <StudioIcon name={lastCopied === copyKey ? 'check' : 'copy'}/>
+              <span className="ais-copy-label">{copyLabel}</span>
+            </GlassButton>
+          </>}
         </div>
 
         {!document && !deliveryBuild.error && <div className="ais-empty" data-testid="ai-delivery-empty">
@@ -1768,27 +1756,30 @@ export function AiStudio({ locale }: { locale: Locale }) {
           <p>{errorText(t, deliveryBuild.error)}</p>
         </div>}
 
-        {document && bundle && <>
+        {document && <>
           {libraryItems.length > MAX_DELIVERY_ITEMS && <div className="ais-notice" data-testid="ai-delivery-limit">
             <StudioIcon name="alert"/><span>{extras.deliveryLimit}</span>
           </div>}
           {missingMeta && <div className="ais-notice" data-testid="ai-meta-warning">
             <StudioIcon name="alert"/><span>{t.missingMetaWarning}</span>
           </div>}
-          <div key={outputTab} className="ais-code" role="tabpanel" id={'ais-output-' + outputTab}
-            aria-labelledby={'ais-tab-' + outputTab} tabIndex={0} data-testid="ai-output-code">
+          <div key={outputTab} className="ais-code" role="region" id={'ais-output-' + outputTab}
+            aria-label={t.output + ' · ' + outputLabels[outputTab]} tabIndex={0} data-testid="ai-output-code">
             <OutputCode text={visibleText}/>
           </div>
           <div className="ais-output-actions">
-            <button className="ais-btn sn-button sn-quiet" type="button" onClick={downloadMarkdown}>
-              <StudioIcon name="download"/>{t.downloadMd}
-            </button>
-            <button className="ais-btn sn-button sn-quiet" type="button" onClick={downloadJson}>
-              <StudioIcon name="download"/>{t.downloadJson}
-            </button>
-            <button className="ais-btn sn-button" type="button" data-testid="ai-download-zip" onClick={downloadZip}>
-              <StudioIcon name="download"/>{t.downloadZip}
-            </button>
+            <GlassButtonGroup size="sm" aria-label={t.output} className="ais-downloads bg-surface text-foreground dark:bg-neutral-800">
+              <GlassButtonGroupItem onClick={downloadMarkdown} aria-label={t.downloadMd} title={t.downloadMd}>
+                <StudioIcon name="download"/><span>{t.downloadMd}</span><span aria-hidden="true" className="ais-format">MD</span>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem onClick={downloadJson} aria-label={t.downloadJson} title={t.downloadJson}>
+                <StudioIcon name="download"/><span>{t.downloadJson}</span><span aria-hidden="true" className="ais-format">JSON</span>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator/>
+              <GlassButtonGroupItem data-testid="ai-download-zip" onClick={downloadZip} aria-label={t.downloadZip} title={t.downloadZip}>
+                <StudioIcon name="download"/><span>{t.downloadZip}</span><span aria-hidden="true" className="ais-format">ZIP</span>
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
           </div>
 
           <section className="ais-plan" data-testid="ai-delivery-plan" aria-labelledby="ais-plan-heading">
@@ -1867,13 +1858,13 @@ export function AiStudio({ locale }: { locale: Locale }) {
           <div className="ais-source-box">
             <p>{t.sourcePrivacy}</p>
             <div className="ais-source-actions sn-actions">
-              {!fetching ? <button className="ais-btn sn-button" type="button" data-testid="ai-read-sources"
+              {!fetching ? <GlassButton size="sm" material="tinted" className="ais-btn bg-surface text-foreground dark:bg-neutral-800" data-testid="ai-read-sources"
                 disabled={libraryItems.length === 0} onClick={() => void readPublicSources()}>
                 <StudioIcon name="refresh"/>{t.fetchSources}
-              </button> : <>
-                <button className="ais-btn sn-button ais-danger" type="button" onClick={cancelSourceFetch}>
+              </GlassButton> : <>
+                <GlassButton size="sm" material="tinted" className="ais-btn bg-surface ais-danger dark:bg-neutral-800" onClick={cancelSourceFetch}>
                   <StudioIcon name="close"/>{t.cancelFetch}
-                </button>
+                </GlassButton>
                 <span role="status">{fill(t.fetchingSources, { done: fetching.done, total: fetching.total })}</span>
               </>}
               {sourceFiles > 0 && <span className="ais-source-count">
@@ -1888,10 +1879,10 @@ export function AiStudio({ locale }: { locale: Locale }) {
     <section className="ais-tools" aria-labelledby="ais-tools-heading">
       <div className="ais-tools-head">
         <h2 id="ais-tools-heading">{t.toolsTitle}</h2>
-        <button className="ais-btn sn-button" type="button" onClick={() => void copyToolCommand('build')}>
+        <GlassButton size="sm" material="tinted" className="ais-btn bg-surface text-foreground dark:bg-neutral-800" onClick={() => copyToolCommand('build')}>
           <StudioIcon name={lastCopied === 'build' ? 'check' : 'copy'}/>
           {t.buildPackages}
-        </button>
+        </GlassButton>
       </div>
       <p className="ais-tools-desc">{t.toolsDesc}</p>
       {(['cli', 'vscode'] as const).map(tool => {

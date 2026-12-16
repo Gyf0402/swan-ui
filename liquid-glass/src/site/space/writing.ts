@@ -48,7 +48,12 @@ const words = {
   sent: ["已提交审核","Submitted for review","제출됨","審査に提出済み","İncelemeye gönderildi"],
   stored: ["草稿已保存","Draft saved","초안 저장됨","下書き保存済み","Taslak kaydedildi"],
 }
+const tables=new Map<Locale,Record<keyof typeof words,string>>()
 export function writing(locale:Locale) {
+  const cached=tables.get(locale)
+  if(cached)return cached
   const i={zh:0,en:1,ko:2,ja:3,tr:4}[locale]
-  return Object.fromEntries(Object.entries(words).map(([k,row])=>[k,row[i]])) as Record<keyof typeof words,string>
+  const table=Object.fromEntries(Object.entries(words).map(([k,row])=>[k,row[i]])) as Record<keyof typeof words,string>
+  tables.set(locale,table)
+  return table
 }

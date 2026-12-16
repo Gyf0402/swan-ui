@@ -15,6 +15,24 @@
 .sn-panel {min-width:0; background:var(--surface); border:1px solid var(--border); border-radius:18px}
 .sn-rail {border-top:1px solid var(--rail)}
 .sn-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+/* Keep each toolbar intact at text zoom. Native focus and keyboard traversal
+   scroll the focused item into view, even without a pointer. */
+.sn-toolbar-rail {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  max-width:100%;
+  overflow-x:auto;
+  overscroll-behavior-inline:contain;
+  scroll-padding-inline:10px;
+  padding:7px 2px;
+  margin-block:-7px;
+  scrollbar-width:none;
+}
+.sn-toolbar-rail::-webkit-scrollbar { display:none }
+.sn-toolbar-rail > [role=toolbar], .sn-toolbar-rail > [role=radiogroup] { flex:none }
+.sn-toolbar-rail [role=toolbar] :is(a,button):focus-visible { outline-offset:-2px }
 .sn-button {
   display:inline-flex;align-items:center;justify-content:center;gap:7px;
   vertical-align:middle;min-height:36px;min-width:0;padding:7px 15px;

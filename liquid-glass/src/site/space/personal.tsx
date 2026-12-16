@@ -1,5 +1,6 @@
 import { SwanSelect } from '@/site/controls/choice'
-import { useState } from 'react'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { useMemo, useState } from 'react'
 import { localizedPath } from '../i18n'
 import { api, useData } from './model'
 import { copyFor } from './lex'
@@ -51,24 +52,19 @@ export function PersonalHome({tab,workId,privacyCase,...props}:Props){
 }
 
 type InsightsData={followers:number;total:number;series:number[];works:{id:string;title:string;saved:number;week:number;month:number}[]}
-function Insights({locale}:Area){
-  const {data,...status}=useData<InsightsData>('/api/insights')
-  const t=copyFor(locale)
-  const w=words(locale)
+function Trend({locale,series}:{locale:Area['locale'];series:number[]}){
+  const t=useMemo(()=>copyFor(locale),[locale])
   const [index,set]=useState(29)
-  if(!data)return <State locale={locale} {...status}/>
-  const {total,series,followers,works}=data
   const peak=Math.max(1,...series)
-  const date=new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',timeZone:'Asia/Shanghai'})
-  const label=(i:number)=>date.format(Date.now()-(29-i)*86400000)
-  return <>
-    <div className="sp-overview sn-panel">
-      <div className="sp-stats">{[[t.total,total],[t.month,series.reduce((a,b)=>a+b,0)],[t.fans,followers],[w.published,works.length]].map(([name,n])=>
-        <div className="sp-stat" key={name}><p>{name}</p><strong>{n.toLocaleString(locale)}</strong></div>)}</div>
-      <div className="sp-panel sp-trend">
-        <div className="sp-flex"><h3>{t.trend}</h3><small>{label(index)} <b>{series[index]}</b></small></div>
+  const labels=useMemo(()=>{
+    const date=new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',timeZone:'Asia/Shanghai'})
+    const today=Date.now()
+    return series.map((_,i)=>date.format(today-(29-i)*86400000))
+  },[locale,series])
+  return <div className="sp-panel sp-trend">
+        <div className="sp-flex"><h3>{t.trend}</h3><small>{labels[index]} <b>{series[index]}</b></small></div>
         <div className="sp-bars" role="slider" tabIndex={0} aria-valuemin={0} aria-valuemax={29} aria-valuenow={index}
-          aria-label={t.trend} aria-valuetext={label(index)+' · '+series[index]}
+          aria-label={t.trend} aria-valuetext={labels[index]+' · '+series[index]}
           onKeyDown={e=>{
             const next:Record<string,number>={ArrowLeft:index-1,ArrowRight:index+1,ArrowDown:index-1,ArrowUp:index+1,Home:0,End:29}
             if(!Object.hasOwn(next,e.key))return
@@ -76,10 +72,23 @@ function Insights({locale}:Area){
             set(Math.min(29,Math.max(0,next[e.key])))
           }}>
           {series.map((n,i)=><div key={i} onPointerEnter={()=>set(i)} onClick={()=>set(i)} data-current={i===index}>
-            <i style={{height:(n/peak)*100+'%'}}/><small>{i%7===0&&i<27||i===29?label(i):''}</small>
+            <i style={{height:(n/peak)*100+'%'}}/><small>{i%7===0&&i<27||i===29?labels[i]:''}</small>
           </div>)}
         </div><p>{t.valid}</p>
-      </div>
+  </div>
+}
+
+function Insights({locale}:Area){
+  const {data,...status}=useData<InsightsData>('/api/insights')
+  const t=copyFor(locale)
+  const w=words(locale)
+  if(!data)return <State locale={locale} {...status}/>
+  const {total,series,followers,works}=data
+  return <>
+    <div className="sp-overview sn-panel">
+      <div className="sp-stats">{[[t.total,total],[t.month,series.reduce((a,b)=>a+b,0)],[t.fans,followers],[w.published,works.length]].map(([name,n])=>
+        <div className="sp-stat" key={name}><p>{name}</p><strong>{n.toLocaleString(locale)}</strong></div>)}</div>
+      <Trend locale={locale} series={series}/>
     </div>
     <div className="sp-panel sp-best"><h3>{t.popular}</h3>
       {!works.length?<Empty icon="works" title={w.emptyWorks} text={w.newWork} action={()=>location.hash='new'}/>:
@@ -107,9 +116,12 @@ function Inbox({locale,desk,refresh}:Area){
     if(path)location.assign(path.startsWith('/')?localizedPath(path,locale):path)
   })
   return <div className="sp-inbox">
-    <div className="sp-flex"><div className="uc-kinds sn-segments" role="group" aria-label={t.inbox}>{Object.entries(labels).filter(([key])=>key!=='order'||desk.access.demo).map(([key,text])=>
-      <button key={key} aria-pressed={filter===key} onClick={()=>set(key)}>{text}</button>)}</div>
-      <button className="sp-link" disabled={busy||!data.items.some(x=>!x.opened)} onClick={()=>update('readAll')}><Icon name="check"/>{t.allRead}</button></div>
+    <div className="sp-flex"><div className="ws-inbox-tabs">
+      <GlassTabs size="sm" aria-label={t.inbox} value={filter} onValueChange={set}
+        options={Object.entries(labels).filter(([key])=>key!=='order'||desk.access.demo).map(([value,label])=>({value,label}))}/>
+      </div>
+      <GlassButton size="sm" className="ws-inbox-read" disabled={busy||!data.items.some(x=>!x.opened)}
+        icon={<Icon name="check"/>} iconPosition="start" onClick={()=>update('readAll')}>{t.allRead}</GlassButton></div>
     {message}
     {!items.length?<Empty title={t.clear} icon="inbox" text={w.browse} action={()=>location.assign(localizedPath('/community',locale))}/>:
       <div className="sp-panel">{items.map(m=><article key={m.id} data-unread={!m.opened}>

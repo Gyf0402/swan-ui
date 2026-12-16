@@ -1,4 +1,5 @@
 import { AgentMenu } from '../ai-handoff'
+import { memo } from 'react'
 import { Near } from '../space/preview'
 import { Link } from '@tanstack/react-router'
 import { PreviewDemo } from './preview-demo'
@@ -18,7 +19,7 @@ declare module '@tanstack/react-router' {
   interface HistoryState { fromGallery?: Section }
 }
 
-export function EntryCards({ entries, locale, from }: { entries: (Entry | SnapshotEntry | CreatorEntry)[]; locale: Locale; from?: Section }) {
+export const EntryCards = memo(function EntryCards({ entries, locale, from }: { entries: (Entry | SnapshotEntry | CreatorEntry)[]; locale: Locale; from?: Section }) {
   const t = labels(locale)
   return <div className="sw-grid">
     {entries.map(entry => {
@@ -72,4 +73,4 @@ export function EntryCards({ entries, locale, from }: { entries: (Entry | Snapsh
       )
     })}
   </div>
-}
+})

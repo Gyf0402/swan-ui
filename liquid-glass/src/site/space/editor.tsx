@@ -1,6 +1,8 @@
 import { SwanSelect } from '@/site/controls/choice'
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { GlassButton } from '@/components/liquid-glass'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
+import { GlassButton, GlassLens } from '@/components/liquid-glass'
+import { GlassInput, type GlassInputProps } from '@/components/liquid-glass/glass-input'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { useTheme } from '../theme'
 import { categories, type Category } from '../collection/classify'
@@ -38,6 +40,85 @@ const sections={
   zh:['作品信息','发布设置'], en:['Work details','Publishing settings'], ko:['작품 정보','게시 설정'],
   ja:['作品情報','公開設定'], tr:['Eser bilgileri','Yayın ayarları'],
 } as const
+
+type SetField=<K extends keyof Form>(key:K,value:Form[K])=>void
+
+type TextField='source'|'title'|'author'|'tags'|'credit'
+const fieldOptics={shadow:.45,shadowOffset:.58,shadowSoftness:1.9}
+const EditorInput=memo(function EditorInput({field,set,...props}:GlassInputProps&{field:TextField;set:SetField}){
+  return <GlassInput className="we-field w-full bg-surface text-foreground" material="tinted" clearable={false}
+    optics={fieldOptics} onValueChange={value=>set(field,value)} {...props}/>
+})
+
+// Use the kit's lens with its underlying segmented control here. Project files
+// need a disabled HTML option and fixed remixes need all origins locked.
+const EditorSettings=memo(function EditorSettings({locale,origin,format,project,disabled,fixed,set,changeFormat}:{
+  locale:Locale;origin:Fields['origin'];format:Fields['format'];project:boolean;disabled:boolean;fixed:boolean
+  set:SetField;changeFormat:(value:Fields['format'])=>void
+}){
+  const w=writing(locale),t=words(locale)
+  return <fieldset className="we-settings" disabled={disabled}>
+    <div>
+      <span>{w.origin}</span>
+      <SegmentedControl<Fields['origin']> className="we-choices" data-glass-host="" aria-label={w.origin}
+        value={origin} disabled={disabled||fixed} onValueChange={value=>{if(value&&value!==origin)set('origin',value)}}>
+        <GlassLens value={origin} disabled={disabled||fixed}/>
+        {origins.map(value=><SegmentedControlItem key={value} value={value} data-swan-hint={w[value]}>
+          {origin===value&&<span data-glass-highlight="" aria-hidden/>}
+          <Icon name={value==='original'?'edit':value==='remix'?'works':'out'} size={15}/><span>{t[value]}</span>
+        </SegmentedControlItem>)}
+      </SegmentedControl>
+    </div>
+    {origin!=='find'&&<div>
+      <span>{w.format}</span>
+      <SegmentedControl<Fields['format']> className="we-formats" data-glass-host="" aria-label={w.format}
+        value={format} disabled={disabled} onValueChange={value=>{if(value&&value!==format)changeFormat(value)}}>
+        <GlassLens value={format} disabled={disabled}/>
+        {formats.map(value=><SegmentedControlItem key={value} value={value} disabled={value==='html'&&project}>
+          {format===value&&<span data-glass-highlight="" aria-hidden/>}
+          <span>{w[value]}</span>
+        </SegmentedControlItem>)}
+      </SegmentedControl>
+    </div>}
+  </fieldset>
+})
+
+const KindFields=memo(function KindFields({locale,kind,category,disabled,set}:Pick<Fields,'kind'|'category'>&{
+  locale:Locale;disabled:boolean;set:SetField
+}){
+  const w=writing(locale),t=words(locale)
+  return <div className="we-pair">
+    <label>{w.kind}<SwanSelect disabled={disabled} value={kind} onValueChange={value=>set('kind',value as Fields['kind'])}>{kinds.map(k=><option key={k} value={k}>{t[k]}</option>)}</SwanSelect></label>
+    {kind==='component'&&<label>{w.category}<SwanSelect disabled={disabled} value={category} onValueChange={value=>set('category',value as Category)}>
+      {Object.entries(categories).map(([key,title])=><option key={key} value={key}>{title[locale]}</option>)}
+    </SwanSelect></label>}
+  </div>
+})
+
+const LicenseField=memo(function LicenseField({locale,license,disabled,set}:Pick<Fields,'license'>&{
+  locale:Locale;disabled:boolean;set:SetField
+}){
+  const t=words(locale)
+  return <label>{t.license}<SwanSelect disabled={disabled} value={license} onValueChange={value=>set('license',value as Fields['license'])}>
+    {licenses.map(x=><option value={x} key={x}>{x==='reference'?t.reference:x}</option>)}
+  </SwanSelect></label>
+})
+
+// Keep real submit buttons so each action remains the form's submitter.
+const EditorButtons=memo(function EditorButtons({locale,disabled}:{locale:Locale;disabled:boolean}){
+  const w=writing(locale),l=labWords(locale)
+  return <div className="we-buttons sn-actions">
+    <GlassButton material="tinted" size="sm" className="bg-surface text-foreground" type="submit" value="save"
+      aria-keyshortcuts="Control+s Meta+s" disabled={disabled}>{w.save}</GlassButton>
+    <GlassButton material="tinted" size="sm" className="bg-surface text-foreground" type="submit" value="exit" disabled={disabled}>
+      {l.saveExit}
+    </GlassButton>
+    <GlassButton material="tinted" size="sm" className="uc-primary" type="submit" value="submit" disabled={disabled}>
+      {w.submit}<Icon name="forward" size={15}/>
+    </GlassButton>
+  </div>
+})
+
 export function Editor(props:Props) {
   const {id,remix,locale}=props
   const t=words(locale)
@@ -57,7 +138,7 @@ export function Editor(props:Props) {
   return <FormEditor {...props} seed={data}/>
 }
 function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:Props&{seed?:Initial}) {
-  const t=words(locale),w=writing(locale)
+  const t=useMemo(()=>words(locale),[locale]),w=writing(locale)
   // Only a successful write may advance the version used by this form.
   const [saved,commit]=useState<Saved|undefined>(initialId?base:undefined)
   const [savedCode,rememberCode]=useState(initialId?base?.code:undefined)
@@ -92,10 +173,10 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
   const [preview,draw]=useState<{code:string;html?:string;error?:string}>()
   const [dirty,setDirty]=useState(false)
   const revision=useRef(0)
-  function mark(next:boolean){
+  const mark=useCallback((next:boolean)=>{
     if(next)revision.current++
     setDirty(next)
-  }
+  },[])
   const [leaving,showLeave]=useState(false)
   const upload=useRef<HTMLInputElement>(null)
   const formRef=useRef<HTMLFormElement>(null)
@@ -119,15 +200,21 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
     if(locked||busy||automatic&&!propose)return
     setCover(png);setCaptureCode(form.code);suggest(automatic);mark(true);say('')
   }
-  function set<K extends keyof Form>(key:K,value:Form[K]){
+  const set=useCallback<SetField>((key,value)=>{
     mark(true)
     edit(prev=>({...prev,[key]:value}))
-  }
-  function update(code:string,launch?:'run'|'project'){
+  },[mark])
+  const changeFormat=useCallback((value:Fields['format'])=>{
+    set('format',value)
+    reset(last=>({key:last.key+1,auto:true}))
+  },[set])
+  const update=useCallback((code:string,launch?:'run'|'project')=>{
     mark(true);say('');locate(undefined)
     if(launch==='run')reset(last=>({key:last.key+1,auto:true}))
     edit(prev=>({...prev,code,format:launch?'code':prev.format}))
-  }
+  },[mark])
+  const runChanged=useCallback((auto:boolean)=>reset(prev=>({...prev,auto})),[])
+  const requestSave=useCallback(()=>formRef.current?.requestSubmit(),[])
   function restoreCode(item:Revision){
     edit(prev=>({...prev,code:item.code,format:item.format}))
     mark(true);accept(false);share(false);autoSet(false);historySet(false);say('');locate(undefined)
@@ -221,32 +308,38 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
       say(err instanceof ApiIssue?(err.status===409?w.conflict:locale==='zh'?err.message:w.required):t.failed)
     }finally{inFlight.current=false;setBusy(false);savingSet(false)}
   }
+  // Keep the last server-generated frame visible during the debounce. Only
+  // the exact current revision is eligible for capture or an error message.
+  const previewPending=html&&!!form.code.trim()&&preview?.code!==form.code
   const stage=!html?(art?<img className="uc-art" alt={form.title} src={art}/>:null):
-    form.code.trim()&&preview?.code===form.code&&preview.html?<PassivePreview title={t.preview} html={preview.html}/>:null
+    form.code.trim()&&preview?.html?<PassivePreview title={t.preview} html={preview.html}/>:null
   const sourceField=!price&&<label>{w.external}{!isLink&&origin==='original'?' · '+w.optional:''}
     {fixed?<a href={localizedPath(form.source,locale)} target="_blank" rel="noreferrer">{form.source}<Icon name="out" size={15}/></a>:
-      <input className="sn-field" type="url" maxLength={650} value={form.source} placeholder="https://" required={origin!=='original'||isLink} onChange={e=>set('source',e.target.value)}/>}</label>
-  const saveStatus=<small role="status" aria-live="polite" data-version={saved?.version}>
+      <EditorInput field="source" set={set} disabled={busy||locked} type="url" maxLength={650}
+        value={form.source} placeholder="https://" required={origin!=='original'||isLink}/>}</label>
+  const saveStatus=useMemo(()=><small role="status" aria-live="polite" data-version={saved?.version}>
     {saving?l.saving:dirty?(autoSave&&manualOnly?l.saveManual:l.changed):''}
     {saved&&(saved!==base||base?.status==='draft')&&<>
       {dirty||saving?' · ':l.draftSaved+' '}<time title={l.draftSaved} dateTime={new Date(saved.updated).toISOString()}>
         {new Date(saved.updated).toLocaleString(locale,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}
       </time> · v{saved.version}
     </>}
-  </small>
+  </small>,[saving,dirty,autoSave,manualOnly,saved,base,l,locale])
   return <div className="we-page">
     <div className="we-heading">
       <div className="we-return">
-        <button type="button" className="we-back press" disabled={busy||saving} onClick={back}><Icon name="back"/>{t.works}</button>
+        <GlassButton size="sm" material="tinted" className="we-back bg-surface" disabled={busy||saving} onClick={back}>
+          <Icon name="back"/>{t.works}
+        </GlassButton>
         {id&&form.title&&<><Icon name="forward" size={13}/><bdi>{form.title}</bdi></>}
       </div>
       <h1 className="font-display">{locked?t.pending:id?t.edit:remix?w.remixAction:t.newWork}</h1>
       {!locked&&<div className="wl-saves">
         <div className="we-switch"><Switch theme={theme} disabled={busy} checked={autoSave} label={l.autoSave}
           onChange={v=>{autoSet(v);if(v)say('')}}/></div>
-        {saved&&!isLink&&<button type="button" className="sn-button sn-quiet" disabled={busy||saving} onClick={()=>historySet(true)}>
+        {saved&&!isLink&&<GlassButton size="sm" material="tinted" className="bg-surface text-foreground" disabled={busy||saving} onClick={()=>historySet(true)}>
           <Icon name="recent" size={16}/>{l.history}
-        </button>}
+        </GlassButton>}
         {saveStatus}
       </div>}
     </div>
@@ -268,29 +361,20 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
     </Dialog>}
     {base?.reason&&<p className="ws-reason">{t.feedback} · {base.reason}</p>}
     {locked&&<p className="ws-reason"><Icon name="lock" size={16}/>{w.blocked}</p>}
-    <form ref={formRef} onSubmit={save} noValidate>
-      <fieldset className="we-settings" disabled={busy||locked}>
-        <div>
-          <span>{w.origin}</span>
-          <div className="we-choices sn-segments" role="group" aria-label={w.origin}>
-            {origins.map(value=><button type="button" key={value} aria-pressed={origin===value} disabled={fixed}
-              data-swan-hint={w[value]} onClick={()=>{if(value!==origin)set('origin',value)}}>
-              <Icon name={value==='original'?'edit':value==='remix'?'works':'out'} size={15}/>{t[value]}</button>)}
-          </div>
-        </div>
-        {!found&&<div>
-          <span>{w.format}</span>
-          <div className="we-formats sn-segments" role="group" aria-label={w.format}>
-            {formats.map(x=><button aria-pressed={form.format===x} type="button" key={x}
-              disabled={x==='html'&&isProjectCode(form.code)}
-              onClick={()=>{if(form.format!==x){set('format',x);reset(last=>({key:last.key+1,auto:true}))}}}>{w[x]}</button>)}
-          </div>
-        </div>}
-      </fieldset>
+    <form ref={formRef} onSubmit={save} noValidate onKeyDownCapture={e=>{
+      // Enter on the editor's view selectors must not implicitly submit a draft.
+      if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target instanceof HTMLElement&&
+        e.target.matches(':is(.we-settings,.wl-layout) [role=radio]')){
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }}>
+      <EditorSettings locale={locale} origin={origin} format={form.format} project={isProjectCode(form.code)}
+        disabled={busy||locked} fixed={fixed} set={set} changeFormat={changeFormat}/>
       <div ref={screen.ref} className="we-workspace sn-panel" data-link={isLink||undefined} data-fullscreen={screen.view}
         role={screen.view?'dialog':undefined} aria-modal={screen.view?true:undefined} aria-label={screen.view?l.editor:undefined}>
         {screen.view&&<FullscreenBar locale={locale} view={screen.view} change={screen.change} title={form.title}
-          status={saveStatus} error={error} disabled={busy||saving} save={()=>formRef.current?.requestSubmit()}/>}
+          status={saveStatus} error={error} disabled={busy||saving} save={requestSave}/>}
         <fieldset disabled={busy||locked}>
           {isLink?<div className="we-link">{sourceField}<small>{w.linkHelp}</small></div>:
             <LabEditor locale={locale} html={html} sample={example} code={form.code} savedCode={savedCode} work={{...form,price}} disabled={busy||locked}
@@ -301,18 +385,19 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
           {live?<LiveFrame key={execution.key} locale={locale} title={form.title||t.preview} code={form.code} start={execution.auto}
             account={account} cover={art} disabled={busy} propose={propose}
             locate={locked?undefined:failure=>{if(screen.view==='preview')screen.change('code');locate(failure)}}
-            onRun={auto=>reset(prev=>({...prev,auto}))} capture={locked?undefined:useCover}/>:
+            onRun={runChanged} capture={locked?undefined:useCover}/>:
           <>
             <div className="wl-toolbar">
               <h2><Icon name="albums" size={16}/>{t.preview}</h2>
+              {previewPending&&preview?.html&&<small role="status">{t.loading}</small>}
               {!locked&&html&&preview?.code===form.code&&preview.html&&<PassiveCover locale={locale} html={preview.html}
                 propose={propose} disabled={busy} capture={useCover}/>}
             </div>
-            <div className="we-stage">{locked&&base?<WorkPreview tile privateView work={base} locale={locale}/>:stage||<div className="we-placeholder">
-              {isLink?<button className="sn-button" type="button" disabled={busy||saving} onClick={()=>upload.current?.click()}>
+            <div className="we-stage" aria-busy={previewPending}>{locked&&base?<WorkPreview tile privateView work={base} locale={locale}/>:stage||<div className="we-placeholder">
+              {isLink?<GlassButton material="tinted" className="bg-surface text-foreground" disabled={busy||saving} onClick={()=>upload.current?.click()}>
                 <Icon name="upload" size={16}/>{w.upload}
-              </button>:<><Icon name="works" size={26}/>
-                <span>{form.code.trim()?preview?.error||t.loading:w.samplePreview}</span>
+              </GlassButton>:<><Icon name="works" size={26}/>
+                <span>{form.code.trim()?previewPending?t.loading:preview?.error||t.loading:w.samplePreview}</span>
               </>}
             </div>}</div>
           </>}
@@ -332,17 +417,12 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
       <fieldset className="wl-meta" disabled={busy||locked}>
         <section>
           <h2>{sections[locale][0]}</h2>
-          <label>{w.title}<input className="sn-field" required maxLength={72} value={form.title} placeholder={w.name} onChange={e=>set('title',e.target.value)}/></label>
-          <div className="we-pair">
-            <label>{w.kind}<SwanSelect disabled={busy||locked} value={form.kind} onValueChange={value=>set('kind',value as Fields['kind'])}>{kinds.map(k=><option key={k} value={k}>{t[k]}</option>)}</SwanSelect></label>
-            {form.kind==='component'&&<label>{w.category}<SwanSelect disabled={busy||locked} value={form.category} onValueChange={value=>set('category',value as Category)}>
-              {Object.entries(categories).map(([key,title])=><option key={key} value={key}>{title[locale]}</option>)}
-            </SwanSelect></label>}
-          </div>
+          <label>{w.title}<EditorInput field="title" set={set} disabled={busy||locked} required maxLength={72} value={form.title} placeholder={w.name}/></label>
+          <KindFields locale={locale} kind={form.kind} category={form.category} disabled={busy||locked} set={set}/>
           <label>{w.about}<textarea className="sn-field" rows={3} placeholder={w.intro} required maxLength={720} value={form.description} onChange={e=>set('description',e.target.value)}/></label>
-          <label>{w.tags}<input className="sn-field" placeholder={w.tagHint} maxLength={135} value={form.tags} onChange={e=>set('tags',e.target.value)}/></label>
+          <label>{w.tags}<EditorInput field="tags" set={set} disabled={busy||locked} placeholder={w.tagHint} maxLength={135} value={form.tags}/></label>
           {!isLink&&sourceField}
-          {origin!=='original'&&<label>{t.author}<input className="sn-field" required readOnly={fixed} maxLength={60} value={form.author} onChange={e=>set('author',e.target.value)}/></label>}
+          {origin!=='original'&&<label>{t.author}<EditorInput field="author" set={set} disabled={busy||locked} required readOnly={fixed} maxLength={60} value={form.author}/></label>}
           {origin==='remix'&&<label>{t.changes}<textarea className="sn-field" rows={3} maxLength={440} required value={form.changes} onChange={e=>set('changes',e.target.value)}/></label>}
         </section>
         <section>
@@ -355,20 +435,21 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
                 {art?<img src={art} alt=""/>:<Icon name="upload" size={19}/>}
                 <span>{art?w.changeCover:w.upload}{html?' · '+w.optional:''}<small>{w.imageHelp}</small></span>
               </button>
-              {art&&<button className="sn-button sn-icon sn-quiet" type="button" aria-label={t.remove} data-swan-hint={t.remove} onClick={()=>{mark(true);setCover(null);suggest(false);setCaptureCode(undefined)}}><Icon name="close"/></button>}
+              {art&&<GlassButton size="sm" material="tinted" className="we-remove-cover bg-surface text-foreground"
+                aria-label={t.remove} data-swan-hint={t.remove} disabled={busy||saving}
+                onClick={()=>{mark(true);setCover(null);suggest(false);setCaptureCode(undefined)}}><Icon name="close"/></GlassButton>}
             </div>
             {art&&coverStatus==='stale'&&<small className="wl-cover-note" role="status" data-stale="">{l.stale}</small>}
             {suggested&&coverStatus==='preview'&&<small className="wl-cover-note" role="status">{l.candidate}</small>}
           </div>}
-          <label>{t.credit}<input className="sn-field" required autoComplete="off" maxLength={36} placeholder={w.profile} value={form.credit} onChange={e=>set('credit',e.target.value)}/><small>{w.byline}</small></label>
+          <label>{t.credit}<EditorInput field="credit" set={set} disabled={busy||locked} required autoComplete="off" maxLength={36} placeholder={w.profile} value={form.credit}/><small>{w.byline}</small></label>
           {canSell&&<div className="sp-pricing">
             <label>{labels.price}<input className="sn-field" type="number" step="0.01" inputMode="decimal" min={rates?rates.settings.min/100:0.01} max={rates?rates.settings.max/100:99999} value={amount} onChange={e=>{mark(true);share(false);amountSet(e.target.value)}} placeholder={labels.freePrice}/></label>
             {rates&&<small>¥{rates.settings.min/100} – ¥{rates.settings.max/100} · {labels.split} {rates.settings.share}%</small>}
             {price>0&&<div className="we-switch"><Switch checked={!!form.included} theme={theme} disabled={busy||locked} label={labels.included} onChange={v=>set('included',v)}/></div>}
           </div>}
           {!found&&<>
-            <label>{t.license}<SwanSelect disabled={busy||locked||fixed||!!price} value={price?'reference':form.license} onValueChange={value=>set('license',value as Fields['license'])}>
-              {licenses.map(x=><option value={x} key={x}>{x==='reference'?t.reference:x}</option>)}</SwanSelect></label>
+            <LicenseField locale={locale} license={price?'reference':form.license} disabled={busy||locked||fixed||!!price} set={set}/>
             {!price&&form.license!=='reference'&&<div className="we-switch"><Switch checked={form.ai} theme={theme} disabled={busy||locked} label={w.ai} onChange={v=>set('ai',v)}/></div>}
           </>}
           {!!saved?.price&&!price&&!locked&&<label className="we-accept"><input type="checkbox" required checked={confirmFree} onChange={e=>share(e.target.checked)}/>{labels.freeNotice}</label>}
@@ -378,11 +459,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
       </fieldset>
       {!locked&&<footer className="we-footer">
         {error?<p role="alert" className="uc-error">{error}</p>:dirty&&rescue.status&&<small role="status" className="wl-cache" data-status={rescue.status}>{l[rescue.status]}</small>}
-        <div className="we-buttons sn-actions">
-          <button className="sn-button" type="submit" value="save" aria-keyshortcuts="Control+s Meta+s" disabled={busy||saving}>{w.save}</button>
-          <button className="sn-button sn-quiet" type="submit" value="exit" disabled={busy||saving}>{l.saveExit}</button>
-          <button className="sn-button sn-primary" type="submit" value="submit" disabled={busy||saving}>{w.submit}<Icon name="forward" size={15}/></button>
-        </div>
+        <EditorButtons locale={locale} disabled={busy||saving}/>
       </footer>}
     </form>
   </div>

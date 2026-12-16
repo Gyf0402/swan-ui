@@ -3,7 +3,7 @@ import { measure } from './activity'
 import { CheckIcon, CopyIcon } from '@hugeicons/core-free-icons'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
-import { Button } from '@/components/ui/button'
+import { GlassButton } from '@/components/liquid-glass'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
@@ -65,12 +65,13 @@ export function CopyButton({ text, locale, className = '' }: { text: string; loc
   }
   return (
     <>
-      <Button variant="ghost" size="icon-sm" onClick={copy} aria-label={t.copy} className={className}>
+      <GlassButton material="tinted" tempo="quick" size="sm" onClick={copy} aria-label={t.copy}
+        className={cn("size-7! bg-surface px-0! text-muted-foreground hover:text-foreground",className)}>
         <span aria-hidden className="icon-swap">
           <HugeiconsIcon icon={CopyIcon} data-shown={!done} className="size-3.5" />
           <HugeiconsIcon icon={CheckIcon} data-shown={done} className="size-3.5" />
         </span>
-      </Button>
+      </GlassButton>
       <span role="status" className="sr-only">
         {done ? t.copied : ''}
       </span>
@@ -139,7 +140,7 @@ function usePm() {
 }
 
 /**
- * `npx shadcn add …` with pnpm / npm / yarn / bun tabs (shadcn Tabs) and a copy button. The
+ * `npx shadcn add …` with pnpm / npm / yarn / bun tabs on a shared lens and a copy button. The
  * command wraps instead of scrolling out of sight, so the whole URL is always readable.
  */
 export function InstallCommand({ item, locale, className = '' }: { item: string; locale: Locale; className?: string }) {
@@ -147,7 +148,7 @@ export function InstallCommand({ item, locale, className = '' }: { item: string;
   return (
     <Tabs value={pm} onValueChange={(v) => setPm(v as PackageManager)} className={cn('min-w-0 overflow-hidden rounded-xl border border-border bg-code', className)}>
       <div className="flex h-10 items-center gap-1 border-b border-border pr-1.5 pl-2">
-        <TabsList aria-label={UI[locale].code.packageManager}>
+        <TabsList current={pm} aria-label={UI[locale].code.packageManager} className="[&_[role=tab]]:px-[7px] max-[390px]:[&_[role=tab]]:px-[5px]">
           {PACKAGE_MANAGERS.map((k) => (
             <TabsTrigger key={k} value={k} className="px-2 font-mono text-caption data-[state=active]:font-normal">
               {k}

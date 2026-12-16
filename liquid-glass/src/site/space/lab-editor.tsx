@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { GlassButton } from '@/components/liquid-glass'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { highlight } from '../code'
 import type { Locale } from '../i18n'
 import type { SourceIssue } from './lab-frame'
@@ -8,7 +8,7 @@ import { Icon } from './controls'
 import { labWords } from './lab-words'
 import { words } from './words'
 import { writing } from './writing'
-import { FileTab, ProjectDownloads } from './lab-view'
+import { FileTab, ProjectDownloads, type ProjectSource } from './lab-view'
 import { ExpandButton } from './lab-fullscreen'
 import { readZip, zipLimit } from './lab-zip'
 import type { Fields } from './model'
@@ -25,14 +25,99 @@ type Props={
   work:Fields; update:(source:string,launch?:'run'|'project')=>void; expand?:()=>void
 }
 type Operation='add'|'remove'|'rename'|(Project&{archive?:boolean})
+type FileAction='add'|'remove'|'rename'|'entry'
 const guide={
   zh:['试用 HTML 示例','导入与预览说明'], en:['Try an HTML example','Import and preview help'],
   ko:['HTML 예시','가져오기 및 미리보기 도움말'], ja:['HTML サンプル','読み込みとプレビューのヘルプ'],
   tr:['HTML örneği','İçe aktarma ve önizleme yardımı'],
 } as const
 
+// A single toolbar lens handles both directions of transfer. Read the committed
+// project only when exporting so edits don't re-render the toolbar.
+const Transfers=memo(function Transfers({locale,upload,directory,disabled,reading,folder,source}:{
+  locale:Locale;upload:RefObject<HTMLInputElement|null>;directory:RefObject<HTMLInputElement|null>
+  disabled:boolean;reading:boolean;folder:boolean;source?:ProjectSource
+}){
+  const l=labWords(locale)
+  return <GlassButtonGroup size="sm" tempo="quick" className="wl-transfers bg-surface text-foreground" aria-label={l.editor} disabled={disabled}>
+    <GlassButtonGroupItem disabled={reading} className="wl-import" aria-label={l.import} data-swan-hint={l.import} onClick={()=>upload.current?.click()}>
+      <Icon name="upload" size={16}/><span>{l.import}</span>
+    </GlassButtonGroupItem>
+    {folder&&<GlassButtonGroupItem disabled={reading} className="wl-folder" aria-label={l.folder} data-swan-hint={l.folder} onClick={()=>directory.current?.click()}>
+      <Icon name="folder" size={16}/><span>{l.folder}</span>
+    </GlassButtonGroupItem>}
+    {source&&<GlassButtonGroupSeparator/>}
+    {source&&<ProjectDownloads source={source} locale={locale}/>}
+  </GlassButtonGroup>
+})
+
+const FileTools=memo(function FileTools({locale,active,canLaunch,disabled,request}:{
+  locale:Locale;active:boolean;canLaunch:boolean;disabled:boolean;request:(action:FileAction)=>void
+}){
+  const l=labWords(locale),t=words(locale)
+  return <GlassButtonGroup size="sm" tempo="quick" className="wl-tools bg-surface text-foreground" aria-label={t.sourceCode} disabled={disabled}>
+    <GlassButtonGroupItem aria-label={l.newFile} data-swan-hint={l.newFile} className="wl-new" onClick={()=>request('add')}>
+      <Icon name="new" size={17}/>
+    </GlassButtonGroupItem>
+    {active&&<>
+      {canLaunch&&<GlassButtonGroupItem aria-label={l.entryUse} data-swan-hint={l.entryUse} onClick={()=>request('entry')}>
+        <Icon name="play" size={14}/>
+      </GlassButtonGroupItem>}
+      <GlassButtonGroupItem aria-label={l.rename} data-swan-hint={l.rename} onClick={()=>request('rename')}>
+        <Icon name="edit" size={15}/>
+      </GlassButtonGroupItem>
+      <GlassButtonGroupSeparator/>
+      <GlassButtonGroupItem className="wl-delete" aria-label={t.remove} data-swan-hint={t.remove} onClick={()=>request('remove')}>
+        <Icon name="remove" size={15}/>
+      </GlassButtonGroupItem>
+    </>}
+  </GlassButtonGroup>
+})
+
+const SyntaxBlock=memo(function SyntaxBlock({content}:{content:string}){
+  return <>{highlight(content,'tsx')}</>
+})
+
+// Scrolling updates only the visible line numbers and the syntax overlay.
+// Keep the native input and its selection outside this render path.
+const CodeOverlay=memo(function CodeOverlay({field,value,path,starts,line}:{
+  field:RefObject<HTMLTextAreaElement|null>;value:string;path?:string;starts:number[];line:number
+}){
+  const [{top,left},scroll]=useState({top:0,left:0})
+  const [visibleLines,setVisibleLines]=useState(26)
+  const syntax=useMemo(()=>{
+    if(!value||value.length>16000||/\.css$/i.test(path??''))return null
+    // Reuse unchanged blocks while typing. Comments and template strings can
+    // cross line boundaries and must be coloured in one pass.
+    if(starts.length<=32||value.includes('`')||value.includes('/*'))return highlight(value,'tsx')
+    const blocks=[]
+    for(let i=0;i<starts.length;i+=32){
+      blocks.push(<SyntaxBlock key={i} content={value.slice(starts[i],starts[i+32])}/>)
+    }
+    return blocks
+  },[value,path,starts])
+  useEffect(()=>{
+    const input=field.current
+    if(!input)return
+    const follow=()=>scroll({top:input.scrollTop,left:input.scrollLeft})
+    follow()
+    input.addEventListener('scroll',follow)
+    const observer=new ResizeObserver(()=>setVisibleLines(Math.ceil(input.clientHeight/22)+1))
+    observer.observe(input)
+    return ()=>{input.removeEventListener('scroll',follow);observer.disconnect()}
+  },[field])
+  return <>
+    <div className="wl-row" aria-hidden style={{transform:'translateY('+((line-1)*22-top)+'px)'}}/>
+    <div aria-hidden className="wl-lines">
+      <div style={{transform:'translateY(-'+top%22+'px)'}}>{Array.from({length:visibleLines},(_,i)=>i+1+Math.floor(top/22))
+        .filter(n=>n<=starts.length).map(n=><span key={n} data-current={n===line||undefined}>{n}</span>)}</div>
+    </div>
+    {syntax&&<pre className="wl-syntax" aria-hidden><code style={{transform:'translate('+-left+'px,'+-top+'px)'}}>{syntax}</code></pre>}
+  </>
+})
+
 export function LabEditor({code,html,sample,locale,issue,disabled,error,work,update,savedCode,expand}:Props){
-  const t=words(locale),l=labWords(locale),w=writing(locale)
+  const t=useMemo(()=>words(locale),[locale]),l=labWords(locale),w=writing(locale)
   const project=useMemo(()=>!html&&readProject(code)||null,[code,html])
   const files=project?.files
   const baseline=useMemo(()=>savedCode===undefined?undefined:readProject(savedCode)??singleProject(savedCode),[savedCode])
@@ -43,10 +128,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
   const [over,hover]=useState(false)
   const [reading,busy]=useState(false)
   const [help,showHelp]=useState(false)
-  const [offset,scroll]=useState({top:0,left:0})
-  const {top,left}=offset
   const [line,select]=useState(1)
-  const [visibleLines,setVisibleLines]=useState(26)
   const [jump,destination]=useState<string>()
   const field=useRef<HTMLTextAreaElement>(null)
   const upload=useRef<HTMLInputElement>(null)
@@ -62,25 +144,35 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
   },[])
   const active=files?.find(f=>f.path===current)??files?.find(f=>f.path===project?.entry)
   const value=active?.content??code
-  const entry=project?.entry??(html?'index.html':singleProject(code).entry)
-  // Keep the native input and its selection. The site's syntax colours are
-  // a presentation layer only and are skipped for large files.
-  const syntax=useMemo(()=>value&&value.length<=16000&&!/\.css$/i.test(active?.path??'')?
-    highlight(value,'tsx'):null,[value,active?.path])
+  const source=useMemo(()=>project??(html?{entry:'index.html',files:[{path:'index.html',content:code}]}:singleProject(code)),[project,html,code])
+  const entry=source.entry
+  const transfer=useRef({project:source,work})
+  useLayoutEffect(()=>{transfer.current={project:source,work}},[source,work])
+  const download=useCallback(()=>transfer.current,[])
+  const selectFile=useCallback((path:string)=>{choose(path);tell('')},[])
   const count=files?.reduce((n,file)=>n+file.content.length,0)??code.length
   const limit=project?sourceLimit:48000
-  const lines=useMemo(()=>value.split('\n').length,[value])
+  const starts=useMemo(()=>{
+    const offsets=[0]
+    for(let i=value.indexOf('\n');i!==-1;i=value.indexOf('\n',i+1))offsets.push(i+1)
+    return offsets
+  },[value])
+  const lines=starts.length
+  function lineAt(offset:number){
+    let low=0,high=lines
+    while(low<high){
+      const mid=(low+high)>>>1
+      if(starts[mid]<=offset)low=mid+1
+      else high=mid
+    }
+    return low
+  }
   const marked=useRef<SourceIssue|undefined>(undefined)
   const latest=useRef(code)
   useLayoutEffect(()=>{latest.current=code},[code])
   useLayoutEffect(()=>{
-    scroll({top:0,left:0});select(1)
+    select(1)
     if(field.current)field.current.scrollTo({top:0,left:0})
-    const input=field.current
-    if(!input)return
-    const observer=new ResizeObserver(()=>setVisibleLines(Math.ceil(input.clientHeight/22)+1))
-    observer.observe(input)
-    return ()=>observer.disconnect()
   },[active?.path])
   useEffect(()=>{
     if(!issue||issue===marked.current)return
@@ -89,23 +181,28 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     if(!el)return
     marked.current=issue
     const n=Math.min(lines,issue.line||1)
-    const start=value.split('\n',n-1).reduce((sum,s)=>sum+s.length+1,0)
+    const start=starts[n-1]
     el.focus({preventScroll:true})
-    el.setSelectionRange(start,value.indexOf('\n',start)===-1?value.length:value.indexOf('\n',start))
+    el.setSelectionRange(start,n<lines?starts[n]-1:value.length)
     el.scrollTo({top:Math.max(0,(n-4)*22),left:0})
     el.scrollIntoView({block:'center'})
     select(n)
-  },[issue,active,lines,files,value])
-  function existing():Project{
-    return project??(html?{entry:'index.html',files:[{path:'index.html',content:code}]}:singleProject(code))
-  }
-  function apply(next:Project,file=next.entry,launch?:'run'){
+  },[issue,active,lines,files,value,starts])
+  const apply=useCallback((next:Project,file=next.entry,launch?:'run')=>{
     const reason=projectIssue(next)
     if(reason){tell(l[reason]);return}
     update(writeProject(next),launch??'project')
     choose(file);ask(undefined);tell('')
-    if(launch){scroll({top:0,left:0});select(1);field.current?.scrollTo({top:0,left:0})}
-  }
+    if(launch){select(1);field.current?.scrollTo({top:0,left:0})}
+  },[l,update])
+  const activePath=active?.path
+  const request=useCallback((action:FileAction)=>{
+    if(action==='entry'){
+      if(activePath)apply({...transfer.current.project,entry:activePath})
+      return
+    }
+    tell('');name(action==='rename'?activePath??'':'');ask(action)
+  },[activePath,apply])
   function type(content:string){
     tell('')
     if(!project||!active){update(content);return}
@@ -119,7 +216,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     if(jump===undefined)return
     const number=Number(jump)
     if(!Number.isInteger(number)||number<1||number>lines)return
-    const start=value.split('\n',number-1).reduce((offset,s)=>offset+s.length+1,0)
+    const start=starts[number-1]
     destination(undefined)
     window.requestAnimationFrame(()=>{
       const el=field.current
@@ -134,7 +231,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     if(typeof pending!=='string')return
     const dest=path.trim().normalize('NFC')
     if(pending!=='remove'&&!validPath(dest)){tell(l.filename);return}
-    const prev=existing()
+    const prev=source
     let entry=prev.entry
     let files:SourceFile[]
     if(pending==='add'){
@@ -205,14 +302,9 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
       <h2><svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
         <path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>
       </svg>{l.editor}</h2>
-      <button type="button" disabled={reading||disabled} className="wl-import" aria-label={l.import} data-swan-hint={l.import} onClick={()=>upload.current?.click()}>
-        <Icon name="upload" size={16}/><span>{l.import}</span>
-      </button>
-      {canPickFolder&&<button type="button" disabled={reading||disabled} className="wl-folder" aria-label={l.folder} data-swan-hint={l.folder} onClick={()=>directory.current?.click()}>
-        <Icon name="folder" size={16}/><span>{l.folder}</span>
-      </button>}
+      <Transfers locale={locale} upload={upload} directory={directory} folder={canPickFolder}
+        disabled={disabled} reading={reading} source={code.trim()?download:undefined}/>
       <input hidden data-directory="" ref={directory} type="file" multiple onChange={e=>{pickFolder(e.target.files);e.target.value=''}}/>
-      {code.trim()&&<ProjectDownloads project={existing()} work={work} locale={locale}/>}
       <input hidden data-project="" multiple ref={upload} type="file" accept={sourceAccept}
         onChange={e=>{void importFiles(Array.from(e.target.files||[]));e.target.value=''}}/>
       {expand&&<ExpandButton label={l.fullscreen} onClick={expand}/>}
@@ -222,39 +314,22 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
         {project&&active?<div className="wl-files" role="group" aria-label={l.editor}>
           {project.files.map(f=><FileTab key={f.path} path={f.path} selected={active===f} entry={project.entry===f.path?l.entryLabel:undefined}
             changed={baseline&&baseline.files.find(s=>s.path===f.path)?.content!==f.content?l.changed:undefined}
-            onSelect={()=>{choose(f.path);tell('')}}/>)}
+            onSelect={selectFile}/>)}
         </div>:code.trim()?<span className="wl-single">{entry}</span>:
-          <div className="wl-samples">
-            {html&&<button className="we-add" type="button" aria-label={guide[locale][0]} onClick={()=>update(sample)}>
+          <GlassButtonGroup size="sm" tempo="quick" className="wl-samples bg-surface text-foreground" aria-label={w.sample} disabled={disabled}>
+            {html&&<GlassButtonGroupItem className="we-add" aria-label={guide[locale][0]} onClick={()=>update(sample)}>
               <Icon name="play" size={14}/><span>{guide[locale][0]}</span><span aria-hidden>HTML</span>
-            </button>}
-            <button type="button" className="wl-sample" aria-label={l.react} onClick={()=>apply(orbit,orbit.entry,'run')}>
+            </GlassButtonGroupItem>}
+            {html&&<GlassButtonGroupSeparator/>}
+            <GlassButtonGroupItem className="wl-sample" aria-label={l.react} onClick={()=>apply(orbit,orbit.entry,'run')}>
               <Icon name="play" size={14}/><span>{l.react}</span><span aria-hidden>React</span>
-            </button>
-          </div>}
-        <div className="wl-tools">
-          <button type="button" aria-label={l.newFile} title={l.newFile} className="wl-new" onClick={()=>{tell('');ask('add');name('')}}>
-            <Icon name="new" size={17}/>
-          </button>
-          {project&&active&&<>
-            {project.entry!==active.path&&validEntry(active.path)&&<button type="button" aria-label={l.entryUse} data-swan-hint={l.entryUse}
-              onClick={()=>apply({...project,entry:active.path})}><Icon name="play" size={14}/></button>}
-            <button type="button" aria-label={l.rename} title={l.rename} onClick={()=>{tell('');name(active.path);ask('rename')}}>
-              <Icon name="edit" size={15}/>
-            </button>
-            <button type="button" className="wl-delete" aria-label={t.remove} title={t.remove} onClick={()=>{tell('');ask('remove')}}>
-              <Icon name="remove" size={15}/>
-            </button>
-          </>}
-        </div>
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>}
+        <FileTools locale={locale} active={!!active} disabled={disabled} request={request}
+          canLaunch={!!active&&entry!==active.path&&validEntry(active.path)}/>
       </div>
       <div className="wl-code">
-        <div className="wl-row" aria-hidden style={{transform:'translateY('+((line-1)*22-top)+'px)'}}/>
-        <div aria-hidden className="wl-lines">
-          <div style={{transform:'translateY(-'+top%22+'px)'}}>{Array.from({length:visibleLines},(_,i)=>i+1+Math.floor(top/22))
-            .filter(n=>n<=lines).map(n=><span key={n} data-current={n===line||undefined}>{n}</span>)}</div>
-        </div>
-        {syntax&&<pre className="wl-syntax" aria-hidden><code style={{transform:'translate('+-left+'px,'+-top+'px)'}}>{syntax}</code></pre>}
+        <CodeOverlay key={'overlay:'+active?.path} field={field} path={active?.path} value={value} starts={starts} line={line}/>
         <textarea id="we-snippet" key={active?.path??'snippet'} aria-label={active?.path||t.sourceCode} className="we-code"
           rows={12} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" ref={field}
           maxLength={Math.max(0,limit-count+value.length)}
@@ -264,8 +339,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
               e.preventDefault();destination(String(line))
             }
           }}
-          onScroll={e=>scroll({top:e.currentTarget.scrollTop,left:e.currentTarget.scrollLeft})} onChange={e=>type(e.target.value)}
-          onSelect={e=>select(e.currentTarget.value.slice(0,e.currentTarget.selectionStart).split('\n').length)}/>
+          onChange={e=>type(e.target.value)} onSelect={e=>select(lineAt(e.currentTarget.selectionStart))}/>
       </div>
       <div className="wl-status">
         <button type="button" aria-keyshortcuts="Control+g Meta+g" title={l.jumpLine} onClick={()=>destination(String(line))}>{l.location} {line}</button>
@@ -282,7 +356,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     {over&&<div className="wl-drag" aria-hidden><Icon name="upload" size={20}/>{l.drop}</div>}
     {!pending&&onIssue}
     {error&&<small className="uc-error" role="alert">{error}
-      <button type="button" className="we-add" onClick={()=>update(code,'run')}>{l.run} →</button>
+      <GlassButton size="sm" material="tinted" className="we-add bg-surface" disabled={disabled} onClick={()=>update(code,'run')}>{l.run} →</GlassButton>
     </small>}
     <small hidden={!help} id="wl-help" className="wl-help">{html?w.htmlHelp:w.codeHelp} {l.drop}</small>
     {jump!==undefined&&<Dialog title={l.jumpLine} onClose={()=>destination(undefined)}>
@@ -321,8 +395,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
         {onIssue}
         <footer>
           {!!code.trim()&&<GlassButton size="sm" type="button" onClick={()=>{
-            const prev=existing()
-            apply({...prev,files:[...prev.files,...pending.files]},pending.files[0].path)
+            apply({...source,files:[...source.files,...pending.files]},pending.files[0].path)
           }}>{l.append}</GlassButton>}
           {pending.entry&&<GlassButton size="sm" type="button" onClick={()=>apply(pending,pending.entry,'run')}>{code.trim()?l.replace:l.import}</GlassButton>}
         </footer>

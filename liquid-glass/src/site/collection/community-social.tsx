@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { SwanSelect } from '@/site/controls/choice'
 import { useAccount, type Profile } from '../account'
 import { localizedPath, type Locale } from '../i18n'
@@ -259,7 +260,7 @@ function sortReplies(comments: readonly SocialComment[]): SocialComment[] {
 }
 
 function formatCount(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale).format(normalizedCount(value))
+  return normalizedCount(value).toLocaleString(locale)
 }
 
 function formatTimestamp(value: number | string | null | undefined, locale: Locale) {
@@ -304,9 +305,29 @@ function HeartIcon({ filled }: { filled: boolean }) {
   </svg>
 }
 
+// Keep drafts when a sort or a collapsed thread unmounts the editor. Only
+// the active field subscribes, so keystrokes do not redraw the comment tree.
+function createDraft() {
+  let value = ''
+  const listeners = new Set<() => void>()
+  return {
+    read: () => value,
+    set(next: string) {
+      if (next === value) return
+      value = next
+      listeners.forEach(listener => listener())
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+  }
+}
+type Draft = ReturnType<typeof createDraft>
+
 type CommentFormProps = {
   copy: Copy
-  value: string
+  draft: Draft
   label: string
   placeholder: string
   submitLabel: string
@@ -315,14 +336,14 @@ type CommentFormProps = {
   error: string
   autoFocus?: boolean
   compact?: boolean
-  onChange: (value: string) => void
+  clearError: () => void
   onSubmit: (body: string) => void
   onCancel?: () => void
 }
 
 function CommentForm({
   copy,
-  value,
+  draft,
   label,
   placeholder,
   submitLabel,
@@ -331,11 +352,12 @@ function CommentForm({
   error,
   autoFocus = false,
   compact = false,
-  onChange,
+  clearError,
   onSubmit,
   onCancel,
 }: CommentFormProps) {
   const fieldId = useId()
+  const value = useSyncExternalStore(draft.subscribe, draft.read, draft.read)
   const [validation, setValidation] = useState('')
   const shownError = validation || error
   const countId = `${fieldId}-count`
@@ -359,7 +381,8 @@ function CommentForm({
 
   function change(next: string) {
     if (validation) setValidation('')
-    onChange(next)
+    if (error) clearError()
+    draft.set(next)
   }
 
   return <form className={`work-social__form${compact ? ' work-social__form--compact' : ''}`} noValidate onSubmit={submit}>
@@ -384,11 +407,11 @@ function CommentForm({
         {replaceTokens(copy.charCount, { n: String(value.length) })}
       </span>
       <div className="work-social__form-actions sn-actions">
-        {onCancel && <button type="button" className="sn-button sn-quiet" onClick={onCancel} disabled={busy}>{copy.cancel}</button>}
-        <button type="submit" className="sn-button sn-primary work-social__submit" disabled={busy || !value.trim()}
+        {onCancel && <GlassButton size="sm" onClick={onCancel} disabled={busy}>{copy.cancel}</GlassButton>}
+        <GlassButton size="sm" tempo="quick" type="submit" material="tinted" className="uc-primary work-social__submit" disabled={busy || !value.trim()}
           aria-keyshortcuts="Control+Enter Meta+Enter" aria-busy={busy || undefined}>
           {busy ? busyLabel : submitLabel}
-        </button>
+        </GlassButton>
       </div>
     </div>
     <p id={errorId} role="alert" aria-live="assertive" className="work-social__form-error" hidden={!shownError}>{shownError}</p>
@@ -399,11 +422,11 @@ type CommentHandlers = {
   locale: Locale
   copy: Copy
   editingId: string | null
-  editDraft: string
+  editDraft: Draft
   editBusy: boolean
   editErrors: Record<string, string>
   replyTo: string | null
-  replyDraft: string
+  replyDraft: Draft
   replyBusy: boolean
   replyErrors: Record<string, string>
   expandedReplies: ReadonlySet<string>
@@ -411,11 +434,11 @@ type CommentHandlers = {
   pendingComments: ReadonlySet<string>
   startReply: (comment: SocialComment) => void
   cancelReply: () => void
-  changeReply: (commentId: string, value: string) => void
+  clearReplyError: (commentId: string) => void
   submitReply: (comment: SocialComment, body: string) => void
   startEdit: (comment: SocialComment) => void
   cancelEdit: () => void
-  changeEdit: (commentId: string, value: string) => void
+  clearEditError: (commentId: string) => void
   submitEdit: (comment: SocialComment, body: string) => void
   openDelete: (comment: SocialComment) => void
   openReport: (comment: SocialComment) => void
@@ -429,6 +452,7 @@ function CommentCard({ comment, depth, handlers }: { comment: SocialComment; dep
   const editButton = useRef<HTMLButtonElement>(null)
   const { copy, locale } = handlers
   const replies = useMemo(() => sortReplies(comment.replies || []), [comment.replies])
+  const timestamp = useMemo(() => formatTimestamp(comment.created, locale), [comment.created, locale])
   const repliesOpen = replies.length <= visibleReplyLimit || handlers.expandedReplies.has(comment.id)
   const visibleReplies = repliesOpen ? replies : replies.slice(0, visibleReplyLimit)
   const repliesId = `${instanceId}-replies`
@@ -469,7 +493,6 @@ function CommentCard({ comment, depth, handlers }: { comment: SocialComment; dep
   const authorNode = linked
     ? <a className="work-social__author" href={localizedPath('/community?author=' + encodeURIComponent(comment.author.handle), locale)}>{authorContent}</a>
     : <span className="work-social__author">{authorContent}</span>
-  const timestamp = formatTimestamp(comment.created, locale)
   const editing = handlers.editingId === comment.id
   const replying = handlers.replyTo === comment.id
   const pending = handlers.pendingComments.has(comment.id)
@@ -523,20 +546,32 @@ function CommentCard({ comment, depth, handlers }: { comment: SocialComment; dep
             {reported ? copy.reported : copy.report}
           </button>}
         </div>
-        {editing && <CommentForm compact autoFocus copy={copy} value={handlers.editDraft} label={copy.editPlaceholder}
+        {editing && <CommentForm compact autoFocus copy={copy} draft={handlers.editDraft} label={copy.editPlaceholder}
           placeholder={copy.editPlaceholder} submitLabel={copy.save} busyLabel={copy.saving} busy={handlers.editBusy}
-          error={handlers.editErrors[comment.id] || ''} onChange={value => handlers.changeEdit(comment.id, value)}
+          error={handlers.editErrors[comment.id] || ''} clearError={() => handlers.clearEditError(comment.id)}
           onCancel={() => { handlers.cancelEdit(); editButton.current?.focus() }} onSubmit={body => handlers.submitEdit(comment, body)}/>}
-        {replying && <CommentForm compact autoFocus copy={copy} value={handlers.replyDraft}
+        {replying && <CommentForm compact autoFocus copy={copy} draft={handlers.replyDraft}
           label={actionLabel(copy.reply)}
           placeholder={copy.replyPlaceholder}
           submitLabel={copy.reply} busyLabel={copy.replying} busy={handlers.replyBusy}
-          error={handlers.replyErrors[comment.id] || ''} onChange={value => handlers.changeReply(comment.id, value)}
+          error={handlers.replyErrors[comment.id] || ''} clearError={() => handlers.clearReplyError(comment.id)}
           onCancel={() => { handlers.cancelReply(); replyButton.current?.focus() }} onSubmit={body => handlers.submitReply(comment, body)}/>}
       </div>
     </article>
     {replyBlock()}
   </li>
+}
+
+function ReportNote({ copy, draft, busy }: { copy: Copy; draft: Draft; busy: boolean }) {
+  const countId = useId()
+  const note = useSyncExternalStore(draft.subscribe, draft.read, draft.read)
+  return <label>
+    <span>{copy.reportNote}</span>
+    <textarea className="sn-field" value={note} rows={4} maxLength={300} dir="auto" disabled={busy}
+      aria-label={copy.reportNote} aria-describedby={countId} placeholder={copy.reportNotePlaceholder}
+      onChange={event => draft.set(event.currentTarget.value)}/>
+    <small id={countId} className="work-social__count">{note.length}/300</small>
+  </label>
 }
 
 export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
@@ -548,7 +583,6 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
   const endpoint = `/api/creator?id=${encodeURIComponent('work:' + workKey)}`
   const headingId = useId()
   const commentsListId = useId()
-  const reportNoteId = useId()
 
   const [feedFor, setFeedFor] = useState<Scoped<SocialFeed> | null>(null)
   const [likesFor, setLikesFor] = useState<Scoped<SocialLikes>>({ key: workKey, value: { count: 0, liked: false } })
@@ -559,21 +593,21 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
   const [order, setOrder] = useState<'latest' | 'earliest'>('latest')
   const [commentsExpanded, setCommentsExpanded] = useState(false)
   const [expandedReplies, setExpandedReplies] = useState<Set<string>>(() => new Set())
-  const [composerDraft, setComposerDraft] = useState('')
+  const [composerDraft] = useState(createDraft)
   const [composerBusy, setComposerBusy] = useState(false)
   const [composerError, setComposerError] = useState('')
   const [replyTo, setReplyTo] = useState<string | null>(null)
-  const [replyDraft, setReplyDraft] = useState('')
+  const [replyDraft] = useState(createDraft)
   const [replyBusy, setReplyBusy] = useState(false)
   const [replyErrors, setReplyErrors] = useState<Record<string, string>>({})
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [editDraft, setEditDraft] = useState('')
+  const [editDraft] = useState(createDraft)
   const [editBusy, setEditBusy] = useState(false)
   const [editErrors, setEditErrors] = useState<Record<string, string>>({})
   const [deleteTarget, setDeleteTarget] = useState<SocialComment | null>(null)
   const [reportTarget, setReportTarget] = useState<SocialComment | null>(null)
   const [reportReason, setReportReason] = useState<ReportReason>('spam')
-  const [reportNote, setReportNote] = useState('')
+  const [reportNote] = useState(createDraft)
   const [dialogBusy, setDialogBusy] = useState(false)
   const [dialogError, setDialogError] = useState('')
   const [reportedIds, setReportedIds] = useState<Set<string>>(() => new Set())
@@ -684,21 +718,21 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
     setOrder('latest')
     setCommentsExpanded(false)
     setExpandedReplies(new Set())
-    setComposerDraft('')
+    composerDraft.set('')
     setComposerBusy(false)
     setComposerError('')
     setReplyTo(null)
-    setReplyDraft('')
+    replyDraft.set('')
     setReplyBusy(false)
     setReplyErrors({})
     setEditingId(null)
-    setEditDraft('')
+    editDraft.set('')
     setEditBusy(false)
     setEditErrors({})
     setDeleteTarget(null)
     setReportTarget(null)
     setReportReason('spam')
-    setReportNote('')
+    reportNote.set('')
     setDialogBusy(false)
     setDialogError('')
     setReportedIds(new Set())
@@ -814,7 +848,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
       if (!sameWork(requestedWork)) return
       if (isSocialFeed(response)) applyFeed(response, requestedWork)
       else setReloadKey(value => value + 1)
-      setComposerDraft('')
+      composerDraft.set('')
       setOrder('latest')
       setNoticeMessage('success', copy.commentDone)
     } catch (error) {
@@ -829,9 +863,9 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
 
   function prepareReply(comment: SocialComment) {
     setEditingId(null)
-    setEditDraft('')
+    editDraft.set('')
     setReplyTo(comment.id)
-    setReplyDraft('')
+    replyDraft.set('')
     clearReplyError(comment.id)
     setNotice(null)
     if (comment.replies.length > visibleReplyLimit) {
@@ -846,7 +880,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
   function startReply(comment: SocialComment) {
     if (replyTo === comment.id) {
       setReplyTo(null)
-      setReplyDraft('')
+      replyDraft.set('')
       clearReplyError(comment.id)
       return
     }
@@ -857,16 +891,11 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
     prepareReply(comment)
   }
 
-  function changeReply(commentId: string, value: string) {
-    setReplyDraft(value)
-    clearReplyError(commentId)
-  }
-
   function cancelReply() {
     if (replyLock.current) return
     if (replyTo) clearReplyError(replyTo)
     setReplyTo(null)
-    setReplyDraft('')
+    replyDraft.set('')
   }
 
   async function submitReply(comment: SocialComment, body: string) {
@@ -892,7 +921,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
       if (isSocialFeed(response)) applyFeed(response, requestedWork)
       else setReloadKey(value => value + 1)
       setReplyTo(null)
-      setReplyDraft('')
+      replyDraft.set('')
       setExpandedReplies(current => {
         const next = new Set(current)
         next.add(comment.id)
@@ -911,9 +940,9 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
 
   function prepareEdit(comment: SocialComment) {
     setReplyTo(null)
-    setReplyDraft('')
+    replyDraft.set('')
     setEditingId(comment.id)
-    setEditDraft(comment.body)
+    editDraft.set(comment.body)
     clearEditError(comment.id)
     setNotice(null)
   }
@@ -930,16 +959,11 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
     prepareEdit(comment)
   }
 
-  function changeEdit(commentId: string, value: string) {
-    setEditDraft(value)
-    clearEditError(commentId)
-  }
-
   function cancelEdit() {
     if (editLock.current) return
     if (editingId) clearEditError(editingId)
     setEditingId(null)
-    setEditDraft('')
+    editDraft.set('')
   }
 
   async function submitEdit(comment: SocialComment, body: string) {
@@ -964,7 +988,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
       if (isSocialFeed(response)) applyFeed(response, requestedWork)
       else setReloadKey(value => value + 1)
       setEditingId(null)
-      setEditDraft('')
+      editDraft.set('')
       setNoticeMessage('success', copy.editDone)
     } catch (error) {
       if (!sameWork(requestedWork)) return
@@ -1037,7 +1061,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
     setDialogBusy(false)
     setDeleteTarget(null)
     setReportReason('spam')
-    setReportNote('')
+    reportNote.set('')
     setReportTarget(comment)
   }
 
@@ -1053,7 +1077,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
     if (dialogBusy || dialogLock.current) return
     setReportTarget(null)
     setDialogError('')
-    setReportNote('')
+    reportNote.set('')
   }
 
   async function submitReport() {
@@ -1074,7 +1098,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
         action: 'reportComment',
         id: targetId,
         reason: reportReason,
-        note: reportNote.trim(),
+        note: reportNote.read().trim(),
       }, profile.user.id)
       if (!sameWork(requestedWork)) return
       setReportedIds(current => {
@@ -1083,7 +1107,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
         return next
       })
       setReportTarget(null)
-      setReportNote('')
+      reportNote.set('')
       setNoticeMessage('success', copy.reportDone)
     } catch (error) {
       if (!sameWork(requestedWork)) return
@@ -1160,11 +1184,11 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
     pendingComments,
     startReply,
     cancelReply,
-    changeReply,
+    clearReplyError,
     submitReply,
     startEdit,
     cancelEdit,
-    changeEdit,
+    clearEditError,
     submitEdit,
     openDelete,
     openReport,
@@ -1179,17 +1203,14 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
         {currentFeed && <span>{countLabel}</span>}
       </div>
       <div className="work-social__toolbar sn-actions">
-        {orderedComments.length > 1 && <div className="work-social__sort sn-segments" role="group" aria-label={copy.sort}>
-          {(['latest', 'earliest'] as const).map(value => <button key={value} type="button"
-            aria-pressed={order === value} onClick={() => setOrder(value)}>
-            {copy[value]}
-          </button>)}
-        </div>}
-        <button type="button" className="work-social__like sn-button"
+        {orderedComments.length > 1 && <GlassTabs size="sm" className="work-social__sort" aria-label={copy.sort}
+          value={order} onValueChange={setOrder}
+          options={[{value: 'latest', label: copy.latest}, {value: 'earliest', label: copy.earliest}]}/>}
+        <GlassButton size="sm" tempo="quick" className="work-social__like"
           aria-pressed={currentLikes.liked} aria-label={likeLabel} data-swan-hint={likeAction}
           disabled={!currentFeed || likePending} aria-busy={likePending || undefined} onClick={toggleLike}>
           <HeartIcon filled={currentLikes.liked}/>{countFormatter(currentLikes.count)}
-        </button>
+        </GlassButton>
       </div>
     </header>
 
@@ -1205,12 +1226,12 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
         ? <div className="work-social__signin" role="status">{copy.commentsClosed}</div>
         : !profile
           ? <div className="work-social__signin">
-            <button type="button" className="sn-button" onClick={() => enter()}>{copy.signInToComment}</button>
+            <GlassButton size="sm" onClick={() => enter()}>{copy.signInToComment}</GlassButton>
           </div>
           : <div className="work-social__composer">
-            <CommentForm copy={copy} value={composerDraft} label={copy.composerLabel} placeholder={copy.composerPlaceholder}
+            <CommentForm copy={copy} draft={composerDraft} label={copy.composerLabel} placeholder={copy.composerPlaceholder}
               submitLabel={copy.post} busyLabel={copy.posting} busy={composerBusy} error={composerError}
-              onChange={value => { setComposerDraft(value); setComposerError('') }} onSubmit={body => void submitComment(body)}/>
+              clearError={() => setComposerError('')} onSubmit={body => void submitComment(body)}/>
           </div>}
 
       {orderedComments.length === 0
@@ -1219,11 +1240,11 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
           <ol id={commentsListId} className="work-social__list" aria-label={copy.commentList}>
             {visibleComments.map(comment => <CommentCard key={comment.id} comment={comment} depth={0} handlers={handlers}/>)}
           </ol>
-          {hiddenTopLevel > 0 && <button type="button" className="work-social__more" aria-expanded={commentsExpanded}
+          {hiddenTopLevel > 0 && <GlassButton size="sm" tempo="quick" className="work-social__more" aria-expanded={commentsExpanded}
             aria-controls={commentsListId} onClick={() => setCommentsExpanded(value => !value)}>
             <Icon name="down" size={15}/>
             {commentsExpanded ? copy.commentsLess : replaceTokens(copy.commentsMore, { n: String(hiddenTopLevel) })}
-          </button>}
+          </GlassButton>}
         </div>}
     </> : showLoading
       ? <div className="work-social__loading" role="status" aria-live="polite" aria-busy="true">
@@ -1233,7 +1254,7 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
       : <div className="work-social__load-error" role="alert">
         <Icon name="feedback" size={22}/>
         <div><strong>{copy.loadFailed}</strong><p>{loadMessage}</p></div>
-        <button type="button" className="sn-button" onClick={() => setReloadKey(value => value + 1)} disabled={showLoading}>{copy.retry}</button>
+        <GlassButton size="sm" onClick={() => setReloadKey(value => value + 1)} disabled={showLoading}>{copy.retry}</GlassButton>
       </div>}
 
     {deleteTarget && <Dialog title={copy.deleteTitle} onClose={closeDelete}>
@@ -1241,11 +1262,14 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
         <p>{copy.deleteBody}</p>
         {dialogError && <p className="work-social__form-error" role="alert">{dialogError}</p>}
         <footer>
-          <button className="sn-button" type="button" disabled={dialogBusy} onClick={closeDelete}>{copy.cancel}</button>
-          <button type="button" className="sn-button sn-primary work-social__submit" disabled={dialogBusy}
-            aria-busy={dialogBusy || undefined} onClick={() => void confirmDelete()}>
-            {dialogBusy ? copy.deleting : copy.deleteConfirm}
-          </button>
+          <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" disabled={dialogBusy}
+            aria-label={copy.deleteTitle} aria-busy={dialogBusy || undefined}>
+            <GlassButtonGroupItem onClick={closeDelete}>{copy.cancel}</GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+            <GlassButtonGroupItem className="text-kind-removed work-social__submit" onClick={confirmDelete}>
+              {dialogBusy ? copy.deleting : copy.deleteConfirm}
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
         </footer>
       </div>
     </Dialog>}
@@ -1263,20 +1287,14 @@ export function WorkSocial({ locale, work, onCount }: WorkSocialProps) {
             {reportReasons.map(reason => <option key={reason} value={reason}>{copy[reason]}</option>)}
           </SwanSelect>
         </label>
-        <label>
-          <span>{copy.reportNote}</span>
-          <textarea className="sn-field" value={reportNote} rows={4} maxLength={300} dir="auto" disabled={dialogBusy}
-            aria-label={copy.reportNote} aria-describedby={reportNoteId} placeholder={copy.reportNotePlaceholder}
-            onChange={event => setReportNote(event.currentTarget.value)}/>
-          <small id={reportNoteId} className="work-social__count">{reportNote.length}/300</small>
-        </label>
+        <ReportNote copy={copy} draft={reportNote} busy={dialogBusy}/>
         {dialogError && <p className="work-social__form-error" role="alert">{dialogError}</p>}
         <footer>
-          <button className="sn-button" type="button" disabled={dialogBusy} onClick={closeReport}>{copy.cancel}</button>
-          <button type="submit" className="sn-button sn-primary work-social__submit" disabled={dialogBusy}
+          <GlassButton size="sm" disabled={dialogBusy} onClick={closeReport}>{copy.cancel}</GlassButton>
+          <GlassButton size="sm" type="submit" material="tinted" className="uc-primary work-social__submit" disabled={dialogBusy}
             aria-busy={dialogBusy || undefined}>
             {dialogBusy ? copy.reportSubmitting : copy.reportSubmit}
-          </button>
+          </GlassButton>
         </footer>
       </form>
     </Dialog>}

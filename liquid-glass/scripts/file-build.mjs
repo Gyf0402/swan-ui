@@ -1,4 +1,5 @@
 import { build } from 'vite'
+import { asyncGlass } from './async-glass.ts'
 import { localizedDemos } from './localized-demos.ts'
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
@@ -22,7 +23,16 @@ const configuration = (entry, name, plugins) => ({
     dedupe: ['react', 'react-dom', '@hugeicons/core-free-icons', '@hugeicons/react'],
   },
   define: { 'process.env.NODE_ENV': '"production"', __SWAN_PUBLIC_ORIGIN__: JSON.stringify(process.env.SWAN_PUBLIC_ORIGIN || '') },
-  plugins,
+  plugins: [asyncGlass(), {
+    // The file preview has the demos built in. Exclude all WebP variants
+    // from this single-file build instead of inlining them as data URLs.
+    name: 'offline-glass-demos',
+    load(id) {
+      if (id.replaceAll('\\', '/').endsWith('/site/collection/glass-posters/index.ts')) {
+        return 'export function glassPoster() {}'
+      }
+    },
+  }, ...plugins],
   build: {
     write:false, target:'es2022', minify:true, reportCompressedSize:false,
     lib: {entry: join(root, 'scripts',entry), name, formats:['iife']},

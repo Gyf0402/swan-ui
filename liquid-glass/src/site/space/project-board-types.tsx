@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { collection, entryPath } from '../collection/catalog'
 import { byExample, examplePath } from '../collection/showcase/manifest'
 import { isSite, validId as siteIdPattern } from '../collection/site-catalog'
@@ -12,6 +13,7 @@ import { boardCount, boardWords } from './project-board-words'
 
 export type BoardTheme = 'lagoon' | 'iris' | 'peach' | 'mint' | 'night' | 'sand'
 export const boardThemes: BoardTheme[] = ['lagoon', 'iris', 'peach', 'mint', 'night', 'sand']
+export const boardSearchOptics = {shadow:.5,shadowOffset:.68,shadowSoftness:2.5}
 
 export type ResourceStatus = 'ready' | 'locked' | 'reference' | 'permission' | 'unavailable'
 export type BoardResource = {
@@ -115,7 +117,7 @@ function BoardSitePreview({id,locale}:{id:string;locale:Locale}) {
   return <SitePreview item={data} locale={locale} tile/>
 }
 
-export function BoardPreview({item,locale,theme}:{item?:PreviewItem|null;locale:Locale;theme?:BoardTheme}) {
+export const BoardPreview = memo(function BoardPreview({item,locale,theme}:{item?:PreviewItem|null;locale:Locale;theme?:BoardTheme}) {
   const id = item?.id||''
   const entry = entries.get(id)
   const example = byExample(id)
@@ -138,11 +140,11 @@ export function BoardPreview({item,locale,theme}:{item?:PreviewItem|null;locale:
         <Icon name={!id?'folder':item?.kind==='component'?'works':'albums'} size={28}/>
       </div>}
   </div>
-}
+})
 
-export function BoardCoverArt({theme,cover,locale}:{theme:BoardTheme;cover:BoardCover;locale:Locale}) {
+export const BoardCoverArt = memo(function BoardCoverArt({theme,cover,locale}:{theme:BoardTheme;cover:BoardCover;locale:Locale}) {
   return <BoardPreview locale={locale} theme={theme} item={{...cover,id:cover.itemId}}/>
-}
+})
 
 export function BoardVisibility({shared,locale}:{shared:boolean;locale:Locale}) {
   const words = boardWords(locale)
@@ -152,20 +154,9 @@ export function BoardVisibility({shared,locale}:{shared:boolean;locale:Locale}) 
 export function BoardTabs<T extends string>({className,label,value,options,onChange}:{
   className:string;label:string;value:T;options:{id:T;name:string}[];onChange:(id:T)=>void
 }) {
-  return <div className={className+' sn-segments'} role="tablist" aria-label={label}>
-    {options.map(({id,name},index)=><button key={id||'all'} type="button" role="tab"
-      aria-selected={value===id} tabIndex={value===id?0:-1} onClick={()=>onChange(id)}
-      onKeyDown={event=>{
-        const last = options.length-1
-        const next = event.key==='ArrowLeft'?(index||options.length)-1:
-          event.key==='ArrowRight'?(index+1)%options.length:
-          event.key==='Home'?0:event.key==='End'?last:-1
-        if (next<0) return
-        event.preventDefault()
-        const target=event.currentTarget.parentElement?.children[next] as HTMLButtonElement|undefined
-        target?.focus()
-        onChange(options[next].id)
-      }}>{name}</button>)}
+  return <div className={className}>
+    <GlassTabs<T> size="sm" aria-label={label} value={value} onValueChange={onChange}
+      options={options.map(({id,name})=>({value:id,label:name}))}/>
   </div>
 }
 
@@ -184,8 +175,8 @@ export function ConfirmDialog({
     <div className="pb-confirm">
       <p>{text}</p>
       <footer>
-        <button type="button" className="sn-button" disabled={busy} onClick={onClose}>{cancel}</button>
-        <button type="button" className={'sn-button '+(danger?'pb-danger-btn':'sn-primary')} disabled={busy} onClick={onConfirm}>{confirm}</button>
+        <GlassButton size="sm" disabled={busy} onClick={onClose}>{cancel}</GlassButton>
+        <GlassButton size="sm" material="tinted" className={danger?'pb-danger-btn':'uc-primary'} disabled={busy} onClick={onConfirm}>{confirm}</GlassButton>
       </footer>
     </div>
   </Dialog>
@@ -231,7 +222,7 @@ export function exportName(title:string, extension:string) {
   return safe + '.' + extension
 }
 
-export function ExportPanel({
+export const ExportPanel = memo(function ExportPanel({
   locale, title, load, disabled=false,
 }:{locale:Locale;title:string;load:()=>Promise<BoardExport>;disabled?:boolean}) {
   const words = boardWords(locale)
@@ -242,17 +233,11 @@ export function ExportPanel({
   const [tab,setTab] = useState<'json'|'markdown'|'prompt'>('json')
   const [copied,setCopied] = useState(false)
   const [attempt,setAttempt] = useState<(()=>void)|null>(null)
-  const [previewLoading,setPreviewLoading] = useState(false)
-
-  async function fetchExport() {
-    return await load()
-  }
   async function run(key:string, task:(value:BoardExport)=>Promise<void>|void) {
     if (busy || disabled) return
     setBusy(key);setError('');setCopied(false)
     try {
-      const value = await fetchExport()
-      setData(value)
+      const value = await load()
       await task(value)
     } catch (caught) {
       setError(caught instanceof Error && locale==='zh' && caught.message ? caught.message : words.exportError)
@@ -274,31 +259,31 @@ export function ExportPanel({
       setCopied(true)
     })
   }
-  async function preview() {
-    if (disabled || busy) return
-    setPreviewLoading(true);setError('')
-    try {
-      const value = await fetchExport()
-      setData(value);setDialog(true);setTab('json');setCopied(false)
-    } catch (caught) {
-      setError(caught instanceof Error && locale==='zh' && caught.message ? caught.message : words.exportError)
-      setAttempt(()=>()=>{void preview()})
-    } finally { setPreviewLoading(false) }
+  function preview() {
+    void run('preview',value=>{
+      setData(value);setDialog(true);setTab('json')
+    })
   }
-  const previewText = data ? tab==='json' ? JSON.stringify(data.manifest,null,2) : tab==='markdown' ? data.markdown : data.prompt : ''
+  const previewText = useMemo(()=>!dialog||!data ? '' : tab==='json' ? JSON.stringify(data.manifest,null,2) : tab==='markdown' ? data.markdown : data.prompt, [dialog,data,tab])
   return <>
     <div className="pb-export">
       <div className="pb-export-copy">
         <h3>{words.exportTitle}</h3>
         <p>{words.exportHint}</p>
       </div>
-      <div className="pb-export-actions sn-actions">
-        <button type="button" className="sn-button" disabled={disabled||!!busy} onClick={()=>download('json')}>{busy==='json'?words.saving:words.exportJson}</button>
-        <button type="button" className="sn-button" disabled={disabled||!!busy} onClick={()=>download('markdown')}>{busy==='markdown'?words.saving:words.exportMarkdown}</button>
-        <button type="button" className="sn-button sn-primary" disabled={disabled||!!busy} onClick={()=>void copyPrompt()}><Icon name={copied?'check':'works'} size={15}/>{copied?words.copied:busy==='prompt'?words.saving:words.exportPrompt}</button>
-        <button className="pb-text-btn sn-button sn-quiet" type="button" disabled={disabled||!!busy||previewLoading} onClick={()=>void preview()}>{previewLoading?words.saving:words.exportPreview}</button>
-      </div>
-      {error && <div className="pb-inline-error" role="alert"><span>{error}</span>{attempt&&<button type="button" onClick={attempt}>{words.retry}</button>}</div>}
+      <GlassButtonGroup className="pb-export-actions" aria-label={words.exportTitle} disabled={disabled||!!busy}>
+        <GlassButtonGroup size="sm" className="bg-surface text-foreground">
+          <GlassButtonGroupItem onClick={()=>download('json')}>{busy==='json'?words.saving:words.exportJson}</GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem onClick={()=>download('markdown')}>{busy==='markdown'?words.saving:words.exportMarkdown}</GlassButtonGroupItem>
+        </GlassButtonGroup>
+        <GlassButtonGroup size="sm" className="bg-foreground text-background">
+          <GlassButtonGroupItem onClick={()=>void copyPrompt()}><Icon name={copied?'check':'works'} size={15}/>{copied?words.copied:busy==='prompt'?words.saving:words.exportPrompt}</GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem onClick={preview}>{busy==='preview'?words.saving:words.exportPreview}</GlassButtonGroupItem>
+        </GlassButtonGroup>
+      </GlassButtonGroup>
+      {error && <div className="pb-inline-error" role="alert"><span>{error}</span>{attempt&&<GlassButton size="sm" disabled={disabled||!!busy} onClick={attempt}>{words.retry}</GlassButton>}</div>}
     </div>
     {dialog&&data&&<Dialog title={words.exportDialog} wide onClose={()=>setDialog(false)}>
       <div className="pb-export-dialog">
@@ -308,20 +293,20 @@ export function ExportPanel({
         <div className="pb-export-meta"><span>{boardCount(locale,'itemsCount',data.counts.resources)}</span><span>{boardCount(locale,'sectionsCount',data.counts.sections)}</span></div>
         <pre className="pb-export-pre" tabIndex={0}>{previewText}</pre>
         <footer>
-          <button type="button" className="sn-button sn-primary" onClick={()=>void (async()=>{const ok=await copyText(previewText);setCopied(ok)})()}>{copied?words.copied:tab==='prompt'?words.exportPrompt:words.copy}</button>
-          <button type="button" className="sn-button" onClick={()=>setDialog(false)}>{words.close}</button>
+          <GlassButton size="sm" material="tinted" className="uc-primary" onClick={async()=>setCopied(await copyText(previewText))}>{copied?words.copied:tab==='prompt'?words.exportPrompt:words.copy}</GlassButton>
+          <GlassButton size="sm" onClick={()=>setDialog(false)}>{words.close}</GlassButton>
         </footer>
       </div>
     </Dialog>}
   </>
-}
+})
 
 export function LoadState({locale, onRetry, children}:{locale:Locale;onRetry:()=>void;children?:ReactNode}) {
   const words = boardWords(locale)
   return <div className="pb-state" role="status">
     <span className="pb-spinner" aria-hidden/>
     <p>{children || words.loading}</p>
-    <button type="button" className="pb-text-btn" onClick={onRetry}>{words.retry}</button>
+    <GlassButton size="sm" onClick={onRetry}>{words.retry}</GlassButton>
   </div>
 }
 

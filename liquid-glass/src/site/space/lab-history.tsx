@@ -97,7 +97,7 @@ export function LabHistory({id,account,locale,code,format,restore,close}:Props){
       {failed?<p role="alert">{t.failed}</p>:!items?.length?<p>{items?l.historyEmpty:t.loading}</p>:
         item&&item.version===version&&historical?<div className="wl-compare">
           <div className="wl-filebar"><div className="wl-files" role="group" aria-label={t.sourceCode}>{files.map(name=>
-            <FileTab key={name} path={name} onSelect={()=>choose(name)} selected={active===name} changed={changed(name)?t.changes:undefined}/>
+            <FileTab key={name} path={name} onSelect={choose} selected={active===name} changed={changed(name)?t.changes:undefined}/>
           )}</div></div>
           <div className="wl-diff">
             <FileContents label={'v'+version+' · '+l.entryLabel+' '+historical.entry} text={before} start={start} end={end}/>
@@ -107,8 +107,8 @@ export function LabHistory({id,account,locale,code,format,restore,close}:Props){
     </div>
     <footer>
       <GlassButton type="button" size="sm" onClick={close}>{t.cancel}</GlassButton>
-      {item&&item.version===version&&<button type="button" className="sn-button sn-primary"
-        disabled={item.code===code&&item.format===format} onClick={()=>restore(item)}>{l.rollback}</button>}
+      {item&&item.version===version&&<GlassButton type="button" size="sm" className="uc-primary" material="tinted"
+        disabled={item.code===code&&item.format===format} onClick={()=>restore(item)}>{l.rollback}</GlassButton>}
     </footer>
   </Dialog>
 }

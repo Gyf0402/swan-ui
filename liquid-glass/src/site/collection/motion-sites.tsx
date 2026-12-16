@@ -2,10 +2,8 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Link, useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
 import { SwanSelect } from '@/site/controls/choice'
-import { SaveComponent } from '../account'
-import { AgentCopy } from '../ai-prompt'
 import { FeedbackLink } from '../space/feedback-link'
 import { measure, useSearchMeasure } from '../activity'
 import { column } from '../chrome'
@@ -14,6 +12,8 @@ import { localizedPath, localeParam, type Locale } from '../i18n'
 import { UI } from '../ui'
 import { community } from './community'
 import { labels } from './labels'
+import { CatalogPager, FacetTabs, useCompactFilters } from './catalog-controls'
+import { ItemActions } from './item-actions'
 import { PreviewStage } from './preview-stage'
 import { Related } from './related'
 import { SearchField } from './search-field'
@@ -195,13 +195,7 @@ function SiteDetail({ id, locale }: Base & { id: string }) {
               {original && <a href={original} target="_blank" rel="noopener noreferrer">MotionSites<HugeiconsIcon icon={ArrowUpRight01Icon} size={13} aria-hidden/></a>}
             </p>
           </div>
-          <div className="sw-actions">
-            <span className="sw-agent-slot" data-locale={locale}>
-              <AgentCopy locale={locale} id={id} title={data.title} image={siteCopyImage(data)}/>
-            </span>
-            <FeedbackLink locale={locale} id={id}/>
-            <SaveComponent slug={id} locale={locale} recordVisit />
-          </div>
+          <ItemActions locale={locale} id={id} title={data.title} image={siteCopyImage(data)} />
         </div>
       </header>
       <PreviewStage locale={locale} preview={view === 'live'} resize={data.html || !data.image} tabs={
@@ -236,7 +230,7 @@ function ShareSeries({ id, locale }: Base & { id: string }) {
     return () => clearTimeout(timer)
   }, [status])
   return (
-    <button type="button" className="sw-link ms-share" aria-live="polite" onClick={async () => {
+    <GlassButton size="sm" tempo="quick" material="tinted" className="ms-share bg-surface text-foreground" aria-live="polite" onClick={async () => {
       const url = new URL(localizedPath('/sites', locale), location.origin)
       url.searchParams.set('series', id)
       try {
@@ -247,7 +241,7 @@ function ShareSeries({ id, locale }: Base & { id: string }) {
       }
     }}>
       {status === 'done' ? UI[locale].code.copied : status === 'failed' ? t.copyFailed : t.shareSeries}
-    </button>
+    </GlassButton>
   )
 }
 
@@ -259,45 +253,9 @@ type Facet = {
   options: { value: string; label: string; count: number | string }[]
 }
 
-function Pager({ page, pages, locale, go }: Base & { page: number; pages: number; go: (page: number) => void }) {
-  const t = dictionary(locale)
-  return (
-    <nav className="sw-pages" aria-label={t.sites}>
-      <GlassButton size="sm" disabled={page <= 1} onClick={() => go(page - 1)}>{t.previous}</GlassButton>
-      {pages <= 20 ? (
-        <SwanSelect aria-label={t.page} value={page} onValueChange={value => go(Number(value))}>
-          {Array.from({ length: pages }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1} / {pages}</option>)}
-        </SwanSelect>
-      ) : (
-        <form className="sw-jump" key={page} onSubmit={event => {
-          event.preventDefault()
-          const field = event.currentTarget.elements.namedItem('page') as HTMLInputElement
-          const value = Number(field.value)
-          field.value = String(page)
-          if (Number.isSafeInteger(value) && value > 0) go(Math.min(value, pages))
-        }}>
-          <input name="page" aria-label={t.page} defaultValue={page} inputMode="numeric" enterKeyHint="go"
-            autoComplete="off" maxLength={String(pages).length} onFocus={event => event.target.select()}
-            onKeyDown={event => {
-              if (event.key === 'Escape') {
-                event.currentTarget.value = String(page)
-                event.currentTarget.blur()
-              }
-            }}
-            onBlur={event => {
-              if (!event.relatedTarget && event.target.value !== String(page)) event.target.form?.requestSubmit()
-              else event.target.value = String(page)
-            }} />
-          <span>/ {pages}</span>
-        </form>
-      )}
-      <GlassButton size="sm" disabled={page >= pages} onClick={() => go(page + 1)}>{t.next}</GlassButton>
-    </nav>
-  )
-}
-
 function Gallery({ locale, search }: Base & { search: Search }) {
   const t = dictionary(locale)
+  const compact = useCompactFilters()
   const navigate = useNavigate()
   const hydrated = useHydrated()
   const offline = hydrated && location.protocol === 'file:'
@@ -323,7 +281,9 @@ function Gallery({ locale, search }: Base & { search: Search }) {
   const settling = !hydrated || (wantsArchive && imported.pending) || (wantsPosts && creators.pending)
   const pending = settling || deferred !== query.trim()
   const failed = (wantsArchive && imported.error) || (wantsPosts && creators.error)
-  const active = !!query.trim() || group !== 'allSites' || topic !== 'allTopics' || mode !== 'all' || source !== 'allSources'
+  const filtered = group !== 'allSites' || topic !== 'allTopics' || mode !== 'all' || source !== 'allSources'
+  const active = !!query.trim() || filtered
+  const resetLabel = filtered ? t.reset : t.clear
   const missingSeries = !!requestedSeries && !series
   const suggestions = useMemo(() => {
     const scoped = filterSites(rows, { source, group, topic, mode }).hits
@@ -347,8 +307,9 @@ function Gallery({ locale, search }: Base & { search: Search }) {
     void navigate({ to: '.', search: next, state, replace })
   }
   function reset() {
+    if (!filtered && !missingSeries) return setQuery('')
     const next: Search = series ? { series: series.id } : {}
-    void navigate({ to: '.', search: next, state: {}, replace: true })
+    void navigate({ to: '.', search: next, state, replace: true })
   }
   function select(facet: Facet, value: string) {
     const first = facet.options[0].value
@@ -364,28 +325,26 @@ function Gallery({ locale, search }: Base & { search: Search }) {
     { key: 'mode', label: t.format, value: mode, options: options(modes, byMode) },
   ]
   const showPosts = wantsPosts && bySource.creator > 0
-  const cardState = { ...state, fromSites: true, sitesSearch: { ...search, q: undefined, page: page > 1 ? page : undefined } }
+  const cardState = useMemo(() => ({
+    localSearch: state.localSearch, fromSites: true, sitesSearch: { ...search, q: undefined, page: page > 1 ? page : undefined },
+  }), [state.localSearch, search, page])
   // Keep the fixed-size placeholder until every initial source has settled.
   // Painting the built-in rows first made imported cards swap places later.
   const showPage = !settling
 
   return (
     <main className={column + ' sw-gallery ms-view'} data-view="sites">
-      <aside className="sw-filters" aria-label={t.filter} aria-busy={settling || undefined}>
+      {compact !== true && <aside className="sw-filters" aria-label={t.filter} aria-busy={settling || undefined}>
         <div className="sw-filter-panel">
           {facets.map(facet => (
-            <div role="group" key={facet.key} aria-label={facet.label} data-filter={facet.key}>
+            <div key={facet.key} data-filter={facet.key}>
               <p>{facet.label}</p>
-              {facet.options.map(({ value, label, count }) => (
-                <button type="button" key={value} data-value={value} aria-pressed={value === facet.value}
-                  onClick={() => select(facet, value)}>
-                  <span>{label}</span><span>{count.toLocaleString(locale)}</span>
-                </button>
-              ))}
+              <FacetTabs label={facet.label} value={facet.value} onValueChange={value => select(facet, value)}
+                options={facet.options.map(option => ({ ...option, count: option.count.toLocaleString(locale) }))} />
             </div>
           ))}
         </div>
-      </aside>
+      </aside>}
       <div className="sw-body">
         <div className="sw-heading">
           <h1 className="font-display">{t.sites}</h1>
@@ -395,13 +354,21 @@ function Gallery({ locale, search }: Base & { search: Search }) {
         {(collections.length > 0 || requestedSeries) && (
           <nav className="ms-series" aria-label={t.series}>
             <span>{t.series}</span>
-            {requestedSeries && <Link to="/{-$locale}/sites" activeOptions={{ exact: true }} params={{ locale: localeParam(locale) }}>{t.allSites}</Link>}
-            {collections.map(item => (
-              <Link key={item.id} to="/{-$locale}/sites" params={{ locale: localeParam(locale) }}
-                aria-current={series === item ? 'page' : undefined} search={{ series: item.id }}>
-                {item.title[locale]}
-              </Link>
-            ))}
+            <div className="sn-toolbar-rail">
+              <GlassButtonGroup size="sm" tempo="quick" aria-label={t.series} className="bg-surface text-foreground">
+                {requestedSeries && <GlassButtonGroupItem asChild>
+                  <Link to="/{-$locale}/sites" activeOptions={{ exact: true }} params={{ locale: localeParam(locale) }}>{t.allSites}</Link>
+                </GlassButtonGroupItem>}
+                {collections.map(item => (
+                  <GlassButtonGroupItem key={item.id} asChild>
+                    <Link to="/{-$locale}/sites" params={{ locale: localeParam(locale) }}
+                      aria-current={series === item ? 'page' : undefined} search={{ series: item.id }}>
+                      {item.title[locale]}
+                    </Link>
+                  </GlassButtonGroupItem>
+                ))}
+              </GlassButtonGroup>
+            </div>
           </nav>
         )}
         {series && (
@@ -411,7 +378,7 @@ function Gallery({ locale, search }: Base & { search: Search }) {
           </div>
         )}
         <div className="sw-toolbar">
-          <div className="sw-mobile-filters">
+          {compact !== false && <div className="sw-mobile-filters">
             {facets.map(facet => (
               <SwanSelect key={facet.key} className="sw-picker" aria-label={facet.label} value={facet.value}
                 caption={facet.value === facet.options[0].value ? facet.label : facet.options.find(option => option.value === facet.value)?.label}
@@ -421,12 +388,12 @@ function Gallery({ locale, search }: Base & { search: Search }) {
                 ))}
               </SwanSelect>
             ))}
-          </div>
+          </div>}
           <span className="sw-current" role="status">
             {pending ? t.loading : [failed ? t.partial : query.trim() ? t.results : series ? series.title[locale] : source === 'allSources' ? t.allSites : t[source],
               hits.length.toLocaleString(locale)].join(' · ')}
           </span>
-          {active && (hits.length > 0 || failed || pending) && <button type="button" className="ms-reset sw-link" onClick={reset}>{t.reset}</button>}
+          {active && (hits.length > 0 || failed || pending) && <GlassButton size="sm" className="ms-reset" onClick={reset}>{resetLabel}</GlassButton>}
           <div className={'ms-links' + (settling ? ' ms-links-settling' : '')}>
             {/* Keep the creator-link slot in the first layout so an index that
                 resolves with no posts cannot shift the Components link. */}
@@ -444,8 +411,8 @@ function Gallery({ locale, search }: Base & { search: Search }) {
         {/* Failures are committed with the settled result. Showing an error
             while the other source is pending used to move the skeleton, then
             move the final grid again. */}
-        {!settling && wantsArchive && imported.error && <p className="sw-note" role="alert">{t.indexFailed} <button type="button" onClick={imported.retry}>{t.retry}</button></p>}
-        {!settling && wantsPosts && creators.error && <p className="sw-note" role="alert">{t.creatorFailed} <button type="button" onClick={creators.retry}>{t.retry}</button></p>}
+        {!settling && wantsArchive && imported.error && <p className="sw-note" role="alert">{t.indexFailed} <GlassButton size="sm" onClick={imported.retry}>{t.retry}</GlassButton></p>}
+        {!settling && wantsPosts && creators.error && <p className="sw-note" role="alert">{t.creatorFailed} <GlassButton size="sm" onClick={creators.retry}>{t.retry}</GlassButton></p>}
         {showPage && cards.length > 0 ? (
           <div className="sw-grid" aria-busy={pending || undefined}>
             {cards.map(row => <SiteCard key={row.id} row={row} locale={locale} state={cardState} />)}
@@ -460,11 +427,11 @@ function Gallery({ locale, search }: Base & { search: Search }) {
         ) : !failed && (
           <div className="sw-none" role="status">
             {missingSeries ? t.unavailableSeries : active ? t.empty : t.noExamples}
-            {(active || missingSeries) && <GlassButton size="sm" onClick={reset}>{missingSeries ? t.allSites : t.reset}</GlassButton>}
+            {(active || missingSeries) && <GlassButton size="sm" onClick={reset}>{missingSeries ? t.allSites : resetLabel}</GlassButton>}
             {!offline && <FeedbackLink locale={locale} />}
           </div>
         )}
-        {!pending && pages > 1 && <Pager locale={locale} page={page} pages={pages}
+        {!pending && pages > 1 && <CatalogPager locale={locale} label={t.sites} page={page} pages={pages}
           go={value => { if (value !== page) update({ page: value <= 1 ? undefined : value }, false) }} />}
       </div>
     </main>
@@ -478,7 +445,7 @@ export function MotionSites({ locale }: Base) {
   const item = hydrated && typeof search.item === 'string' && validId.test(search.item) ? search.item : ''
   const project = hydrated && typeof search.project === 'string' ? search.project : ''
   const detail = !!(item || project)
-  const routed = hydrated && Object.keys(search).some(key => search[key] !== undefined)
+  const [initiallyFiltered] = useState(() => Object.values(search).some(value => value !== undefined))
   const [fileMode, setFileMode] = useState(false)
   useEffect(() => {
     if (location.protocol === 'file:') setFileMode(true)
@@ -497,10 +464,9 @@ export function MotionSites({ locale }: Base) {
     const timer = window.setTimeout(() => setSlow(true), 6000)
     return () => window.clearTimeout(timer)
   }, [checking, attempt])
-  // Static builds contain the default gallery markup. Keep the first hydration
-  // render identical, then swap to a query-specific gallery in one commit so
-  // reused series/toolbar nodes are not animated down the page.
-  if (!detail) return <Gallery key={routed ? 'routed' : 'base'} locale={locale} search={hydrated ? search : {}} />
+  // Replace the static shell once for a bookmarked query. Keep it mounted
+  // on later filter changes so keyboard focus and the loaded indexes survive.
+  if (!detail) return <Gallery key={hydrated && initiallyFiltered ? 'routed' : 'base'} locale={locale} search={hydrated ? search : {}} />
   const unlisted = !checking && (hidden.has(item || project) || (!item && !projects.some(row => row.id === project)))
   const t = dictionary(locale)
   return (

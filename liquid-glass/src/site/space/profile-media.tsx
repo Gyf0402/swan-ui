@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { LOCALES, type Locale } from '../i18n'
 import { Icon } from './controls'
 import { Dialog } from './preview'
@@ -146,7 +147,10 @@ function CropDialog({ locale, kind, source, close, apply }: {
             const y = rect.dy ? (from.y - event.clientY) * rect.h * 100 / (box.height * rect.dy) : 0
             from.x = event.clientX
             from.y = event.clientY
-            setCrop(prev => ({ ...prev, x: clamp(prev.x + x), y: clamp(prev.y + y) }))
+            setCrop(prev => {
+              const nextX = clamp(prev.x + x), nextY = clamp(prev.y + y)
+              return nextX === prev.x && nextY === prev.y ? prev : { ...prev, x: nextX, y: nextY }
+            })
           }}/>
         <p>{t('move')} {kind === 'cover' && t('mobile')}</p>
         {(['zoom', 'x', 'y'] as const).map(key => {
@@ -163,11 +167,12 @@ function CropDialog({ locale, kind, source, close, apply }: {
       </> : !error && <p role="status">{w.loading}</p>}
       {error && <p role="alert" className="uc-error">{error}</p>}
       <footer>
-        {image && <button className="sn-button sn-quiet" type="button" disabled={busy}
-          onClick={() => setCrop(initialCrop)}>{t('reset')}</button>}
-        <button type="button" className="sn-button" onClick={close}>{w.cancel}</button>
-        {image && <button type="button" className="sn-button sn-primary" disabled={busy}
-          onClick={finish}>{busy ? w.loading : t('apply')}</button>}
+        {image ? <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={title}>
+          <GlassButtonGroupItem disabled={busy} onClick={() => setCrop(initialCrop)}>{t('reset')}</GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem onClick={close}>{w.cancel}</GlassButtonGroupItem>
+          <GlassButtonGroupItem disabled={busy} className="text-brand" onClick={finish}>{busy ? w.loading : t('apply')}</GlassButtonGroupItem>
+        </GlassButtonGroup> : <GlassButton size="sm" onClick={close}>{w.cancel}</GlassButton>}
       </footer>
     </div>
   </Dialog>
@@ -189,6 +194,7 @@ function ImageField({ locale, kind, value, disabled, change }: {
   const [invalid, setInvalid] = useState(false)
   const upload = t(cover ? (value ? 'changeCover' : 'uploadCover') : (value ? 'changeAvatar' : 'uploadAvatar'))
   const crop = t(cover ? 'cropCover' : 'cropAvatar')
+  const remove = t(cover ? 'removeCover' : 'removeAvatar')
   function update(next: string | null) {
     setSource(undefined)
     setInvalid(false)
@@ -209,14 +215,19 @@ function ImageField({ locale, kind, value, disabled, change }: {
           setInvalid(!valid)
           if (valid) setSource(file)
         }}/>
-      <button type="button" className="sn-button" disabled={disabled} aria-describedby={hint}
-        onClick={() => input.current?.click()}><Icon name="upload" size={15}/>{upload}</button>
-      {value && <>
-        <button type="button" className="sn-button" disabled={disabled}
-          onClick={() => setSource(value)}>{crop}</button>
-        <button type="button" className="sn-button sn-quiet" disabled={disabled}
-          onClick={() => update(null)}>{t(cover ? 'removeCover' : 'removeAvatar')}</button>
-      </>}
+      {value ? <GlassButtonGroup size="sm" tempo="quick" aria-label={t(kind)} disabled={disabled} className="bg-surface text-foreground">
+        <GlassButtonGroupItem aria-describedby={hint} onClick={() => input.current?.click()}>
+          <Icon name="upload" size={15}/>{upload}
+        </GlassButtonGroupItem>
+        <GlassButtonGroupItem aria-label={crop} data-swan-hint={crop} onClick={() => setSource(value)}>
+          <Icon name="edit" size={15}/><span className="cpm-label">{crop}</span>
+        </GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem aria-label={remove} data-swan-hint={remove} className="text-kind-removed" onClick={() => update(null)}>
+          <Icon name="remove" size={15}/><span className="cpm-label">{remove}</span>
+        </GlassButtonGroupItem>
+      </GlassButtonGroup> : <GlassButton size="sm" disabled={disabled} aria-describedby={hint}
+        onClick={() => input.current?.click()}><Icon name="upload" size={15}/>{upload}</GlassButton>}
     </div>
     {invalid && <p role="alert" className="cpg-error">{t('limits')}</p>}
     {source && <CropDialog locale={locale} kind={kind} source={source} close={() => setSource(undefined)} apply={update}/>}

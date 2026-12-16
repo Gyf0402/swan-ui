@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { LOCALES, LANGUAGE_NAMES, type Locale } from '../i18n'
 import { SwanSelect } from './choice'
+import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group'
 import './film-player.css'
 
 const text={
@@ -120,7 +121,8 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
     data-awake={(!playing||awake)||undefined} onPointerMove={wake} onFocus={wake}
     onKeyDown={event=>{
       const el=event.target as HTMLElement
-      if(event.altKey||event.ctrlKey||event.metaKey||el.closest('input,[role=combobox],[role=listbox]'))return
+      if(event.defaultPrevented ||event.altKey||event.ctrlKey||event.metaKey||el.closest('input,[role=combobox],[role=listbox]'))return
+      if(event.key.startsWith('Arrow') && el.closest('[role=toolbar]'))return
       switch(event.key.toLowerCase()){
         case 'k':toggle();break
         case 'm':silence();break
@@ -152,8 +154,10 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
         disabled={!duration} value={position} aria-valuetext={clock(position)+' / '+clock(duration)}
         style={loaded(position/(duration||1))} onChange={e=>jump(e.target.valueAsNumber)}/>
       <div className="film-tools">
-        <button type="button" aria-label={playing?t[1]:t[0]} onClick={toggle}><Glyph name={playing?'pause':'play'}/></button>
-        <button type="button" aria-label={volume?t[3]:t[4]} onClick={silence}><Glyph name={volume?'audio':'mute'}/></button>
+        <GlassButtonGroup size="sm" tempo="quick" aria-label={title} className="bg-neutral-800 text-white">
+          <GlassButtonGroupItem aria-label={playing?t[1]:t[0]} onClick={toggle}><Glyph name={playing?'pause':'play'}/></GlassButtonGroupItem>
+          <GlassButtonGroupItem aria-label={volume?t[3]:t[4]} onClick={silence}><Glyph name={volume?'audio':'mute'}/></GlassButtonGroupItem>
+        </GlassButtonGroup>
         <input type="range" className="film-volume" min="0" max="1" step=".01" aria-label={t[5]} value={volume} style={loaded(volume)}
           onChange={e=>{if(player.current){player.current.muted=false;player.current.volume=e.target.valueAsNumber}}}/>
         <time>{clock(position)}<span> / {clock(duration)}</span></time>
@@ -165,8 +169,10 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
           <option value="">{t[7]}</option>
           {LOCALES.map(lang=><option key={lang} value={lang}>{LANGUAGE_NAMES[lang]}</option>)}
         </SwanSelect>
-        {pip&&<button type="button" className="film-pip" aria-label={t[11]} onClick={()=>void picture()}><Glyph name="pip"/></button>}
-        {canExpand&&<button type="button" aria-label={full?t[10]:t[9]} onClick={()=>void fullscreen()}><Glyph name={full?'normal':'full'}/></button>}
+        {(pip||canExpand)&&<GlassButtonGroup size="sm" tempo="quick" aria-label={canExpand?t[9]:t[11]} className="film-screen bg-neutral-800 text-white">
+          {pip&&<GlassButtonGroupItem className="film-pip" aria-label={t[11]} onClick={()=>void picture()}><Glyph name="pip"/></GlassButtonGroupItem>}
+          {canExpand&&<GlassButtonGroupItem aria-label={full?t[10]:t[9]} onClick={()=>void fullscreen()}><Glyph name={full?'normal':'full'}/></GlassButtonGroupItem>}
+        </GlassButtonGroup>}
       </div>
     </div>
   </div>

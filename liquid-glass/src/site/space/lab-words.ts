@@ -86,7 +86,12 @@ const terms={
   currentFile:['复制此文件','Copy file','파일 복사','ファイルをコピー','Dosyayı kopyala'],
   draftSaved:['已保存到工作台','Saved to workspace','작업 공간에 저장됨','ワークスペースに保存しました','Çalışma alanına kaydedildi'],
 } as const
+const tables=new Map<Locale,Record<keyof typeof terms,string>>()
 export const labWords=(locale:Locale)=> {
+  const cached=tables.get(locale)
+  if(cached)return cached
   const i={zh:0,en:1,ko:2,ja:3,tr:4}[locale]
-  return Object.fromEntries(Object.entries(terms).map(([k,row])=>[k,row[i]])) as Record<keyof typeof terms,string>
+  const table=Object.fromEntries(Object.entries(terms).map(([k,row])=>[k,row[i]])) as Record<keyof typeof terms,string>
+  tables.set(locale,table)
+  return table
 }

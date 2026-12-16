@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import type { Locale } from '../i18n'
 import { labels } from './labels'
 
@@ -96,8 +97,11 @@ export function DevicePreview({ locale, kind, demo, title, onExit }: Props) {
         srcDoc={skeleton} onLoad={event => setDoc(event.currentTarget.contentDocument)} />
       {phase === 'loading' && <span className="sw-device-loading" aria-hidden />}
       {phase === 'error' && <div role="alert" className="sw-device-error">
-        <button type="button" onClick={() => { setPhase('loading'); setDoc(null); setAttempt(n => n + 1) }}>{t.retryDevice}</button>
-        <button type="button" onClick={onExit}>{t.wide}</button>
+        <GlassButtonGroup orientation="vertical" size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={t.phone}>
+          <GlassButtonGroupItem onClick={() => { setPhase('loading'); setDoc(null); setAttempt(n => n + 1) }}>{t.retryDevice}</GlassButtonGroupItem>
+          <GlassButtonGroupSeparator />
+          <GlassButtonGroupItem onClick={onExit}>{t.wide}</GlassButtonGroupItem>
+        </GlassButtonGroup>
       </div>}
     </div>
   </div>

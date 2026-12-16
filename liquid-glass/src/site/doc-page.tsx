@@ -4,7 +4,7 @@ import { ArrowLeft02Icon, ArrowRight02Icon, ArrowUp02Icon, ArrowUpRight01Icon, C
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
@@ -162,10 +162,11 @@ export function Preview({ id, locale, title, tempo = false, className = '' }: { 
   const Component = components[locale]
   const t = UI[locale].code
   const quick = useGlassTempo() === 'quick' && tempo
+  const [tab, setTab] = useState('preview')
   return (
-    <Tabs defaultValue="preview" className={cn('overflow-hidden rounded-2xl border border-border bg-background', className)}>
+    <Tabs value={tab} onValueChange={setTab} className={cn('overflow-hidden rounded-2xl border border-border bg-background', className)}>
       <div className="flex h-11 items-center gap-1 border-b border-border px-2">
-        <TabsList aria-label={title ?? t.example}>
+        <TabsList current={tab} aria-label={title ?? t.example}>
           <TabsTrigger value="preview">{t.preview}</TabsTrigger>
           <TabsTrigger value="code">{t.code}</TabsTrigger>
         </TabsList>
@@ -432,7 +433,7 @@ export function Toc({ items, locale, after }: { items: { id: string; label: stri
 
 // ── Article ──
 
-const meta = 'text-muted-foreground hover:text-foreground'
+const meta = 'text-muted-foreground hover:text-foreground px-2.5! font-medium! text-[12px]!'
 
 /** Copies the page's Markdown (the same file agents read) to the clipboard. */
 function CopyPage({ page, locale }: { page: DocPage; locale: Locale }) {
@@ -457,13 +458,13 @@ function CopyPage({ page, locale }: { page: DocPage; locale: Locale }) {
   }
   return (
     <>
-      <Button variant="outline" size="xs" onClick={copy} className={meta}>
+      <GlassButtonGroupItem onClick={copy} className={meta}>
         <span aria-hidden className="icon-swap">
           <HugeiconsIcon icon={CopyIcon} data-shown={!done} />
           <HugeiconsIcon icon={CheckIcon} data-shown={done} />
         </span>
         {t.copyPage}
-      </Button>
+      </GlassButtonGroupItem>
       <span role="status" className="sr-only">
         {done ? t.copied : ''}
       </span>
@@ -487,53 +488,59 @@ export function DocArticle({ page, locale }: { page: DocPage; locale: Locale }) 
             <p className="flex items-center gap-2 font-mono text-caption text-faint">
               {group.title[locale]}
             </p>
-            <div className="flex items-center gap-1.5">
-              {page.group === 'components' && <SaveComponent slug={page.slug} locale={locale} />}
+            <GlassButtonGroup size="sm" tempo="quick" aria-label={group.title[locale]} className="bg-surface text-foreground">
+              {page.group === 'components' && <><SaveComponent grouped slug={page.slug} locale={locale} /><GlassButtonGroupSeparator /></>}
               {prev && (
-                <Button asChild variant="outline" size="icon-sm" className={meta}>
+                <GlassButtonGroupItem asChild className="w-8 px-0! text-muted-foreground hover:text-foreground">
                   <DocLink page={prev} locale={locale} aria-label={`${t.prev}: ${prev.title[locale]}`}>
                     <HugeiconsIcon icon={ArrowLeft02Icon} aria-hidden />
                   </DocLink>
-                </Button>
+                </GlassButtonGroupItem>
               )}
               {next && (
-                <Button asChild variant="outline" size="icon-sm" className={meta}>
+                <GlassButtonGroupItem asChild className="w-8 px-0! text-muted-foreground hover:text-foreground">
                   <DocLink page={next} locale={locale} aria-label={`${t.next}: ${next.title[locale]}`}>
                     <HugeiconsIcon icon={ArrowRight02Icon} aria-hidden />
                   </DocLink>
-                </Button>
+                </GlassButtonGroupItem>
               )}
-            </div>
+            </GlassButtonGroup>
           </div>
           <h1 className="flex flex-wrap items-center gap-3 font-display text-[40px] leading-[1.05] tracking-[-0.01em] text-foreground">
             {page.title[locale]}
             {badge && <BadgePill locale={locale} kind={badge} />}
           </h1>
           <p className="max-w-[60ch] text-lead text-muted-foreground">{page.description[locale]}</p>
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <GlassButtonGroup size="sm" tempo="quick" aria-label={t.copyPage} className="bg-surface text-foreground">
             <CopyPage page={page} locale={locale} />
-            {CATALOG.includes(page) && (
-              <Button asChild variant="outline" size="xs" className={meta}>
-                <Link to="/{-$locale}/components/$slug" params={{ locale: localeParam(locale), slug: page.slug }}>
-                  {{ zh: '组件详情', en: 'Component details', ja: 'コンポーネント詳細', ko: '컴포넌트 상세', tr: 'Bileşen ayrıntıları' }[locale]}
-                  <HugeiconsIcon icon={ArrowRight02Icon} aria-hidden className="size-3" />
-                </Link>
-              </Button>
-            )}
-            <Button asChild variant="outline" size="xs" className={meta}>
+            <GlassButtonGroupSeparator />
+            <GlassButtonGroupItem asChild className={meta}>
               <a href={markdownPath(page, locale)}>
                 <HugeiconsIcon icon={FileTextIcon} aria-hidden />
                 {t.markdown}
               </a>
-            </Button>
+            </GlassButtonGroupItem>
+            </GlassButtonGroup>
             {page.group === 'components' && (
-              <Button asChild variant="outline" size="xs" className={meta}>
+              <GlassButtonGroup size="sm" tempo="quick" aria-label={page.title[locale]} className="bg-surface text-foreground">
+              {CATALOG.includes(page) && <>
+                <GlassButtonGroupItem asChild className={meta}>
+                  <Link to="/{-$locale}/components/$slug" params={{ locale: localeParam(locale), slug: page.slug }}>
+                    {{ zh: '组件详情', en: 'Component details', ja: 'コンポーネント詳細', ko: '컴포넌트 상세', tr: 'Bileşen ayrıntıları' }[locale]}
+                    <HugeiconsIcon icon={ArrowRight02Icon} aria-hidden className="size-3" />
+                  </Link>
+                </GlassButtonGroupItem>
+                <GlassButtonGroupSeparator />
+              </>}
+              <GlassButtonGroupItem asChild className={meta}>
                 <a href={`${REPO_URL}/blob/main/${REGISTRY.find((r) => r.name === page.slug)?.entries[0] ?? `src/components/liquid-glass/${page.slug}.tsx`}`} target="_blank" rel="noreferrer">
                   <GitHubMark className="size-3.5" />
                   {t.source}
                   <HugeiconsIcon icon={ArrowUpRight01Icon} aria-hidden className="size-3" />
                 </a>
-              </Button>
+              </GlassButtonGroupItem>
+              </GlassButtonGroup>
             )}
           </div>
         </header>

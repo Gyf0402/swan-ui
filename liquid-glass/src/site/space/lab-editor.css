@@ -1,18 +1,17 @@
 .wl-editor{position:relative;min-width:0;container:wl-editor / inline-size}
 .wl-actions,.wl-samples,.wl-status,.wl-entry{display:flex;align-items:center}
-.wl-actions{gap:2px;flex-wrap:wrap;padding:8px 12px 8px 18px;border-bottom:1px solid var(--border)}
+.wl-actions{gap:6px 10px;flex-wrap:wrap;padding:8px 12px 8px 18px;border-bottom:1px solid var(--border)}
 .wl-actions h2{margin-inline-end:auto}
 .wl-actions .wl-download{font-size:12px;font-weight:560}
 .wl-pad .wl-tools{flex:none;flex-wrap:nowrap}
 .wl-pad .wl-tools button{padding-inline:6px}
 .wl-single{padding-inline:10px;font-size:13px;font-weight:550}
-.wl-samples{gap:4px;flex-wrap:wrap}
-.wl-samples button{color:var(--sn-blue)}
-.wl-samples span[aria-hidden]{display:none}
+.wl-filebar .wl-samples button{color:var(--sn-blue)}
+.wl-samples button span[aria-hidden]{display:none}
 .wl-drag{position:absolute;inset:8px;display:grid;place-content:center;justify-items:center;gap:12px;pointer-events:none;text-align:center;border-radius:12px;border:1px dashed var(--sn-blue);background:color-mix(in srgb,var(--surface) 96%,transparent);color:var(--sn-blue);padding:18px;font-size:13px}
 .wl-editor>small:not([hidden]){display:block;padding:12px 18px;border-top:1px solid var(--border)}
 .wl-editor .uc-error{margin-top:0;color:var(--kind-removed)}
-.wl-editor small .we-add{display:block;margin:6px 0;color:var(--sn-blue);font-weight:550}
+.wl-editor small .we-add{display:flex;margin:6px 0;color:var(--sn-blue);font-weight:550}
 
 /* The overlay, current row, gutter and input all use a 22px baseline. */
 .wl-code{display:flex;position:relative;min-width:0;overflow:clip;isolation:isolate;--wl-gutter:48px;--wl-pad:14px}
@@ -76,19 +75,22 @@
 .wl-diff mark{background:color-mix(in srgb,var(--kind-removed) 12%,transparent);color:inherit;box-decoration-break:clone}
 .wl-diff>div+div mark{background:color-mix(in srgb,var(--kind-new) 15%,transparent)}
 
-@container wl-editor (max-width:680px){
+@container wl-editor (max-width:740px){
   .wl-actions:not(:lang(zh)) .wl-folder span{display:none}
 }
-@container wl-editor (max-width:612px){
+@container wl-editor (max-width:640px){
   .wl-actions .wl-folder span{display:none}
   .wl-actions:not(:lang(zh)):has(.wl-download) .wl-import span{display:none}
   .wl-actions{padding-inline:12px 8px}
 }
-@container wl-editor (max-width:560px){
+@container wl-editor (max-width:570px){
   .wl-actions:has(.wl-download) .wl-import span{display:none}
+  .wl-actions:not(:lang(zh)) .wl-expand span{display:none}
+  .wl-samples button span:not([aria-hidden]){display:none}
+  .wl-samples button span[aria-hidden]{display:inline}
 }
 @container wl-editor (max-width:480px){
-  .wl-actions:has(.wl-download) h2{position:absolute;clip-path:inset(50%)}
+  .wl-actions:has(.wl-download) h2{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .wl-actions:has(.wl-download) .wl-expand{margin-inline-start:auto}
   .wl-actions:not(:lang(zh)) .wl-import span{display:none}
   .wl-actions button{font-size:12px;padding-inline:6px}
@@ -96,13 +98,15 @@
   .wl-code .we-code{height:clamp(220px,32dvh,326px)}
   .wl-status{padding-inline:10px;gap:9px}
   .wl-files .wl-file{padding-inline:7px;font-size:12px}
-  .wl-samples span:not([aria-hidden]){display:none}
-  .wl-samples span[aria-hidden]{display:inline}
 }
 @container wl-editor (max-width:400px){
-  .wl-actions .wl-import span,.wl-actions:not(:lang(zh)) .wl-expand span{display:none}
+  .wl-actions .wl-import span{display:none}
   .wl-actions .wl-download{gap:3px;padding-inline:4px}
   .wl-actions h2{font-size:13px}
+}
+@container wl-editor (max-width:320px){
+  .wl-actions .wl-expand span,.wl-actions .wl-download svg{display:none}
+  .wl-actions{gap:6px;padding-inline:8px}
 }
 @container wl-editor (max-width:368px){
   .wl-status{font-size:11px}

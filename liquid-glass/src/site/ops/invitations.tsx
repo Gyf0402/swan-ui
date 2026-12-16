@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { SwanSelect } from '../controls/choice'
 import { Icon } from '../space/controls'
 import { Dialog } from '../space/preview'
@@ -17,9 +17,8 @@ function state(row:Batch,now:number) {
 export function Invitations({account,disabled}:{account:string;disabled:boolean}) {
   const [open,toggle]=useState(false)
   return <>
-    <button type="button" className="iv-trigger" disabled={disabled} onClick={()=>toggle(true)}>
-      管理邀请码 <Icon name="forward" size={15}/>
-    </button>
+    <GlassButton size="sm" className="iv-trigger" disabled={disabled} onClick={()=>toggle(true)}
+      aria-haspopup="dialog" icon={<Icon name="forward" size={15}/>}>管理邀请码</GlassButton>
     {open&&<Manager account={account} close={()=>toggle(false)}/>}
   </>
 }
@@ -57,11 +56,13 @@ function Manager({account,close}:{account:string;close:()=>void}) {
           <div><b>本批邀请码</b><span>{batch.capacity} 个名额 · {date.format(batch.expires)} 截止</span></div>
           <code dir="ltr">{issued.code}</code>
           <p>仅本次显示。请先复制，再单独交给受邀者。拿到此码的人均可使用剩余名额。</p>
-          <div>
-            <button type="button" className="iv-trigger" onClick={()=>{hint('');load({...data,issued:undefined})}}>已保存，隐藏</button>
-            <GlassButton size="sm" type="button" icon={<Icon name={copy==='已复制邀请码'?'check':'pin'} size={14}/>}
-              onClick={()=>void copyCode(issued.code)}>复制邀请码</GlassButton>
-          </div>
+          <GlassButtonGroup className="ops-toolbar" aria-label="本批邀请码操作" size="sm" tempo="quick">
+            <GlassButtonGroupItem onClick={()=>{hint('');load({...data,issued:undefined})}}>已保存，隐藏</GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+            <GlassButtonGroupItem onClick={()=>void copyCode(issued.code)}>
+              <Icon name={copy==='已复制邀请码'?'check':'pin'} size={14}/>复制邀请码
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
           {copy&&<p role="status">{copy}</p>}
         </div>:<>
           <p>每批生成一个共享码。单人邀请请选择 1 个名额。注册成功才会扣减，时间按北京时间显示。</p>
@@ -80,7 +81,7 @@ function Manager({account,close}:{account:string;close:()=>void}) {
         </>}
         <div className="iv-meta">
           <b>可用名额 {data.seats}</b>
-          {!issued&&<button className="iv-trigger" type="button" disabled={busy} onClick={()=>{ask('');reload(v=>v+1)}}>刷新批次</button>}
+          {!issued&&<GlassButton size="sm" className="iv-trigger" disabled={busy} onClick={()=>{ask('');reload(v=>v+1)}}>刷新批次</GlassButton>}
         </div>
         {!data.entries.length&&<p>暂无批次。已生成的邀请码只能查看一次。</p>}
         <div className="iv-list">
@@ -90,8 +91,11 @@ function Manager({account,close}:{account:string;close:()=>void}) {
               <div><b>批次 {row.id.slice(0,8)}</b><small>{date.format(row.expires)} 截止</small></div>
               <div><b>{row.used} / {row.capacity}</b><small data-active={active||undefined}>{status}</small></div>
               {active&&<div>
-                {confirm===row.id?<><button className="iv-trigger" type="button" disabled={busy} onClick={()=>ask('')}>取消</button>
-                  <button type="button" className="iv-trigger" disabled={busy} onClick={()=>void submit({action:'revoke',id:row.id})}>确认撤回</button></>:
+                {confirm===row.id?<GlassButtonGroup className="ops-toolbar" size="sm" tempo="quick" orientation="vertical" aria-label="撤回邀请" disabled={busy}>
+                  <GlassButtonGroupItem onClick={()=>ask('')}>取消</GlassButtonGroupItem>
+                  <GlassButtonGroupSeparator/>
+                  <GlassButtonGroupItem onClick={()=>void submit({action:'revoke',id:row.id})}>确认撤回</GlassButtonGroupItem>
+                </GlassButtonGroup>:
                   <button type="button" className="iv-trigger" disabled={busy||!!issued} onClick={()=>ask(row.id)}>撤回</button>}
               </div>}
             </div>
@@ -99,7 +103,7 @@ function Manager({account,close}:{account:string;close:()=>void}) {
         </div>
         {!!data.entries.length&&<p>优先展示有效批次，最多 30 批。撤回只会取消剩余名额，已注册的账号可正常登录。</p>}
       </>}
-      {error&&<p role="alert">{error} {!data&&<button className="iv-trigger" type="button" onClick={()=>reload(v=>v+1)}>重试</button>}</p>}
+      {error&&<p role="alert">{error} {!data&&<GlassButton size="sm" onClick={()=>reload(v=>v+1)}>重试</GlassButton>}</p>}
     </section>
   </Dialog>
 }

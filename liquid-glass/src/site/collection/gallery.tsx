@@ -4,7 +4,7 @@ import { arranged, useDiscovery } from '../space/discovery'
 import { SwanSelect } from '@/site/controls/choice'
 import { useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
 import { buildGrid, groups, pageSize, type Filter, type Result } from './grid'
 import { useBrowse } from './browse'
 import { column } from '../chrome'
@@ -12,6 +12,8 @@ import { usePublication } from '../publication'
 import { localizedPath, localeParam, type Locale } from '../i18n'
 import { collection } from './catalog'
 import { EntryCards } from './cards'
+import { CatalogPager, FacetTabs, useCompactFilters } from './catalog-controls'
+import { siteWords } from './site-words'
 import { GlassCredit } from './glass-credit'
 import { labels, type Section } from './labels'
 import { categories, type Category } from './classify'
@@ -50,6 +52,8 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const communityText = communityWords(locale)
   const visible = useMemo(()=>collection.filter(entry => !hidden.has(entry.id)),[hidden])
   const isLibrary = section === 'components'
+  const compact = useCompactFilters()
+  const sourceLabel = siteWords(locale).sources
   const hydrated = useHydrated()
   const groupName = (key:Filter) => key === '21st' ? '21st' : key==='creator'?communityText.creator:t[key]
   const locatedSearch = useLocation({ select: l => l.search }) as Record<string, unknown>
@@ -192,10 +196,10 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const available = categoryKeys
   const sourceGroups = groups
   const filtered:Result[]=isLibrary?grid.filtered:flows
-  const total=direct?.total??filtered.length
+  const total=direct?.total??remote.previous?.total??filtered.length
   const totalPages=Math.max(1,Math.ceil(total/pageSize))
   const page=direct?.page??Math.min(totalPages,staleSource?1:requested)
-  const cards=direct?.cards??filtered.slice((page-1)*pageSize,page*pageSize)
+  const cards=useMemo(()=>direct?.cards??filtered.slice((page-1)*pageSize,page*pageSize),[direct,filtered,page])
   const needsArchive=isLibrary && (group==='all'||group==='21st'||visualActive)
   const needsPosts=isLibrary ? (!visualActive && (group==='all'||group==='creator')) : platform==='allScenes'
   const pending=(needsArchive&&snapshot.loading)||(needsPosts&&creators.loading)||(advancedVisible&&declared.loading)||deferred!==q.trim()||visual.pending
@@ -231,7 +235,8 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const go = (next:number) => {
     if(next!==page)update({page:next === 1 ? undefined : next})
   }
-  const extra = deferred && !visualActive ? (isLibrary ? flows : grid.filtered) : []
+  const extra = deferred && !visualActive ? (isLibrary ? flows : grid.filtered) : null
+  const related = useMemo(() => extra?.slice(0,12), [extra])
   const source = (value:string) => update({ group: value === 'all' ? undefined : value, category: undefined, preview: undefined })
   const toggleFact = (facet: DiscoveryFacet, raw: string) => {
     const values = discovery[facet] as string[]
@@ -272,42 +277,19 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     {failed:popularity.failed, message:copy.rankingFailed, retry:popularity.retry},
     {failed:visual.failed, message:copy.visualFailed, retry:visual.retry},
   ]
-  const nav = <nav className="sw-pages" aria-label={t[section]}>
-    <GlassButton size="sm" disabled={page <= 1} onClick={() => go(page-1)}>{t.previous}</GlassButton>
-    {totalPages>20 ? <form className="sw-jump" key={page} onSubmit={event=>{
-      event.preventDefault()
-      const field=event.currentTarget.elements.namedItem('page') as HTMLInputElement
-      const value=Number(field.value)
-      if(Number.isSafeInteger(value)&&value>0)go(Math.min(value,totalPages))
-      field.value=String(page)
-    }}>
-      <input defaultValue={page} name="page" aria-label={t[section]} inputMode="numeric" autoComplete="off"
-        maxLength={String(totalPages).length} enterKeyHint="go" onFocus={e=>e.target.select()}
-        onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.value=String(page);e.currentTarget.blur()}}}
-        onBlur={e=>{if(!e.relatedTarget&&e.target.value!==String(page))e.target.form?.requestSubmit()
-          else e.target.value=String(page)}}/>
-      <span>/ {totalPages}</span>
-    </form> : <SwanSelect value={page} aria-label={t[section]} onValueChange={value=> go(Number(value))}>
-      {Array.from({length:totalPages},(_,i) => <option key={i} value={i+1}>{i+1} / {totalPages}</option>)}
-    </SwanSelect>}
-    <GlassButton size="sm" disabled={page >= totalPages} onClick={() => go(page+1)}>{t.next}</GlassButton>
-  </nav>
   return (
     <main className={column + ' sw-gallery'} data-view={section} data-density={isLibrary?density:undefined}>
-      {isLibrary && <aside className="sw-filters" aria-label={t.filter} aria-busy={partial || undefined}>
+      {isLibrary && compact !== true && <aside className="sw-filters" aria-label={t.filter} aria-busy={partial || undefined}>
         <div className="sw-filter-panel">
-          {sourceGroups.map(key => (
-            <button key={key} type="button" onClick={() => source(key)} aria-pressed={key === group}>
-              <span>{groupName(key)}</span><span>{sourceCount(key)}</span>
-            </button>
-          ))}
+          <FacetTabs label={sourceLabel} value={group} onValueChange={source}
+            options={sourceGroups.map(value => ({ value, label: groupName(value), count: sourceCount(value) }))} />
           <p>{t.categories}</p>
-          <button type="button" onClick={() => update({ category: undefined })} aria-pressed={!category}>
-            <span>{t.allCategories}</span><span>{partial?"–":preview?Object.values(counts).reduce((n,v)=>n+(v??0),0):sources[group]}</span>
-          </button>
-          {available.map(key => <button key={key} type="button" onClick={() => update({ category: category === key ? undefined : key })} aria-pressed={category === key}>
-            <span>{categories[key][locale]}</span><span>{partial?"–":counts[key] ?? 0}</span>
-          </button>)}
+          <FacetTabs label={t.categories} value={category ?? 'all'}
+            onValueChange={value => update({ category: value === 'all' || category === value ? undefined : value })}
+            options={[
+              { value: 'all', label: t.allCategories, count: partial ? '–' : preview ? Object.values(counts).reduce((n,v)=>n+(v??0),0) : sources[group] },
+              ...available.map(value => ({ value, label: categories[value][locale], count: partial ? '–' : counts[value] ?? 0 })),
+            ]} />
         </div>
       </aside>}
       <div className="sw-body">
@@ -324,22 +306,23 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
             : <GlassTabs aria-label={t.filter} size="sm" value={platform}
               options={(['allScenes', 'web', 'mobile'] as const).map(value => ({ value, label: t[value] }))}
               onValueChange={value => update({ platform: value === 'allScenes' ? undefined : value })} />}
-          {isLibrary && <VisualFinder locale={locale} finder={visual}/>}
           {isLibrary && <DiscoveryFilterControls locale={locale} open={advancedOpen} onOpenChange={setAdvancedOpen}
+            visual={<VisualFinder locale={locale} finder={visual}/>}
             filters={discovery} options={options} activeCount={discoveryCount}
             loading={declared.loading || (advancedVisible && ((needsArchive && snapshot.loading) || (needsPosts && creators.loading)))}
             failed={declared.failed} retry={declared.reload}
             density={density} onDensity={setDensity} onToggle={toggleFact}
             onClear={()=>update({stack:undefined,effect:undefined,license:undefined},false)}/>}
-          {isLibrary&&group==='21st'&&<button type="button" className="sw-ready-only" aria-pressed={preview}
+          {isLibrary&&group==='21st'&&<GlassButton size="sm" tempo="quick" material="tinted"
+            className={'sw-ready-only ' + (preview ? 'bg-foreground text-background' : 'bg-surface text-foreground')} aria-pressed={preview}
             onClick={()=>update({preview:preview?undefined:1})}>
             <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               {preview?<path d="M4 12 9.5 17.5 20 6.5"/>:<><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/></>}
             </svg>
-            {copy.previewName}<span>{partial?'…':previews}</span>
-          </button>}
-          {isLibrary && <div className="sw-mobile-filters">
-            <SwanSelect className="sw-picker" aria-label={t.filter} value={group} onValueChange={value=> source(value)}>
+            {copy.previewName}<span className="sw-preview-count">{partial?'…':previews}</span>
+          </GlassButton>}
+          {isLibrary && compact !== false && <div className="sw-mobile-filters">
+            <SwanSelect className="sw-picker" aria-label={sourceLabel} value={group} onValueChange={value=> source(value)}>
               {sourceGroups.map(k => <option key={k} value={k}>{groupName(k)}</option>)}
             </SwanSelect>
             <SwanSelect className="sw-picker" aria-label={t.categories} value={category ?? ''} onValueChange={value=> update({category:value || undefined})}>
@@ -356,12 +339,12 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
         {chips.length > 0 && <div className="sw-active-filters" aria-label={filterText.active}>
           <span>{filterText.active}</span>
           <div className="sw-active-chips">
-            {chips.map(chip => <button key={chip.key} type="button" onClick={chip.remove}
+            {chips.map(chip => <GlassButtonGroupItem key={chip.key} onClick={chip.remove}
               aria-label={filterText.remove.replace('{name}',chip.label)}>
               <span>{chip.label}</span><svg aria-hidden viewBox="0 0 12 12" width="10" height="10"><path d="m2.5 2.5 7 7m0-7-7 7" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round"/></svg>
-            </button>)}
+            </GlassButtonGroupItem>)}
           </div>
-          <button type="button" className="sw-clear-filters" onClick={()=>clearFilters()}>{filterText.clear}</button>
+          <GlassButton size="sm" material="tinted" className="sw-clear-filters bg-surface text-foreground" onClick={()=>clearFilters()}>{filterText.clear}</GlassButton>
         </div>}
         {visualActive && <p className="sw-note sw-visual-note">{copy.visualNote}</p>}
         {visual.error && <p className="sw-note sw-visual-note" role="alert">{copy[visual.error]}</p>}
@@ -370,7 +353,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
           {creators.loading && <span>{copy.loadingWorks}</span>}
         </p>}
         {failures.filter(row=>row.failed).map(row=><p key={row.message} className="sw-note sw-search-status" role="alert">
-          {row.message}<button type="button" className="press" onClick={row.retry} aria-label={t.retry+' · '+row.message}>{t.retry}</button>
+          {row.message}<GlassButton size="sm" onClick={row.retry} aria-label={t.retry+' · '+row.message}>{t.retry}</GlassButton>
         </p>)}
         {isLibrary && !loading && quiet && !popularity.loading && !popularity.failed && <p className="sw-note">{t.quiet}</p>}
         {loading ? <div className="sw-grid sw-loading" role="status" aria-label={visualActive?copy.visualPreparing:searching?copy.waiting:t.indexLoading} aria-busy>
@@ -392,10 +375,10 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
             </div>
             <FeedbackLink locale={locale}/>
           </div>}
-        {!loading && totalPages > 1 && nav}
-        {extra.length > 0 && <section className="sw-related">
+        {(!loading || remote.previous) && totalPages > 1 && <CatalogPager locale={locale} label={t[section]} page={page} pages={totalPages} go={go} />}
+        {extra && related && related.length > 0 && <section className="sw-related">
           <h2>{isLibrary ? t.ideas : t.related}</h2>
-          <EntryCards entries={extra.slice(0,12)} locale={locale} />
+          <EntryCards entries={related} locale={locale} />
           {extra.length > 12 && <GlassButton size="sm" onClick={() => navigate({
             to:isLibrary?'/{-$locale}/inspiration':'/{-$locale}/components', params:{locale:localeParam(locale)}, state,
           })}>{isLibrary ? copy.allIdeas : t.all} ({extra.length})</GlassButton>}

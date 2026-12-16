@@ -1,5 +1,5 @@
 import { useEffect, useId } from 'react'
-import type { Locale } from '../i18n'
+import { localeFromParam, type Locale } from '../i18n'
 
 const hints = {
   zh: ['请先选择一项。','请勾选此项后继续。','请填写此项。','请输入有效的邮箱地址。','请输入完整的网址。'],
@@ -37,7 +37,10 @@ export function SwanValidation({locale}:{locale:Locale}) {
       const anchor=field.dataset.slot==='select-form-input'
         ?field.closest('label')?.querySelector<HTMLElement>('.swan-choice'):field
       if(!anchor||!anchor.getClientRects().length)return
-      const text=issue(field,locale)
+      // The workspace changes its own language without changing the route.
+      const lang=field.closest<HTMLElement>('[lang]')?.lang.split('-')[0].toLowerCase()
+      const activeLocale=localeFromParam(lang||locale)??locale
+      const text=issue(field,activeLocale)
       if(!text)return
       event.preventDefault()
       // One check can emit multiple invalid events, in document order.
@@ -49,6 +52,7 @@ export function SwanValidation({locale}:{locale:Locale}) {
         release?.()
         const hint=document.createElement('span')
         hint.id=id
+        hint.lang=activeLocale
         hint.className='swan-invalid'
         hint.textContent=text
         hint.setAttribute('role','alert')

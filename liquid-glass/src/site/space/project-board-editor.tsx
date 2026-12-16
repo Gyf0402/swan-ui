@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
+import { PortalInput } from './portal'
 import {
   GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger,
 } from '@/components/liquid-glass/glass-dropdown-menu'
@@ -20,32 +22,38 @@ type Confirm = {kind:'board'}|{kind:'items'}|{kind:'section';section:BoardSectio
 const metaOf = (board:Board):Meta=>({title:board.title,description:board.description,theme:board.theme,coverRef:board.coverRef})
 
 type Direction = 'up'|'down'|'top'|'bottom'
+type BoardAction = (label:string,body:Record<string,unknown>,success?:string,after?:(result:Board)=>void)=>Promise<boolean>
 
-function OrderActions({index,total,locale,busy,onMove,onRemove,label}:{
+const OrderActions = memo(function OrderActions({index,total,locale,busy,onMove,onRemove,label,children}:{
   index:number;total:number;locale:Locale;busy:boolean;label:string
-  onMove:(direction:Direction)=>void;onRemove:()=>void
+  onMove:(direction:Direction)=>void;onRemove:()=>void;children?:ReactNode
 }) {
   const words = boardWords(locale)
   const first = index===0
   const last = index===total-1
-  return <div className="pb-order-buttons" role="group" aria-label={label}>
-    <button type="button" className="sn-button sn-icon sn-quiet pb-up" disabled={busy||first}
-      aria-label={words.moveUp} title={words.moveUp} onClick={()=>onMove('up')}><Icon name="down" size={17}/></button>
-    <button type="button" className="sn-button sn-icon sn-quiet" disabled={busy||last}
-      aria-label={words.moveDown} title={words.moveDown} onClick={()=>onMove('down')}><Icon name="down" size={17}/></button>
-    <GlassDropdownMenu tempo="quick">
-      <GlassDropdownMenuTrigger disabled={busy} aria-label={words.actions} title={words.actions} className="pb-menu-trigger">
-        <Icon name="more" size={17}/>
+  // Reuse the menu's anchor for both move commands, keeping one surface for the entire control.
+  return <GlassDropdownMenu tempo="quick">
+    <GlassButtonGroup size="sm" className="pb-order-buttons bg-surface text-foreground" aria-label={label} disabled={busy}>
+      {children}
+      <GlassButtonGroupItem className="pb-up" disabled={first}
+        aria-label={words.moveUp} title={words.moveUp} onClick={()=>onMove('up')}><Icon name="down" size={17}/></GlassButtonGroupItem>
+      <GlassButtonGroupItem disabled={last}
+        aria-label={words.moveDown} title={words.moveDown} onClick={()=>onMove('down')}><Icon name="down" size={17}/></GlassButtonGroupItem>
+      <GlassButtonGroupSeparator/>
+      <GlassDropdownMenuTrigger asChild disabled={busy}>
+        <GlassButtonGroupItem className="pb-menu-trigger" aria-label={words.actions} title={words.actions}>
+          <Icon name="more" size={17}/>
+        </GlassButtonGroupItem>
       </GlassDropdownMenuTrigger>
-      <GlassDropdownMenuContent align="end">
-        <GlassDropdownMenuItem disabled={first} onSelect={()=>onMove('top')}>{words.moveTop}</GlassDropdownMenuItem>
-        <GlassDropdownMenuItem disabled={last} onSelect={()=>onMove('bottom')}>{words.moveBottom}</GlassDropdownMenuItem>
-        <GlassDropdownMenuSeparator/>
-        <GlassDropdownMenuItem destructive onSelect={onRemove}><Icon name="remove" size={16}/>{words.remove}</GlassDropdownMenuItem>
-      </GlassDropdownMenuContent>
-    </GlassDropdownMenu>
-  </div>
-}
+    </GlassButtonGroup>
+    <GlassDropdownMenuContent align="end">
+      <GlassDropdownMenuItem disabled={first} onSelect={()=>onMove('top')}>{words.moveTop}</GlassDropdownMenuItem>
+      <GlassDropdownMenuItem disabled={last} onSelect={()=>onMove('bottom')}>{words.moveBottom}</GlassDropdownMenuItem>
+      <GlassDropdownMenuSeparator/>
+      <GlassDropdownMenuItem destructive onSelect={onRemove}><Icon name="remove" size={16}/>{words.remove}</GlassDropdownMenuItem>
+    </GlassDropdownMenuContent>
+  </GlassDropdownMenu>
+})
 
 // The grip is an optional mouse shortcut. The same four moves are available
 // without dragging, including on touch screens and from the keyboard.
@@ -133,19 +141,56 @@ function SectionEditor({
         placeholder={words.sectionNote} onChange={e=>{setNote(e.target.value);setState('idle')}} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void save()}}}/>
     </div>
     <div className="pb-row-actions sn-actions">
-      {dirty||state==='error'?<button type="button" className="sn-button" disabled={busy||!title.trim()} onClick={()=>void save()}>{state==='saving'?words.noteSaving:words.sectionsApply}</button>:state==='saved'?<span className="pb-saved-mark">{words.saved}</span>:null}
+      {dirty||state==='error'?<GlassButton size="sm" disabled={busy||!title.trim()} onClick={()=>void save()}>{state==='saving'?words.noteSaving:words.sectionsApply}</GlassButton>:state==='saved'?<span className="pb-saved-mark">{words.saved}</span>:null}
       <OrderActions index={index} total={total} locale={locale} busy={busy} onMove={onMove} onRemove={onRemove} label={section.title}/>
     </div>
   </div>
 }
 
-function ItemEditor({
-  item, index, total, locale, limits, busy, selected, sections, coverRef,
-  onSelect, onMove, onSaveNote, onSection, onCover, onRemove,
-}:{
-  item:BoardItem;index:number;total:number;locale:Locale;limits:BoardList['limits'];busy:boolean;selected:boolean;sections:BoardSection[];coverRef:string
-  onSelect:(checked:boolean)=>void;onMove:(direction:Direction)=>void
-  onSaveNote:(note:string)=>Promise<boolean>;onSection:(sectionId:string)=>void;onCover:()=>void;onRemove:()=>void
+const SectionList = memo(function SectionList({board,locale,busy,runAction,onRemove}:{
+  board:Board;locale:Locale;busy:boolean;runAction:BoardAction;onRemove:(section:BoardSection)=>void
+}) {
+  const {id,revision,sections} = board
+  function moveSection(index:number,direction:Direction) {
+    const order = sections.map(section=>section.id)
+    const target = direction==='top'?0:direction==='bottom'?order.length-1:direction==='up'?Math.max(0,index-1):Math.min(order.length-1,index+1)
+    if (target===index) return
+    const [moved] = order.splice(index,1)
+    order.splice(target,0,moved)
+    void runAction('section-order',{action:'sectionOrder',board:id,revision,order})
+  }
+  return <div className="pb-sections-list">{sections.map((section,index)=>
+    <SectionEditor key={section.id} section={section} index={index} total={sections.length} locale={locale} busy={busy}
+      onSave={(title,note)=>runAction('section-'+section.id,{action:'sectionSave',board:id,section:section.id,revision,title,note})}
+      onMove={direction=>moveSection(index,direction)} onRemove={()=>onRemove(section)}/>)}
+  </div>
+})
+
+function NewSection({board,locale,busy,limits,runAction}:{
+  board:Board;locale:Locale;busy:boolean;limits:BoardList['limits'];runAction:BoardAction
+}) {
+  const words = boardWords(locale)
+  const [title,setTitle] = useState('')
+  const [note,setNote] = useState('')
+  const disabled = busy||board.sections.length>=limits.sections
+  async function submit(event:FormEvent) {
+    event.preventDefault()
+    if (disabled||!title.trim()) return
+    const ok = await runAction('section-add',{action:'sectionAdd',board:board.id,revision:board.revision,
+      title:title.trim(),note:note.trim()})
+    if (ok) { setTitle('');setNote('') }
+  }
+  return <form className="pb-new-section" onSubmit={e=>void submit(e)}>
+    <PortalInput className="pb-input" value={title} maxLength={limits.sectionTitle} disabled={disabled}
+      aria-label={words.sectionTitle} placeholder={words.sectionTitle} onValueChange={setTitle}/>
+    <PortalInput className="pb-input" value={note} maxLength={limits.sectionNote} disabled={disabled}
+      aria-label={words.sectionNote} placeholder={words.sectionNote} onValueChange={setNote}/>
+    <GlassButton size="sm" type="submit" disabled={disabled||!title.trim()} icon={<Icon name="new"/>} iconPosition="start">{words.addSection}</GlassButton>
+  </form>
+}
+
+function ItemNote({item,locale,limit,busy,onSaveNote}:{
+  item:BoardItem;locale:Locale;limit:number;busy:boolean;onSaveNote:(note:string)=>Promise<boolean>
 }) {
   const words = boardWords(locale)
   const [note,setNote] = useState(item.note)
@@ -155,13 +200,37 @@ function ItemEditor({
     if (item.note!==lastServer) { setNote(item.note);setLastServer(item.note);setState('idle') }
   },[item.note,lastServer])
   const dirty = note.trim()!==lastServer
-  const warning = warningFor(words,item.status)
   async function save() {
     if (busy||!dirty) return
     setState('saving')
     const ok = await onSaveNote(note.trim())
     if (ok) { setLastServer(note.trim());setState('saved') } else setState('error')
   }
+  return <div className="pb-note-field" data-dirty={dirty||undefined}>
+    <label htmlFor={'pb-note-'+item.id}><Icon name="edit" size={14}/><span className="sr-only">{words.itemNote}</span></label>
+    <textarea id={'pb-note-'+item.id} className="pb-textarea" rows={1} value={note} maxLength={limit}
+      placeholder={words.itemNotePlaceholder} disabled={busy}
+      onChange={e=>{setNote(e.target.value);setState('idle')}}
+      onKeyDown={e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void save()}}}/>
+    <div className="pb-note-foot">
+      <span>{note.length}/{limit}</span>
+      <span aria-live="polite" data-error={state==='error'||undefined}>{state==='saved'?words.noteSaved:state==='error'?words.saveError:''}</span>
+      <GlassButtonGroupItem className="pb-note-save" disabled={busy||!dirty} onClick={()=>void save()}>{state==='saving'?words.noteSaving:words.saveNote}</GlassButtonGroupItem>
+    </div>
+  </div>
+}
+
+const ItemEditor = memo(function ItemEditor({
+  item, index, board, locale, noteLimit, busy, selected, onSelect, onCoverSaved, runAction,
+}:{
+  item:BoardItem;index:number;board:Board;locale:Locale;noteLimit:number;busy:boolean;selected:boolean
+  onSelect:(id:string,checked:boolean)=>void;onCoverSaved:(result:Board)=>void;runAction:BoardAction
+}) {
+  const words = boardWords(locale)
+  const {sections,coverRef,revision} = board
+  const total = board.items.length
+  const ref = {board:board.id,item:item.id,revision}
+  const warning = warningFor(words,item.status)
   const title = item.resource?.title||words.resourceUnavailable
   return <article className="pb-item" data-index={index} data-status={item.status} data-selected={selected||undefined}>
     <div className="pb-item-lead">
@@ -174,7 +243,7 @@ function ItemEditor({
         </svg>
       </span>
       <label className="pb-check" title={words.selectItem}>
-        <input type="checkbox" checked={selected} disabled={busy} aria-label={words.selectItem+' '+title} onChange={e=>onSelect(e.target.checked)}/>
+        <input type="checkbox" checked={selected} disabled={busy} aria-label={words.selectItem+' '+title} onChange={e=>onSelect(item.id,e.target.checked)}/>
         <span aria-hidden><Icon name="check" size={13}/></span>
       </label>
     </div>
@@ -190,34 +259,29 @@ function ItemEditor({
     <div className="pb-item-controls">
       {sections.length>0&&<div className="pb-inline-field">
         <SwanSelect className="pb-select" value={item.sectionId||'__none'} aria-label={words.sectionLabel} disabled={busy}
-          onValueChange={value=>onSection(value==='__none'?'':value)}>
+          onValueChange={value=>void runAction('section-'+item.id,{...ref,action:'itemSave',sectionId:value==='__none'?'':value})}>
           <option value="__none">{words.noSection}</option>
           {sections.map(section=><option key={section.id} value={section.id}>{section.title}</option>)}
         </SwanSelect>
       </div>}
       <div className="pb-item-cover-actions">
-        {coverRef===item.id?<span className="pb-cover-mark" title={words.coverSet}>
-          <Icon name="albums" size={17}/><span className="sr-only">{words.coverSet}</span>
-        </span>:<button className="sn-button sn-quiet sn-icon" type="button" aria-label={words.chooseCover}
-          title={words.chooseCover} disabled={busy||!item.resource} onClick={onCover}><Icon name="albums" size={17}/></button>}
-        <OrderActions index={index} total={total} locale={locale} busy={busy} onMove={onMove} onRemove={onRemove} label={title}/>
+        <OrderActions index={index} total={total} locale={locale} busy={busy} label={title}
+          onMove={direction=>void runAction('move-'+item.id,{...ref,action:'itemMove',direction})}
+          onRemove={()=>void runAction('remove-'+item.id,{...ref,action:'itemRemove'})}>
+          {coverRef===item.id?<span className="pb-cover-mark" title={words.coverSet}>
+            <Icon name="albums" size={17}/><span className="sr-only">{words.coverSet}</span>
+          </span>:<GlassButtonGroupItem aria-label={words.chooseCover} title={words.chooseCover} disabled={!item.resource}
+            onClick={()=>void runAction('cover-'+item.id,{action:'save',id:board.id,revision,cover:item.id},words.saved,onCoverSaved)}>
+            <Icon name="albums" size={17}/>
+          </GlassButtonGroupItem>}
+        </OrderActions>
       </div>
     </div>
     {warning&&<p className="pb-item-warning">{warning}</p>}
-    <div className="pb-note-field" data-dirty={dirty||undefined}>
-      <label htmlFor={'pb-note-'+item.id}><Icon name="edit" size={14}/><span className="sr-only">{words.itemNote}</span></label>
-      <textarea id={'pb-note-'+item.id} className="pb-textarea" rows={1} value={note} maxLength={limits.itemNote}
-        placeholder={words.itemNotePlaceholder} disabled={busy}
-        onChange={e=>{setNote(e.target.value);setState('idle')}}
-        onKeyDown={e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void save()}}}/>
-      <div className="pb-note-foot">
-        <span>{note.length}/{limits.itemNote}</span>
-        <span aria-live="polite" data-error={state==='error'||undefined}>{state==='saved'?words.noteSaved:state==='error'?words.saveError:''}</span>
-        <button className="sn-button" type="button" disabled={busy||!dirty} onClick={()=>void save()}>{state==='saving'?words.noteSaving:words.saveNote}</button>
-      </div>
-    </div>
+    <ItemNote item={item} locale={locale} busy={busy} limit={noteLimit}
+      onSaveNote={note=>runAction('note-'+item.id,{...ref,action:'itemSave',note},words.noteSaved)}/>
   </article>
-}
+})
 
 export function BoardEditor({
   id, locale, account, limits, onBack, onOpenCopy,
@@ -226,7 +290,7 @@ export function BoardEditor({
   const [detail,setDetail] = useState<Board|null>(null)
   const [meta,setMeta] = useState<Meta>({title:'',description:'',theme:'lagoon',coverRef:''})
   const [loading,setLoading] = useState(true)
-  const [loadError,setLoadError] = useState('')
+  const [loadError,setLoadError] = useState<unknown>()
   const [busy,setBusy] = useState('')
   const busyRef = useRef(false)
   const [notice,setNotice] = useState<Notice|null>(null)
@@ -235,21 +299,29 @@ export function BoardEditor({
   const [confirm,setConfirm] = useState<Confirm|null>(null)
   const shareArea = useRef<HTMLElement>(null)
   const settingsArea = useRef<HTMLElement>(null)
-  const [newSection,setNewSection] = useState({title:'',note:''})
-  const [shareCopied,setShareCopied] = useState(false)
+  const [copiedUrl,setCopiedUrl] = useState('')
+  const confirmSection = useCallback((section:BoardSection)=>setConfirm({kind:'section',section}),[])
+  const loadExport = useCallback(()=>api<BoardExport>('/api/boards',{action:'export',id,locale,origin:location.origin},account),[id,locale,account])
 
-  async function loadBoard() {
-    setLoading(true);setLoadError('');setNotice(null)
+  // Translate errors at render time so a language switch keeps the draft and its item editors mounted.
+  const loadBoard = useCallback(async()=>{
+    setLoading(true);setLoadError(undefined);setNotice(null)
     try {
       const next = await api<Board>('/api/boards?board='+encodeURIComponent(id),undefined,account)
       setDetail(next);setMeta(metaOf(next));setSelection(new Set())
     } catch (caught) {
-      setLoadError(noticeMessage(locale,caught,words.loadError))
+      setLoadError(caught)
     } finally { setLoading(false) }
-  }
-  useEffect(()=>{void loadBoard()},[id,account])
+  },[id,account])
+  useEffect(()=>{void loadBoard()},[loadBoard])
 
-  function applyResult(result:Board, after?:()=>void) {
+  const selectItem = useCallback((id:string,checked:boolean)=>setSelection(previous=>{
+    const next = new Set(previous)
+    if (checked) next.add(id); else next.delete(id)
+    return next
+  }),[])
+  const coverSaved = useCallback((result:Board)=>setMeta(current=>({...current,coverRef:result.coverRef})),[])
+  const applyResult = useCallback((result:Board)=>{
     setDetail(result)
     setMeta(current=>current.coverRef && current.coverRef!==result.coverRef &&
       !result.items.some(item=>item.id===current.coverRef) ? {...current,coverRef:result.coverRef} : current)
@@ -257,27 +329,27 @@ export function BoardEditor({
       const present = new Set(result.items.map(item=>item.id))
       return new Set([...previous].filter(value=>present.has(value)))
     })
-    after?.()
-  }
+  },[])
 
-  async function runAction(label:string, body:Record<string,unknown>, success=words.saved, after?:(result:Board)=>void) {
+  const runAction = useCallback<BoardAction>(async function run(label, body, success=words.saved, after) {
     if (busyRef.current) return false
     busyRef.current = true
     setBusy(label);setNotice(null)
     try {
       const result = await api<Board>('/api/boards',body,account)
-      applyResult(result,()=>after?.(result))
+      applyResult(result)
+      after?.(result)
       setNotice({tone:'ok',text:success})
       return true
     } catch (caught) {
       const conflict = caught instanceof ApiIssue && caught.status===409
       setNotice({tone:'error',text:noticeMessage(locale,caught,words.saveError),
-        retry:conflict ? ()=>void loadBoard() : ()=>{void runAction(label,body,success,after)}})
+        retry:conflict ? ()=>void loadBoard() : ()=>{void run(label,body,success,after)}})
       return false
     } finally {
       busyRef.current=false;setBusy('')
     }
-  }
+  },[account,locale,words,loadBoard,applyResult])
 
   async function deleteBoard() {
     if (!detail||busyRef.current) return
@@ -302,14 +374,19 @@ export function BoardEditor({
   }
 
   if (loading) return <div className="pb-root"><div className="pb-state" role="status"><span className="pb-spinner" aria-hidden/><p>{words.loading}</p></div></div>
-  if (loadError||!detail) return <div className="pb-root"><div className="pb-state" role="alert"><p>{loadError||words.loadError}</p><button type="button" className="pb-text-btn" onClick={()=>void loadBoard()}>{words.retry}</button></div></div>
+  if (loadError||!detail) return <div className="pb-root"><div className="pb-state" role="alert"><p>{noticeMessage(locale,loadError,words.loadError)}</p><GlassButton size="sm" onClick={()=>void loadBoard()}>{words.retry}</GlassButton></div></div>
 
   const current = detail
   const dirty = meta.title!==detail.title||meta.description!==detail.description||meta.theme!==detail.theme||meta.coverRef!==detail.coverRef
   const shareUrl = (()=>{
     if (detail.visibility!=='public'||!detail.sharePath) return ''
-    try { const url = new URL(detail.sharePath,location.origin);url.pathname=localizedPath('/dashboard',locale);return url.href } catch { return '' }
+    try {
+      const url = new URL(detail.sharePath,location.origin)
+      url.searchParams.set('lang',locale)
+      return url.href
+    } catch { return '' }
   })()
+  const shareCopied = !!shareUrl && copiedUrl===shareUrl
 
   async function saveMeta(event:FormEvent) {
     event.preventDefault()
@@ -317,36 +394,18 @@ export function BoardEditor({
     await runAction('meta',{action:'save',id:detail.id,revision:detail.revision,title:meta.title.trim(),
       description:meta.description.trim(),theme:meta.theme,cover:meta.coverRef||'auto'},words.saved,result=>setMeta(metaOf(result)))
   }
-  async function addSection(event:FormEvent) {
-    event.preventDefault()
-    if (!detail||!newSection.title.trim()) return
-    const ok = await runAction('section-add',{action:'sectionAdd',board:detail.id,revision:detail.revision,
-      title:newSection.title.trim(),note:newSection.note.trim()},words.saved)
-    if (ok) setNewSection({title:'',note:''})
-  }
   async function copyShare() {
     if (!shareUrl) return
     const ok = await copyText(shareUrl)
-    if (ok) { setShareCopied(true);setNotice({tone:'ok',text:words.copied}) }
+    if (ok) { setCopiedUrl(shareUrl);setNotice({tone:'ok',text:words.copied}) }
     else setNotice({tone:'error',text:words.copyFailed,retry:()=>void copyShare()})
   }
   async function toggleShare() {
     if (!detail) return
     const revoke = detail.visibility==='public'
-    setShareCopied(false)
+    setCopiedUrl('')
     await runAction(revoke?'unshare':'share',{action:revoke?'unshare':'share',id:detail.id,revision:detail.revision},
       revoke?words.privateTag:words.shareReady)
-  }
-  async function sectionOrder(order:string[]) {
-    await runAction('section-order',{action:'sectionOrder',board:current.id,revision:current.revision,order},words.saved)
-  }
-  function moveSection(index:number,direction:Direction) {
-    const ids = current.sections.map(section=>section.id)
-    const target = direction==='top'?0:direction==='bottom'?ids.length-1:direction==='up'?Math.max(0,index-1):Math.min(ids.length-1,index+1)
-    if (target===index) return
-    const [moved] = ids.splice(index,1)
-    ids.splice(target,0,moved)
-    void sectionOrder(ids)
   }
   async function addFromCatalog(resource:string) {
     return runAction('add-'+resource,{action:'itemAdd',board:current.id,resource,revision:current.revision},words.added)
@@ -363,11 +422,10 @@ export function BoardEditor({
   }
 
   const shared = detail.visibility==='public'
-  const noMoreSections = !!busy||detail.sections.length>=limits.sections
   const counts = detail.counts
   return <div className="pb-root pb-editor">
     <div className="pb-editor-top">
-      <button type="button" className="pb-back pb-text-btn" onClick={onBack}><Icon name="back" size={16}/>{words.back}</button>
+      <GlassButton size="sm" className="pb-back" icon={<Icon name="back"/>} iconPosition="start" onClick={onBack}>{words.back}</GlassButton>
       <div className="pb-editor-status" aria-live="polite">
         {busy?<span className="pb-saving"><span className="pb-spinner" aria-hidden/>{words.saving}</span>:notice?.tone==='ok'?<span className="pb-saved-mark"><Icon name="check" size={14}/>{notice.text}</span>:null}
       </div>
@@ -382,47 +440,53 @@ export function BoardEditor({
           <span>{boardCount(locale,'sectionsCount',detail.sections.length)}</span>
         </div>
       </div>
-      <div className="sn-actions">
-        <button type="button" className="sn-button pb-jump" onClick={()=>shareArea.current?.focus()}>
-          <Icon name="pin" size={16}/>{words.shareTitle}
-        </button>
-        <button type="button" className="sn-button sn-icon sn-quiet pb-jump"
+      <GlassButtonGroup className="pb-board-actions bg-surface text-foreground" aria-label={words.actions}>
+        <GlassButtonGroupItem className="pb-jump" title={words.shareTitle} aria-label={words.shareTitle} onClick={()=>shareArea.current?.focus()}>
+          <Icon name="pin" size={16}/><span className="pb-share-label">{words.shareTitle}</span>
+        </GlassButtonGroupItem>
+        <GlassButtonGroupItem className="pb-jump pb-icon"
           title={words.metadata} aria-label={words.metadata} onClick={()=>settingsArea.current?.focus()}>
           <Icon name="edit" size={16}/>
-        </button>
-        <button type="button" className="sn-button pb-duplicate" aria-label={words.duplicate} title={words.duplicate} disabled={!!busy} onClick={()=>void duplicateBoard()}>
-          <Icon name="works" size={15}/><span>{busy==='duplicate'?words.saving:words.duplicate}</span>
-        </button>
-        <button type="button" className="sn-button sn-icon sn-quiet pb-remove-link" disabled={!!busy}
-          aria-label={words.deleteBoard} title={words.deleteBoard} onClick={()=>setConfirm({kind:'board'})}><Icon name="remove" size={17}/></button>
-      </div>
+        </GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem className="pb-duplicate" aria-label={words.duplicate} title={words.duplicate} disabled={!!busy} onClick={()=>void duplicateBoard()}>
+          <Icon name="works" size={15}/><span className="pb-duplicate-label">{busy==='duplicate'?words.saving:words.duplicate}</span>
+        </GlassButtonGroupItem>
+        <GlassButtonGroupItem className="pb-icon pb-remove-link" disabled={!!busy}
+          aria-label={words.deleteBoard} title={words.deleteBoard} onClick={()=>setConfirm({kind:'board'})}><Icon name="remove" size={17}/></GlassButtonGroupItem>
+      </GlassButtonGroup>
     </header>
     {notice?.tone==='error'&&<div className="pb-inline-error" role="alert">
       <span>{notice.text}</span>
-      {notice.retry&&<button type="button" onClick={notice.retry}>{words.retry}</button>}
+      {notice.retry&&<GlassButton size="sm" onClick={notice.retry}>{words.retry}</GlassButton>}
     </div>}
     <div className="pb-editor-grid">
       <div className="pb-editor-main">
         <section className="pb-items-panel sn-panel">
           <div className="pb-panel-head">
             <div><h3>{words.items}</h3><p>{words.itemsHint}</p></div>
-            <div className="sn-actions">
-              {detail.items.length>0&&<button type="button" className="pb-text-btn" disabled={!!busy}
+            {detail.items.length>0?<GlassButtonGroup size="sm" className="pb-resource-actions bg-foreground text-background" aria-label={words.items} disabled={!!busy}>
+              <GlassButtonGroupItem
                 onClick={()=>setSelection(selection.size?new Set():new Set(detail.items.map(item=>item.id)))}>
                 {selection.size?words.clearSelection:words.selectAll}
-              </button>}
-              <button className="sn-button sn-primary" type="button" disabled={!!busy||detail.items.length>=limits.items}
-                onClick={()=>setCatalogOpen(true)}><Icon name="new" size={16}/>{words.addResource}</button>
-            </div>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator/>
+              <GlassButtonGroupItem disabled={detail.items.length>=limits.items}
+                onClick={()=>setCatalogOpen(true)}><Icon name="new" size={16}/>{words.addResource}</GlassButtonGroupItem>
+            </GlassButtonGroup>:<GlassButton size="sm" material="tinted" className="uc-primary" icon={<Icon name="new"/>} iconPosition="start"
+              disabled={!!busy||detail.items.length>=limits.items} onClick={()=>setCatalogOpen(true)}>{words.addResource}</GlassButton>}
           </div>
           {detail.items.length>0?<>
             {selection.size>0&&<div className="pb-batch-bar sn-actions">
               <span>{selection.size} {words.selectedCount}</span>
-              {selection.size<detail.items.length&&<button type="button" className="pb-text-btn" disabled={!!busy}
-                onClick={()=>setSelection(new Set(detail.items.map(item=>item.id)))}>{words.selectAll}</button>}
-              <button type="button" className="pb-text-btn pb-remove-link" disabled={!!busy} onClick={()=>setConfirm({kind:'items'})}>
-                <Icon name="remove" size={14}/>{words.removeSelected}
-              </button>
+              <GlassButtonGroup size="sm" className="pb-resource-actions bg-surface text-foreground" aria-label={words.selectedCount} disabled={!!busy}>
+                <GlassButtonGroupItem disabled={selection.size===detail.items.length}
+                  onClick={()=>setSelection(new Set(detail.items.map(item=>item.id)))}>{words.selectAll}</GlassButtonGroupItem>
+                <GlassButtonGroupSeparator/>
+                <GlassButtonGroupItem className="pb-remove-link" onClick={()=>setConfirm({kind:'items'})}>
+                  <Icon name="remove" size={14}/>{words.removeSelected}
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
             </div>}
             <ItemList onSort={(from,to)=>{
               const items=detail.items.map(item=>item.id)
@@ -431,24 +495,8 @@ export function BoardEditor({
               void runAction('arrange',{action:'arrange',board:detail.id,items,revision:detail.revision})
             }}>
               {detail.items.map((item,index)=>
-              <ItemEditor key={item.id} item={item} index={index} total={detail.items.length} locale={locale} limits={limits}
-                busy={!!busy} selected={selection.has(item.id)} sections={detail.sections}
-                coverRef={detail.coverRef}
-                onSelect={checked=>setSelection(previous=>{
-                  const next = new Set(previous)
-                  if (checked) next.add(item.id); else next.delete(item.id)
-                  return next
-                })}
-                onMove={direction=>{void runAction('move-'+item.id,{action:'itemMove',board:detail.id,item:item.id,
-                  direction,revision:detail.revision},words.saved)}}
-                onSaveNote={note=>runAction('note-'+item.id,{action:'itemSave',board:detail.id,item:item.id,
-                  revision:detail.revision,note},words.noteSaved)}
-                onSection={sectionId=>{void runAction('section-'+item.id,{action:'itemSave',board:detail.id,item:item.id,
-                  revision:detail.revision,sectionId},words.saved)}}
-                onCover={()=>{void runAction('cover-'+item.id,{action:'save',id:detail.id,revision:detail.revision,
-                  cover:item.id},words.saved,result=>setMeta(current=>({...current,coverRef:result.coverRef}))) }}
-                onRemove={()=>{void runAction('remove-'+item.id,{action:'itemRemove',board:detail.id,item:item.id,
-                  revision:detail.revision},words.saved)}}/>)}
+              <ItemEditor key={item.id} item={item} index={index} board={detail} locale={locale} noteLimit={limits.itemNote}
+                busy={!!busy} selected={selection.has(item.id)} onSelect={selectItem} onCoverSaved={coverSaved} runAction={runAction}/>)}
             </ItemList>
             <p className="pb-limit-copy">
               <span>{counts.items}/{limits.items} {words.itemsCount}</span>
@@ -463,24 +511,12 @@ export function BoardEditor({
 
         <section className="pb-sections-panel">
           <div className="pb-panel-head"><h3>{words.sections}</h3><span>{detail.sections.length}/{limits.sections}</span></div>
-          {detail.sections.length>0&&<div className="pb-sections-list">{detail.sections.map((section,index)=>
-            <SectionEditor key={section.id} section={section} index={index} total={detail.sections.length} locale={locale} busy={!!busy}
-              onSave={(title,note)=>runAction('section-'+section.id,{action:'sectionSave',board:detail.id,section:section.id,
-                revision:detail.revision,title,note},words.saved)}
-              onMove={direction=>moveSection(index,direction)} onRemove={()=>setConfirm({kind:'section',section})}/>)}
-          </div>}
-          <form className="pb-new-section" onSubmit={e=>void addSection(e)}>
-            <input className="sn-field pb-input" value={newSection.title} maxLength={limits.sectionTitle} disabled={noMoreSections}
-              aria-label={words.sectionTitle} placeholder={words.sectionTitle} onChange={e=>setNewSection(value=>({...value,title:e.target.value}))}/>
-            <input className="sn-field pb-input" value={newSection.note} maxLength={limits.sectionNote} disabled={noMoreSections}
-              aria-label={words.sectionNote} placeholder={words.sectionNote} onChange={e=>setNewSection(value=>({...value,note:e.target.value}))}/>
-            <button className="sn-button" type="submit" disabled={noMoreSections||!newSection.title.trim()}><Icon name="new" size={15}/>{words.addSection}</button>
-          </form>
+          {detail.sections.length>0&&<SectionList board={detail} locale={locale} busy={!!busy} runAction={runAction} onRemove={confirmSection}/>}
+          <NewSection board={detail} locale={locale} busy={!!busy} limits={limits} runAction={runAction}/>
         </section>
 
         <section className="pb-editor-export sn-rail">
-          <ExportPanel locale={locale} title={detail.title} disabled={!!busy||counts.ready===0}
-            load={()=>api<BoardExport>('/api/boards',{action:'export',id:detail.id,locale,origin:location.origin},account)}/>
+          <ExportPanel locale={locale} title={detail.title} disabled={!!busy||counts.ready===0} load={loadExport}/>
           {counts.ready===0&&<p className="pb-muted-copy">{words.exportEmpty}</p>}
         </section>
       </div>
@@ -489,25 +525,29 @@ export function BoardEditor({
         <section className="pb-share-card" ref={shareArea} tabIndex={-1}>
           <h3>{words.shareTitle}</h3>
           <p>{words.shareHint}</p>
-          {shareUrl&&<div className="pb-share-link">
-            <input className="sn-field pb-input pb-link-input" readOnly value={shareUrl} aria-label={words.shareTitle}
+          {shareUrl?<div className="pb-share-link">
+            <PortalInput className="pb-input" inputClassName="pb-link-input" readOnly value={shareUrl} aria-label={words.shareTitle}
               onFocus={e=>e.currentTarget.select()}/>
-            <button type="button" className="sn-button sn-quiet sn-icon" title={shareCopied?words.copied:words.copyLink}
-              aria-label={shareCopied?words.copied:words.copyLink} onClick={()=>void copyShare()}>
-              <Icon name={shareCopied?'check':'pin'} size={16}/>
-            </button>
-          </div>}
-          <div className="sn-actions">
-            {shareUrl&&<a className="pb-text-btn" href={shareUrl} target="_blank" rel="noopener">{words.publicBadge}<Icon name="out" size={13}/></a>}
-            <button type="button" className={shared?'pb-text-btn':'sn-button'} disabled={!!busy}
-              onClick={()=>void toggleShare()}>{!shared&&<Icon name="pin" size={16}/>}{shared?words.revoke:words.publish}</button>
-          </div>
+            <GlassButtonGroup size="sm" aria-label={words.shareTitle} className="pb-share-actions bg-surface text-foreground">
+              <GlassButtonGroupItem className="pb-icon" title={shareCopied?words.copied:words.copyLink}
+                aria-label={shareCopied?words.copied:words.copyLink} onClick={()=>void copyShare()}>
+                <Icon name={shareCopied?'check':'pin'} size={16}/>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem asChild className="pb-icon">
+                <a aria-label={words.publicBadge} title={words.publicBadge} href={shareUrl} target="_blank" rel="noopener"><Icon name="out" size={15}/></a>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator/>
+              <GlassButtonGroupItem disabled={!!busy} onClick={()=>void toggleShare()}>{words.revoke}</GlassButtonGroupItem>
+            </GlassButtonGroup>
+          </div>:<GlassButton size="sm" disabled={!!busy} onClick={()=>void toggleShare()} icon={!shared&&<Icon name="pin"/>} iconPosition="start">
+            {shared?words.revoke:words.publish}
+          </GlassButton>}
         </section>
         <section className="pb-settings sn-rail" ref={settingsArea} tabIndex={-1}>
           <h3>{words.metadata}</h3>
           <form className="pb-meta-form" onSubmit={e=>void saveMeta(e)}>
-            <label><span>{words.titleLabel}</span><input className="sn-field pb-input" value={meta.title} required maxLength={limits.title}
-              disabled={!!busy} placeholder={words.titlePlaceholder} onChange={e=>setMeta(value=>({...value,title:e.target.value}))}/></label>
+            <label><span>{words.titleLabel}</span><PortalInput className="pb-input" value={meta.title} required maxLength={limits.title}
+              disabled={!!busy} placeholder={words.titlePlaceholder} onValueChange={title=>setMeta(value=>({...value,title}))}/></label>
             <label><span>{words.descriptionLabel}</span><textarea className="sn-field pb-textarea" value={meta.description} rows={2} maxLength={limits.description}
               disabled={!!busy} placeholder={words.descriptionPlaceholder} onChange={e=>setMeta(value=>({...value,description:e.target.value}))}/></label>
             <div className="pb-cover-field">
@@ -520,7 +560,7 @@ export function BoardEditor({
             </div>
             <ThemePicker value={meta.theme} locale={locale} disabled={!!busy} onChange={theme=>setMeta(value=>({...value,theme}))}/>
             <footer className="pb-form-foot sn-actions">
-              <button type="submit" className="sn-button" disabled={!!busy||!dirty}>{busy==='meta'?words.saving:words.saveMeta}</button>
+              <GlassButton size="sm" type="submit" disabled={!!busy||!dirty}>{busy==='meta'?words.saving:words.saveMeta}</GlassButton>
               {dirty&&<span>{words.unsaved}</span>}
             </footer>
           </form>

@@ -6,11 +6,11 @@ import {
   Clock01Icon, RefreshIcon, Menu01Icon, Cancel01Icon, CheckmarkCircle02Icon,
   FileValidationIcon, ShieldUserIcon,
 } from '@hugeicons/core-free-icons'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { SwanArtwork } from '../swan/Artwork'
-import { turnTheme, useTheme } from '../theme'
+import { turnTheme, useTheme, warmTheme } from '../theme'
 import { request } from './api'
 import { Analytics } from './analytics'
 import { SitePreview } from './preview'
@@ -246,6 +246,19 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
   },[])
   useEffect(()=>{ document.title=pages[page][0]+' · 天鹅 UI' },[page])
   useEffect(()=>{
+    function shortcut(event:KeyboardEvent) {
+      if (event.key!=='/' || event.defaultPrevented || event.isComposing || event.ctrlKey ||
+          event.metaKey || event.altKey || event.repeat || !(event.target instanceof Element)) return
+      if (event.target.closest('input,textarea,select,[contenteditable],[role=menu],[role=listbox],[role=combobox],dialog,[role=dialog],[role=alertdialog]')) return
+      const input=document.querySelector<HTMLInputElement>('.ops-main input[aria-keyshortcuts~="/"]:enabled')
+      if (!input || !input.getClientRects().length) return
+      event.preventDefault()
+      input.focus()
+    }
+    window.addEventListener('keydown',shortcut)
+    return ()=>window.removeEventListener('keydown',shortcut)
+  },[])
+  useEffect(()=>{
     if (!showNav) return
     document.querySelector<HTMLAnchorElement>('#ops-navigation [aria-current]')?.focus({preventScroll:true})
     const close = (e:KeyboardEvent) => { if(e.key==='Escape'){toggle(false);menuButton.current?.focus()} }
@@ -261,8 +274,8 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
     <header className="ops-bar">
       <div className="ops-top">
         <div className="ops-start">
-          <button className="ops-mobile" ref={menuButton} aria-label={showNav?'关闭菜单':'展开菜单'} aria-expanded={showNav}
-            aria-controls="ops-navigation" onClick={()=>toggle(!showNav)}><HugeiconsIcon icon={showNav?Cancel01Icon:Menu01Icon} size={21}/></button>
+          <GlassButton size="sm" className="ops-mobile" ref={menuButton} aria-label={showNav?'关闭菜单':'展开菜单'} aria-expanded={showNav}
+            aria-controls="ops-navigation" onClick={()=>toggle(!showNav)}><HugeiconsIcon icon={showNav?Cancel01Icon:Menu01Icon} size={21} aria-hidden/></GlassButton>
           <Brand/>
           {demo && <span className="ops-demo" data-swan-hint="仅展示独立的模拟数据">演示环境</span>}
         </div>
@@ -277,10 +290,16 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
           </div>)}
         </nav>
         <div className="ops-end">
-          <button className="ops-icon" aria-label="刷新数据" data-swan-hint="刷新数据" onClick={()=>{bump(n=>n+1)}}>
-            <HugeiconsIcon key={refresh} className={refresh?'ops-rotate':''} icon={RefreshIcon} size={17}/></button>
-          <button className="ops-icon" aria-label="切换主题" data-swan-hint="切换主题" onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}>
-            <HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={18}/></button>
+          <GlassButtonGroup className="ops-toolbar" aria-label="后台工具" tempo="quick">
+            <GlassButtonGroupItem className="ops-icon" aria-label="刷新数据" data-swan-hint="刷新数据" onClick={()=>bump(n=>n+1)}>
+              <HugeiconsIcon key={refresh} className={refresh?'ops-rotate':''} icon={RefreshIcon} size={17} aria-hidden/>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+            <GlassButtonGroupItem className="ops-icon" aria-label="切换主题" aria-pressed={dark} data-swan-hint={dark?'切换到浅色':'切换到深色'}
+              onPointerEnter={warmTheme} onFocus={warmTheme} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}>
+              <HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={18} aria-hidden/>
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
           <GlassDropdownMenu tempo="quick">
             <GlassDropdownMenuTrigger className="ops-profile" aria-label="账号与网站">
               <Identity name={user.name}/><span className="ops-profile-name">{user.name}</span><HugeiconsIcon icon={ArrowDown01Icon} size={14}/>

@@ -1,8 +1,9 @@
 import { SwanSelect } from '@/site/controls/choice'
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { useState } from 'react'
 import { Action, fields, money, type Policy } from '../space/portal'
 import { Dialog } from '../space/preview'
-import { dateTime, Pill, Toggle, useDesk, ViewLink, type Management } from './management'
+import { dateTime, FormActions, Pill, Toggle, useDesk, ViewLink, type Management } from './management'
 import { CampaignDialog, CouponDialog, CouponManager, ReconciliationPanel, type Coupon, type Sales } from './commercial-tools'
 import './commercial-extra.css'
 
@@ -104,7 +105,11 @@ export function Business(props:Management){
       <div><h2>定价与结算</h2>
         <p>{demo?'演示账目独立保存。真实支付渠道始终关闭，不扣款、转账或提现。':'仅保存商业配置，真实交易与付款均关闭。'}</p>
       </div>
-      <Action click={()=>{clear();openConfig(true)}}>定价设置</Action>
+      <GlassButtonGroup className="ops-toolbar bg-surface text-foreground" size="sm" tempo="quick" aria-label="定价与活动" disabled={busy}>
+        <GlassButtonGroupItem onClick={()=>{clear();openConfig(true)}}>定价设置</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem onClick={()=>{clear();openCampaign(true)}}>活动设置</GlassButtonGroupItem>
+      </GlassButtonGroup>
     </div>
     <div className="sn-panel pc-summary">
       {demo&&<dl className="pc-totals">
@@ -127,15 +132,13 @@ export function Business(props:Management){
           {campaignData?.label&&<span>{campaignData.label}</span>}
           {campaignData?.enabled&&campaignData.value>0&&<b>减 {campaignData.kind==='percent'?campaignData.value+'%':money(campaignData.value)}</b>}
         </div>
-        <Action plain click={()=>{clear();openCampaign(true)}}>活动设置</Action>
       </div>
     </div>
     <div className="pc-tabs">
-      <div className="pm-segments sn-segments" role="group" aria-label="交易管理">
-        {(Object.keys(tabs) as (keyof typeof tabs)[]).map(k=><button key={k} type="button" aria-pressed={tab===k} onClick={()=>{clear();choose(k)}}>
-          {tabs[k]} <span>{count[k]}</span>
-        </button>)}
-      </div>
+      <GlassTabs<keyof typeof tabs> aria-label="交易管理" value={tab} onValueChange={value=>{clear();choose(value)}}
+        options={(Object.keys(tabs) as (keyof typeof tabs)[]).map(value=>({
+          value,label:<>{tabs[value]} <span className="pc-count">{count[value]}</span></>,
+        }))}/>
     </div>
     {['refund','payout','order'].includes(tab)&&<div className="pm-order-list pc-orders">
       {tab==='payout'?payouts.length?payouts.map(p=><section key={p.id}>
@@ -173,7 +176,7 @@ export function Business(props:Management){
         <p>{row.type==='payout'?'通过后仅将演示账目标记为已结算，不会打款。':'按本次退款金额冲回演示分成。组件累计退满后收回购买权限。会员退款待审时冻结对应时段，驳回后恢复。'}</p>
         <label>处理方式<SwanSelect name="action" defaultValue="" required><option value="">请选择</option><option value="approve">同意</option><option value="deny">退回</option></SwanSelect></label>
         <label>处理意见<textarea name="reason" maxLength={320} required/></label>
-        {issue}<footer><Action plain disabled={busy} click={close}>取消</Action><Action disabled={busy}>确认处理</Action></footer>
+        {issue}<FormActions busy={busy} cancel={close} confirm="确认处理"/>
       </form>
     </Dialog>}
     {config&&<Dialog title="会员定价与作者分成" onClose={()=>{if(!busy)close()}}>
@@ -194,7 +197,7 @@ export function Business(props:Management){
         </div>
         <div className="pm-actions"><Toggle name="monthlyEnabled" label="开放月会员" checked={p.plans?.monthly.enabled!==false}/><Toggle name="yearlyEnabled" label="开放年会员" checked={p.plans?.yearly.enabled!==false}/></div>
         <label>创作者分成（%）<input type="number" min="0" max="100" step="1" name="share" required defaultValue={p.share}/></label>
-        {issue}<footer><Action plain disabled={busy} click={close}>取消</Action><Action disabled={busy}>保存设置</Action></footer>
+        {issue}<FormActions busy={busy} cancel={close} confirm="保存设置"/>
       </form>
     </Dialog>}
     {campaign&&<CampaignDialog data={data} busy={busy} issue={issue} submit={submit} close={close}/>}

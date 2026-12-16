@@ -1,23 +1,7 @@
 .sp-account .sp-settings+.sc-keys{margin:0;border-top:1px solid var(--rail)}
-.uc-dialog .sp-form .sc-control {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  max-width:100%;
-  min-height:34px;
-  padding:6px 15px;
-  border-radius:999px;
-  font-size:var(--text-ui);
-  font-weight:570;
-  line-height:1.35;
-  text-align:center;
-}
-.uc-dialog .sp-form .sc-control:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
-.uc-dialog .sp-form .sc-control:disabled{opacity:.5;cursor:not-allowed}
-.uc-dialog .sp-form .sc-secondary{background:var(--surface);color:var(--foreground);border:1px solid var(--border)}
-.uc-dialog .sp-form:has(.sc-control) footer{align-items:center;gap:8px}
-.uc-dialog .sp-form:has(.sc-control) footer>.sp-link{margin-inline-end:auto}
-.uc-dialog .sp-form:has(.sc-control) p{font-size:var(--text-ui);line-height:1.6}
+.uc-dialog .sc-backup footer{align-items:center;gap:8px}
+.uc-dialog .sc-backup footer>.sp-link{margin-inline-end:auto}
+.uc-dialog :is(.sc-backup,.sp-account-form) p{font-size:var(--text-ui);line-height:1.6}
 .sc-keys code,.sc-issued code{
   font:550 var(--text-ui)/1.6 var(--font-mono);
   color:var(--foreground);
@@ -32,19 +16,14 @@
 .sc-issued code{font-size:var(--text-body-sm)}
 .swan-sign-in form.sp-recover{gap:14px}
 .swan-sign-in .sp-recover label{margin:0}
-.sp-recover .sp-options{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 18px}
-.sp-recover .sp-link{min-height:32px;color:var(--kind-improved)}
+.sp-recover .sp-options{align-self:center}
+.sp-recover .sp-options>button:last-child{flex-shrink:0}
 .sp-recover .sp-direct{font-size:var(--text-ui);margin:0;overflow-wrap:anywhere}
 .sp-recover .sp-direct a{text-decoration:underline;text-underline-offset:3px}
 .sp-recover .sp-closure{border-bottom:1px solid var(--rail);padding-bottom:12px}
-.sp-recover input[aria-invalid=true]{outline:1px solid var(--kind-removed)}
+.sp-recover .sp-field:has(>input[aria-invalid=true]){outline:2px solid var(--kind-removed);outline-offset:2px}
 @media(max-width:32rem){
   .sc-keys .sp-row{align-items:flex-start}
   .sc-issued code{font-size:var(--text-ui)}
-  .uc-dialog .sp-form:has(.sc-control) footer>.sp-link{width:100%;min-height:30px}
-}
-@media(prefers-reduced-motion:no-preference){
-  .uc-dialog .sp-form .sc-control{transition:scale .16s var(--sn-ease),background-color .16s}
-  .uc-dialog .sp-form .sc-secondary:enabled:hover{background:var(--muted)}
-  .uc-dialog .sp-form .sc-control:enabled:active{scale:.965}
+  .uc-dialog .sc-backup footer>.sp-link{width:100%;min-height:30px}
 }

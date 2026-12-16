@@ -1,6 +1,6 @@
 import { localizedPath,type Locale,brand } from '../i18n'
 import { column } from '../chrome'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { privateMode, usePrivacy } from '../activity'
 import { copyFor } from './lex'
 import { useData } from './model'
@@ -112,8 +112,11 @@ export function PolicyPage({locale,section}:{locale:Locale;section:Section}){
       <footer>
         {data?.operator&&<b>{data.operator}</b>}
         {data?.contact?<a href={'mailto:'+data.contact}>{data.contact}</a>:<span>{operatorMissing[locale]}</span>}
-        <a href={section==='privacy'?'/dashboard#rights-privacy':'/dashboard#rights'}>{section==='privacy'?t.privacyCase:t.requests} →</a>
-        {section==='privacy'&&<a href="/dashboard#security">{t.security} →</a>}
+        {section==='privacy'?<GlassButtonGroup aria-label={t.privacy} className="sp-legal-actions bg-surface text-foreground">
+          <GlassButtonGroupItem asChild><a href="/dashboard#rights-privacy">{t.privacyCase} →</a></GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem asChild><a href="/dashboard#security">{t.security} →</a></GlassButtonGroupItem>
+        </GlassButtonGroup>:<GlassButton asChild size="sm"><a href="/dashboard#rights">{t.requests} →</a></GlassButton>}
       </footer>
     </article>
   </main>

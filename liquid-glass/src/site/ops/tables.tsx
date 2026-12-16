@@ -1,6 +1,6 @@
 import { PageTurn } from './page-turn'
 import { SwanSelect } from '@/site/controls/choice'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   ArrowDown01Icon, ArrowUpRight01Icon,
@@ -8,8 +8,9 @@ import {
   LayoutTable01Icon, ListViewIcon, MoreHorizontalIcon, PauseCircleIcon, Search01Icon,
   Shield01Icon, UserIcon, UserGroupIcon,
 } from '@hugeicons/core-free-icons'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassPopupAnchor, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassPopupContext } from '@/components/liquid-glass/glass-popup'
 import {
   GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger,
 } from '@/components/liquid-glass/glass-dropdown-menu'
@@ -66,6 +67,11 @@ const count = new Intl.NumberFormat('zh-CN')
 const fmt = (time: number | null) => time ? date.format(time) : '—'
 const category = (key: string) => categories[key as Category]?.zh || key || '—'
 const defaults: Query = { page: 1, size: 10, status: '', role: '', source: '', sort: '', order: 'desc', plan:'', wallet:'' }
+const searchOptics = {shadow:0.48,shadowOffset:0.6,shadowSoftness:2.8}
+const statuses = {
+  users: [{value:'all',label:'全部'},{value:'active',label:'正常'},{value:'disabled',label:'已停用'}],
+  resources: [{value:'all',label:'全部'},{value:'published',label:'已上架'},{value:'hidden',label:'已下架'}],
+}
 
 // Name-derived marks are consistent across accounts and the activity log, without
 // sending any account identifiers out to an avatar provider.
@@ -189,10 +195,18 @@ function ConfirmChange({ change, cancel, save }: { change: Change; cancel: () =>
   </GlassDialog>
 }
 
-function UserRow({ item, account, editable, confirm, notify }: {
+// Only an open row menu needs a canvas, scroll listeners and a glass anchor.
+// Leave the SDK trigger mounted to keep keyboard focus through the closing motion.
+function RowMenuAnchor() {
+  const popup = useContext(GlassPopupContext)
+  return popup && <GlassPopupAnchor popup={popup}/>
+}
+
+const UserRow = memo(function UserRow({ item, account, editable, confirm, notify }: {
   item: User; account:string; editable:boolean; confirm: (change: Change) => void; notify: Props['notify']
 }) {
   const [profile, showProfile] = useState<Panel>()
+  const [menuActive, setMenuActive] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const editor = item.role === 'editor'
   const access = item.disabled ? '启用' : '停用'
@@ -228,9 +242,14 @@ function UserRow({ item, account, editable, confirm, notify }: {
     <td className="ops-grid-time ops-grid-wide" data-label="注册"><DateCell time={item.created}/></td>
     <td className="ops-grid-time" data-label="登录"><DateCell time={item.lastLogin}/></td>
     <td className="ops-grid-actions">
-      <GlassDropdownMenu tempo="quick">
-        <GlassDropdownMenuTrigger className="ops-grid-more press" aria-label={'更多操作 · '+item.name}>
-          <HugeiconsIcon icon={MoreHorizontalIcon} size={19} aria-hidden/>
+      <GlassDropdownMenu tempo="quick" onOpenChange={open=>{if(open)setMenuActive(true)}}
+        onOpenChangeComplete={open=>{if(!open)setMenuActive(false)}}>
+        <GlassDropdownMenuTrigger asChild>
+          <button type="button" className="ops-grid-more press" aria-label={'更多操作 · '+item.name}
+            data-glass-host={menuActive?'':undefined} data-glass-fill={menuActive?'':undefined}>
+            {menuActive&&<RowMenuAnchor/>}
+            <HugeiconsIcon icon={MoreHorizontalIcon} size={19} aria-hidden/>
+          </button>
         </GlassDropdownMenuTrigger>
         <GlassDropdownMenuContent align="end" className="ops-grid-row-menu">
           <GlassDropdownMenuItem onSelect={() => showProfile('overview')}><HugeiconsIcon icon={UserIcon}/>用户详情</GlassDropdownMenuItem>
@@ -248,7 +267,7 @@ function UserRow({ item, account, editable, confirm, notify }: {
       </GlassDropdownMenu>
     </td>
   </tr>
-}
+})
 
 function publication(items: Resource[], published: boolean): Change {
   const action = published ? '上架' : '下架'
@@ -261,13 +280,13 @@ function publication(items: Resource[], published: boolean): Change {
   }
 }
 
-function ResourceRow({ item, selected, editable, toggle, confirm }: {
-  item: Resource; selected: boolean; editable: boolean; toggle: () => void; confirm: (change: Change) => void
+const ResourceRow = memo(function ResourceRow({ item, selected, editable, toggle, confirm }: {
+  item: Resource; selected: boolean; editable: boolean; toggle: (id:string) => void; confirm: (change: Change) => void
 }) {
   const title = item.title || item.id
   const link = item.published && /^\/(?![/\\])/.test(item.path)
   return <tr data-selected={editable&&selected}>
-    <td className="ops-grid-check">{editable&&<input type="checkbox" aria-label={'选择 ' + title} checked={selected} onChange={toggle} />}</td>
+    <td className="ops-grid-check">{editable&&<input type="checkbox" aria-label={'选择 ' + title} checked={selected} onChange={()=>toggle(item.id)} />}</td>
     <td><div className="ops-grid-profile"><ResourceMark item={item}/><div className="ops-grid-id">
       {link ?
         <a href={item.path} data-swan-hint={title} target="_blank" rel="noopener noreferrer"><strong>{title}</strong>
@@ -284,9 +303,9 @@ function ResourceRow({ item, selected, editable, toggle, confirm }: {
       </button>:<span className="ops-grid-readonly">只读</span>}
     </td>
   </tr>
-}
+})
 
-function AuditRow({ item }: { item: Log }) {
+const AuditRow = memo(function AuditRow({ item }: { item: Log }) {
   return <tr>
     <td><div className="ops-grid-profile"><Identity name={item.actor}/><strong>{item.actor}</strong></div></td>
     <td><span className="ops-grid-event" data-tone={/下架|停用/.test(item.action) ? 'pause' : /上架|启用/.test(item.action) ? 'go' : 'edit'}>{item.action}</span></td>
@@ -294,9 +313,9 @@ function AuditRow({ item }: { item: Log }) {
     <td>{item.detail}</td>
     <td className="ops-grid-time"><DateCell time={item.time}/></td>
   </tr>
-}
+})
 
-function Pagination({ result, update }: { result: Result; update: (patch: Partial<Query>) => void }) {
+const Pagination = memo(function Pagination({ result, update }: { result: Result; update: (patch: Partial<Query>) => void }) {
   const { page, size, total } = result
   const pages = Math.max(1, Math.ceil(total / size))
   const start = (page - 1) * size + 1
@@ -310,7 +329,7 @@ function Pagination({ result, update }: { result: Result; update: (patch: Partia
     </label>
     <PageTurn page={page} pages={pages} change={page=>update({page})}/>
   </footer>
-}
+})
 
 function Grid({ account, page, role, editable, refresh, onChanged, notify }: Props) {
   const endpoint = '/api/admin/' + page
@@ -334,26 +353,18 @@ function Grid({ account, page, role, editable, refresh, onChanged, notify }: Pro
     setCompact(!compact)
     try { localStorage.setItem('swan:ops-density',compact ? 'normal' : 'compact') } catch { /* Session only. */ }
   }
-  const searchInput = useRef<HTMLInputElement>(null)
   const selectAll = useRef<HTMLInputElement>(null)
   const table = useRef<HTMLElement>(null)
   const filtered = !!(search || query.role || query.source || query.status || query.plan || query.wallet)
   const choices = Object.fromEntries(Object.entries(sources).filter(([s]) =>
     !result?.sources || result.sources.includes(s as Source) || s === query.source))
-  const chosen = resources ? (result?.items as Resource[] | undefined)?.filter(row => selected.includes(row.id)) ?? [] : []
+  const selectedIds = useMemo(()=>new Set(selected),[selected])
+  const chosen = resources ? (result?.items as Resource[] | undefined)?.filter(row => selectedIds.has(row.id)) ?? [] : []
   const visible = chosen.filter(row => row.published)
   const hidden = chosen.filter(row => !row.published)
 
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (event.key !== '/' || event.defaultPrevented || event.isComposing || event.ctrlKey ||
-          event.metaKey || event.altKey || event.repeat || !(event.target instanceof Element)) return
-      if (event.target.closest('input, textarea, select, [contenteditable], [role=menu], [role=dialog], [role=alertdialog]')) return
-      event.preventDefault()
-      searchInput.current?.focus()
-    }
-    window.addEventListener('keydown',shortcut)
-    return () => window.removeEventListener('keydown',shortcut)
+  const toggle = useCallback((id:string)=>{
+    setSelected(ids=>ids.includes(id)?ids.filter(current=>current!==id):[...ids,id])
   },[])
 
   useEffect(() => {
@@ -389,10 +400,10 @@ function Grid({ account, page, role, editable, refresh, onChanged, notify }: Pro
     if (selectAll.current) selectAll.current.indeterminate = !!selected.length && selected.length !== result?.items.length
   }, [selected, result])
 
-  function update(patch: Partial<Query>) {
+  const update = useCallback((patch: Partial<Query>) => {
     setQuery(prev => ({...prev, page:1, ...patch}))
     if (patch.page || patch.size) table.current?.scrollIntoView({block:'start'})
-  }
+  },[])
   function clear() {
     setTerm('')
     setSearch('')
@@ -422,25 +433,23 @@ function Grid({ account, page, role, editable, refresh, onChanged, notify }: Pro
     onChanged()
   }
   const rows = result?.items ?? []
-  const statuses = users ? [{value:'active',label:'正常'},{value:'disabled',label:'已停用'}] :
-    [{value:'published',label:'已上架'},{value:'hidden',label:'已下架'}]
   return <section className="ops-grid" ref={table} data-view={page} data-compact={compact} aria-label={headers[page] + '列表'}>
     {users&&result?.counts&&<AccountScopes counts={result.counts} plan={query.plan} wallet={query.wallet} demo={!!result.demo} select={update}/>}
     <div className="ops-grid-tools">
       {page === 'audit' ?
         <span className="ops-grid-note"><HugeiconsIcon icon={Clock01Icon} size={16} aria-hidden/>北京时间</span> :
         <div className="ops-grid-tabs">
-          <GlassTabs options={[{value:'all',label:'全部'},...statuses]} size="sm"
+          <GlassTabs options={statuses[page]} size="sm"
             aria-label="状态" value={query.status || 'all'} onValueChange={next=>update({status:next==='all'?'':next})}/>
         </div>}
-      {filtered && <button type="button" className="ops-grid-reset press" onClick={clear}>重置</button>}
+      {filtered && <GlassButton size="sm" className="ops-grid-reset" onClick={clear}>重置</GlassButton>}
       <div className="ops-grid-search">
-        <GlassInput ref={searchInput} className="w-full" placeholder={placeholders[page]} aria-label={placeholders[page]} aria-keyshortcuts="/" clearLabel="清空搜索"
+        <GlassInput className="w-full" placeholder={placeholders[page]} aria-label={placeholders[page]} aria-keyshortcuts="/" clearLabel="清空搜索"
           end={!search && <kbd aria-hidden="true">/</kbd>}
           start={<HugeiconsIcon icon={Search01Icon} size={16} aria-hidden />} size="sm" value={search} maxLength={160}
-          onValueChange={setSearch} onInputCapture={event => setSearch(event.currentTarget.value)}
-          onKeyDown={event => { if (event.key === 'Escape') setSearch('') }}
-          optics={{shadow:0.48,shadowOffset:0.6,shadowSoftness:2.8}} />
+          onValueChange={setSearch}
+          onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) setSearch('') }}
+          optics={searchOptics} />
       </div>
       {users && <Filter label="角色" value={query.role} options={roles} select={role => update({role})} />}
       {users && !!result?.demo && <div className="ma-filters">
@@ -453,11 +462,15 @@ function Grid({ account, page, role, editable, refresh, onChanged, notify }: Pro
         <HugeiconsIcon icon={compact? LayoutTable01Icon:ListViewIcon} size={17} aria-hidden/>
       </GlassButton>
     </div>
-    {resources && canEdit && !!chosen.length && <div className="ops-grid-batch" role="group" aria-label="批量操作">
+    {resources && canEdit && !!chosen.length && <div className="ops-grid-batch">
       <strong aria-live="polite">已选 {chosen.length} 项</strong>
-      <button type="button" onClick={() => setSelected([])}>取消选择</button>
-      <GlassButton size="sm" disabled={!hidden.length} onClick={() => setChange(publication(hidden, true))}>上架{hidden.length ? ' ' + hidden.length : ''}</GlassButton>
-      <GlassButton size="sm" disabled={!visible.length} onClick={() => setChange(publication(visible, false))}>下架{visible.length ? ' ' + visible.length : ''}</GlassButton>
+      <GlassButtonGroup aria-label="批量操作" className="ops-toolbar" size="sm" tempo="quick">
+        <GlassButtonGroupItem onClick={() => setSelected([])}>取消选择</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem disabled={!hidden.length} onClick={() => setChange(publication(hidden, true))}>上架{hidden.length ? ' ' + hidden.length : ''}</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem disabled={!visible.length} onClick={() => setChange(publication(visible, false))}>下架{visible.length ? ' ' + visible.length : ''}</GlassButtonGroupItem>
+      </GlassButtonGroup>
     </div>}
     {error ? <div className="ops-grid-message" role="alert">
       <strong>{error}</strong>
@@ -485,8 +498,7 @@ function Grid({ account, page, role, editable, refresh, onChanged, notify }: Pro
           {rows.map(item => 'role' in item ?
             <UserRow key={item.id} item={item} account={account} editable={canEdit} confirm={setChange} notify={notify} /> :
             'published' in item ? <ResourceRow key={item.id} item={item} editable={canEdit} confirm={setChange}
-              selected={selected.includes(item.id)}
-              toggle={() => setSelected(ids => ids.includes(item.id) ? ids.filter(id => id !== item.id) : [...ids,item.id])} /> :
+              selected={selectedIds.has(item.id)} toggle={toggle} /> :
               <AuditRow key={item.id} item={item} />)}
         </tbody>
       </table>

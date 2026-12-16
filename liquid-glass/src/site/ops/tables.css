@@ -48,7 +48,7 @@
 .ops-grid-search:focus-within kbd { visibility:hidden; }
 @media (hover:none) { .ops-grid-search kbd { display:none; } }
 .ops-grid-search:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2rem; }
-.ops-grid .ops-grid-reset { color: var(--kind-improved); padding: .375rem .25rem; }
+.ops-grid .ops-grid-reset { padding-inline: .625rem; }
 .ops-grid-list [role=menuitem] { justify-content: space-between; font-size: var(--text-body-sm); }
 .ops-grid-note { display:inline-flex; gap:.45rem; align-items:center; color:var(--ops-muted); font-size:var(--text-ui); }
 .ops-grid-row-menu [role=menuitem] { font-size:var(--text-ui); }
@@ -60,9 +60,7 @@
   border-inline-start: 3px solid var(--ops-line);
   padding-inline-start: calc(var(--grid-pad) - 3px);
 }
-.ops-grid-batch > button:first-of-type { color: var(--ops-muted); margin-inline-end: auto; min-height: 2rem; }
-.ops-grid-batch > button:first-of-type:hover, .ops-grid-reset:hover { text-decoration: underline; }
-.ops-grid-batch strong { color: var(--kind-improved); font-weight: 550; }
+.ops-grid-batch strong { color: var(--kind-improved); font-weight: 550; margin-inline-end:auto; }
 .ops-grid table {
   width: 100%;
   table-layout: fixed;
@@ -218,6 +216,7 @@
 .ops-grid-actions { white-space: nowrap; }
 .ops-grid-actions button { display:inline-grid; place-items:center; min-height:2rem; border-radius:.5rem; color:var(--grid-quiet); font-weight:500; }
 .ops-grid-actions .ops-grid-more { width:2rem; height:2rem; padding:0; border:none; background:transparent; }
+.ops-grid .ops-grid-more[data-glass-fill] { background:var(--ops-surface); transition:none; }
 .ops-grid-more svg { width:19px; height:19px; }
 .ops-grid-publish { padding-inline:.75rem; border:1px solid var(--ops-border); font-size:var(--text-caption); box-shadow: 0 1px 2px var(--grid-wash); }
 .ops-grid-readonly { color:var(--grid-quiet); font-size:var(--text-caption); }
@@ -246,25 +245,10 @@
 .ops-grid-event[data-tone=pause] {color:var(--kind-fixed)}
 .ops-grid-foot { color: var(--ops-muted); font-size: var(--text-caption); }
 .ops-grid-foot > span:first-child { margin-right: auto; }
-.ops-grid-foot :is(nav,label) { display: flex; align-items: center; gap: .375rem; }
-.ops-grid-foot :is(.swan-choice,button) {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  height: 2rem;
-  padding-inline: .4375rem;
-  border: 1px solid var(--ops-border);
-  background: transparent;
-  border-radius: .625rem;
-  cursor: pointer;
-  color: var(--ops-ink);
-  font-size: var(--text-ui);
-  font-variant-numeric: tabular-nums;
-}
-.ops-grid-foot button:not(.swan-choice) { width: 2rem; }
-.ops-grid-foot .swan-choice { gap: .35rem; padding-left:.7rem; }
-.ops-grid-foot button:disabled { opacity: .45; cursor: default; }
-.ops-grid-foot :is(.swan-choice,button:enabled):hover { background: var(--grid-wash); }
+.ops-grid-foot label,.ops-turn { display:flex; align-items:center; gap:.375rem; }
+.ops-turn .ops-toolbar button { width:2rem; height:2rem; padding:0; }
+.ops-turn .ops-toolbar svg { width:1rem; height:1rem; }
+.ops-grid-foot .swan-choice,.ops-turn .swan-choice { gap:.35rem; padding-inline:.7rem .45rem; font-size:var(--text-ui); min-height:2.25rem; }
 .ops-grid .ops-grid-short { display: none; }
 .ops-grid-message {
   display: grid;
@@ -386,11 +370,13 @@
   .ops-grid-foot { gap: .5rem; padding: .875rem .75rem; }
   .ops-grid-foot .ops-grid-wide { display: none; }
   .ops-grid-foot nav { gap: .25rem; }
-  .ops-grid-foot .swan-choice { padding-inline: .125rem; }
+  .ops-grid-foot .swan-choice { padding-inline: .5rem .25rem; }
   .ops-grid-batch { padding-inline: .75rem; gap: .5rem; font-size: var(--text-caption); }
-  .ops-grid-batch > button:not(:first-of-type) { padding-inline: .75rem; }
+  .ops-grid-batch .ops-toolbar button { padding-inline:.5rem; }
 }
 @container operation-table (max-width:22rem) {
+  .ops-grid-foot>span:first-child { flex-basis:100%; }
+  .ops-grid-foot nav { margin-inline-start:auto; }
   .ops-grid[data-view=resources] .ops-grid-specimen { display:none; }
   .ops-grid-tools { padding-inline:.75rem; }
   .ops-grid .ops-grid-search kbd { display:none; }

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { clearOtherDrafts } from './lab-draft'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Moon02Icon, Sun01Icon, Logout01Icon } from '@hugeicons/core-free-icons'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator } from '@/components/liquid-glass/glass-dropdown-menu'
 import { brand, localizedPath, localeFromParam, LOCALES, LOCALE_KEY, type Locale } from '../i18n'
-import { turnTheme, useTheme } from '../theme'
+import { turnTheme, useTheme, warmTheme } from '../theme'
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { CheckIcon, GlobeIcon, TypographyMenu, TypographyPanel } from '../typography-menu'
+import { GlobeIcon, PreferenceContent, PreferenceTriggers, TypographyPanel, useCompactWorkspace } from '../typography-menu'
 import { UI } from '../ui'
 import { SignIn } from '../sign-in'
 import { useWalkthrough } from '../walkthrough'
@@ -58,10 +58,15 @@ export function Workspace() {
   const [editorVisit,visit]=useState(0)
   const [route,go]=useState<ReturnType<typeof getRoute>>({tab:'saved',make:false,boards:false,edit:undefined,remix:undefined,area:undefined,workId:undefined,privacyCase:false,boardToken:undefined})
   const [theme]=useTheme()
+  const userMenuId=useId()
+  const narrow=useCompactWorkspace()
+  const compact=!!desk&&narrow
   const [preferences,setPreferences]=useState(false)
+  const [topMenu,setTopMenu]=useState<'user'|'language'|'type'>('user')
   const {generation}=usePublication()
   const demo=useWalkthrough()
   const version=useRef(0)
+  const reading=useRef<AbortController|null>(null)
   const locked=useRef(false)
   const t=words(locale)
   const home=localizedPath('/',locale)
@@ -70,13 +75,18 @@ export function Workspace() {
   const refresh=useCallback(async()=>{
     if (locked.current) return
     const n=++version.current
+    reading.current?.abort()
+    const request=new AbortController()
+    reading.current=request
     try {
-      const response=await api<Desk|{user:null}>('/api/desk?optional=1')
+      const response=await api<Desk|{user:null}>('/api/desk?optional=1',undefined,undefined,request.signal)
       if (n===version.current) {setDesk(response.user?response:null);say('')}
     } catch(err) {
       if (n!==version.current) return
       if (err instanceof ApiIssue && err.status===401) { setDesk(null);say('') }
       else say(words(locale).failed)
+    } finally {
+      if (reading.current===request) reading.current=null
     }
   },[locale])
   useEffect(()=>{
@@ -118,7 +128,7 @@ export function Workspace() {
     window.addEventListener('focus',refresh)
     window.addEventListener('hashchange',refresh)
     window.addEventListener('pageshow',resume)
-    return ()=>{version.current++;window.removeEventListener('hashchange',refresh);window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',resume)}
+    return ()=>{version.current++;reading.current?.abort();window.removeEventListener('hashchange',refresh);window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',resume)}
   },[locale,refresh,generation])
   useEffect(()=>{
     if(!desk)return
@@ -133,13 +143,15 @@ export function Workspace() {
     const timer=window.setInterval(tick,30000)
     return ()=>{ctrl.abort();window.clearInterval(timer)}
   },[desk,refresh])
-  async function patch(body:Record<string,unknown>){
-    if (!desk||locked.current) return false
+  const account=desk?.user.id
+  const patch=useCallback(async(body:Record<string,unknown>)=>{
+    if (!account||locked.current) return false
     locked.current=true
     ++version.current
+    reading.current?.abort()
     wait(true)
     try {
-      const next=await api<Desk>('/api/desk',body,desk.user.id)
+      const next=await api<Desk>('/api/desk',body,account)
       setDesk(next)
       say('')
       return true
@@ -147,13 +159,14 @@ export function Workspace() {
       if (err instanceof ApiIssue && err.status===401) setDesk(null)
       throw err
     } finally {wait(false);locked.current=false}
-  }
+  },[account])
   useEffect(()=>{
     if(desk!==undefined)clearOtherDrafts(desk?.user.id??null)
   },[desk?.user.id,desk===undefined])
   async function session(action:'logout'|'demo'){
     if (pending) return
     ++version.current
+    reading.current?.abort()
     wait(true)
     try{
       if (action==='logout'){
@@ -199,38 +212,34 @@ export function Workspace() {
     <header className="ws-top"><div>
       <a className="ws-brand" href={home} aria-label={brand(locale)}><img src="/swan.svg" width="29" height="29" alt=""/><span>{brand(locale)}</span></a>
       <nav>
-        <a href={link('/components')}>{t.library}</a>
-        <a href={link('/community')}>{communityName[locale]}</a>
-        <a href={link('/community?tab=hot')}><Icon name="hot"/>{t.hot}</a>
+        <GlassButtonGroup aria-label={brand(locale)} className="bg-surface text-foreground">
+          <GlassButtonGroupItem asChild><a href={link('/components')}>{t.library}</a></GlassButtonGroupItem>
+          <GlassButtonGroupItem asChild><a href={link('/community')}>{communityName[locale]}</a></GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem asChild><a href={link('/community?tab=hot')}><Icon name="hot"/>{t.hot}</a></GlassButtonGroupItem>
+        </GlassButtonGroup>
       </nav>
       <div className="ws-top-right">
         {desk&&!make&&!boardToken&&<GlassButton size="sm" material="tinted" className="uc-primary ws-publish" icon={<Icon name="new"/>} onClick={()=>change('new')}>{t.newWork}</GlassButton>}
-        {desk&&<span className="ws-bell-wrap">
-          <GlassButton asChild size="sm" className="ws-glass-icon">
-            <a aria-label={c.inbox} data-swan-hint={c.inbox} href="#inbox"><Icon name="inbox"/></a>
-          </GlassButton>
-          {desk.access.unread>0&&<span className="ws-bell-count">{desk.access.unread>99?'99+':desk.access.unread}</span>}
-        </span>}
-        <GlassDropdownMenu tempo="quick">
-          <GlassDropdownMenuTrigger aria-label={ui.lang.label} data-swan-hint={ui.lang.label} className="ws-glass-icon ws-compact-hide">
-            <GlobeIcon />
-          </GlassDropdownMenuTrigger>
-          <GlassDropdownMenuContent align="end" className="min-w-40!">
-            {LOCALES.map(l=>(
-              <GlassDropdownMenuItem key={l} aria-current={l===locale} onSelect={()=>switchLocale(l)} className="justify-between text-body-sm">
-                <span lang={l}>{ui.lang[l]}</span>
-                {l===locale&&<CheckIcon />}
-              </GlassDropdownMenuItem>
-            ))}
-          </GlassDropdownMenuContent>
-        </GlassDropdownMenu>
-        <TypographyMenu locale={locale} triggerClassName="ws-glass-icon ws-compact-hide" hint />
-        <GlassButton size="sm" className="ws-glass-icon ws-compact-hide" aria-label={t.dark} data-swan-hint={t.dark} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}>
-          <HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={17}/>
-        </GlassButton>
-        {desk&&<GlassDropdownMenu tempo="quick">
-          <GlassDropdownMenuTrigger aria-label={desk.user.name} className="ws-user"><Avatar name={desk.user.name} photo={desk.access.avatar}/><Icon name="down" size={13}/></GlassDropdownMenuTrigger>
-          <GlassDropdownMenuContent align="end" className="preference-menu">
+        <GlassDropdownMenu tempo="quick" onPayloadChange={value=>setTopMenu(value==='type'?'type':value==='user'?'user':'language')}>
+          <GlassButtonGroup aria-label={desk ? c.hub : preferenceTitle} size="md" tempo="quick" className="ws-account bg-surface text-foreground">
+            {desk&&<GlassButtonGroupItem asChild>
+              <a className="sp-bell ws-glass-icon" aria-label={desk.access.unread>0?c.inbox+' · '+desk.access.unread:c.inbox} data-swan-hint={c.inbox} href="#inbox">
+                <Icon name="inbox"/>
+                {desk.access.unread>0&&<span className="ws-bell-count" aria-hidden="true">{desk.access.unread>99?'99+':desk.access.unread}</span>}
+              </a>
+            </GlassButtonGroupItem>}
+            {!compact&&<PreferenceTriggers locale={locale} workspace />}
+            {!compact&&<GlassButtonGroupItem className="ws-theme ws-glass-icon ws-compact-hide" aria-label={t.dark} aria-pressed={dark} data-swan-hint={t.dark}
+              onPointerEnter={warmTheme} onFocus={warmTheme} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}>
+              <HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={17}/>
+            </GlassButtonGroupItem>}
+            {desk&&<GlassButtonGroupSeparator/>}
+            {desk&&<GlassDropdownMenuTrigger asChild id={userMenuId} payload="user">
+              <GlassButtonGroupItem aria-label={desk.user.name} className="ws-user"><Avatar name={desk.user.name} photo={desk.access.avatar}/><Icon name="down" size={13}/></GlassButtonGroupItem>
+            </GlassDropdownMenuTrigger>}
+          </GlassButtonGroup>
+          {desk&&topMenu==='user'?<GlassDropdownMenuContent align="end" className="preference-menu">
             <GlassDropdownMenuItem onSelect={()=>change('profile')}><Icon name="profile" size={16}/>{c.profile}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem onSelect={()=>change('security')}><Icon name="security" size={16}/>{c.security}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem onSelect={()=>change('feedback')}><Icon name="feedback" size={16}/>{c.feedback}</GlassDropdownMenuItem>
@@ -242,11 +251,11 @@ export function Workspace() {
             {(desk.user.role==='owner'||desk.user.role==='editor'||demo)&&<GlassDropdownMenuItem onSelect={()=>location.assign(demo?'/admin#manage':'/admin')}><Icon name="stats" size={16}/>{t.admin}</GlassDropdownMenuItem>}
             {demo&&desk.user.role==='owner'&&<GlassDropdownMenuItem onSelect={()=>void session('demo')}><Icon name="play" size={16}/>{t.demo}</GlassDropdownMenuItem>}
             <GlassDropdownMenuSeparator/>
-            <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>setPreferences(true)}><GlobeIcon />{preferenceTitle}</GlassDropdownMenuItem>
-            <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>turnTheme(dark?'light':'dark',document.querySelector('.ws-user')!)}><HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={16}/>{t.dark}</GlassDropdownMenuItem>
+            {compact&&<GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>setPreferences(true)}><GlobeIcon />{preferenceTitle}</GlassDropdownMenuItem>}
+            {compact&&<GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>turnTheme(dark?'light':'dark',document.querySelector('.ws-user')!)}><HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={16}/>{t.dark}</GlassDropdownMenuItem>}
             <GlassDropdownMenuItem onSelect={()=>void session('logout')}><HugeiconsIcon icon={Logout01Icon} size={16}/>{t.logout}</GlassDropdownMenuItem>
-          </GlassDropdownMenuContent>
-        </GlassDropdownMenu>}
+          </GlassDropdownMenuContent>:<PreferenceContent locale={locale} typography={topMenu==='type'} onLanguage={switchLocale} />}
+        </GlassDropdownMenu>
       </div>
     </div></header>
     <Sheet open={preferences} onOpenChange={setPreferences}>
@@ -257,16 +266,16 @@ export function Workspace() {
         }}>
         <div className="flex items-center justify-between gap-2 px-3">
           <SheetTitle>{preferenceTitle}</SheetTitle>
-          <SheetClose className="min-h-10 shrink-0 px-2 text-ui">{ui.nav.close}</SheetClose>
+          <SheetClose asChild><GlassButton size="sm">{ui.nav.close}</GlassButton></SheetClose>
         </div>
         <div role="group" aria-label={ui.lang.label} className="grid grid-cols-2 gap-1.5 px-3">
-          {LOCALES.map(l=><button key={l} type="button" lang={l} aria-pressed={locale===l} onClick={()=>switchLocale(l)}
-            className="min-h-10 rounded-lg border border-border text-ui aria-pressed:bg-muted">{ui.lang[l]}</button>)}
+          {LOCALES.map(l=><GlassButton key={l} size="sm" lang={l} aria-pressed={locale===l} onClick={()=>switchLocale(l)}
+            className="min-h-10 text-ui aria-pressed:bg-primary aria-pressed:text-primary-foreground">{ui.lang[l]}</GlassButton>)}
         </div>
         <TypographyPanel locale={locale}/>
       </SheetContent>
     </Sheet>
-    {error&&<div className="ws-notice" role="alert">{error} <button className="sn-button" onClick={()=>void refresh()}>{t.retry}</button></div>}
+    {error&&<div className="ws-notice" role="alert">{error} <GlassButton size="sm" onClick={()=>void refresh()}>{t.retry}</GlassButton></div>}
     {boardToken?<main className="ws-main ws-board-public-page"><PublicProjectBoard token={boardToken} locale={locale} account={desk?.user.id}/></main>:desk===undefined? <main className="ws-wait" aria-busy="true">{!error&&t.loading}</main>:!desk?
       <main className="ws-gate"><section>
         <div className="ws-gate-icon"><img src="/swan.svg" width="46" height="46" alt=""/></div>

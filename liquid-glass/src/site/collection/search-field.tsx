@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Search01Icon } from '@hugeicons/core-free-icons'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassButton } from '@/components/liquid-glass'
 import { LOCALES, type Locale } from '../i18n'
 import { createSearchDocument, createSearchQuery } from './search'
 import { publicSearchPhrase } from './search-terms'
@@ -151,8 +152,8 @@ export function SearchField({locale, section, value, onValueChange, placeholder,
         }
       }} />
     {expanded && <div className="sw-search-menu">
-      {history.length > 0 && <button type="button" className="sw-search-forget press"
-        onMouseDown={e=>e.preventDefault()} onClick={clearRecent}>{words.clear[i]}</button>}
+      {history.length > 0 && <GlassButton size="sm" material="tinted" className="sw-search-forget bg-muted text-foreground"
+        onMouseDown={e=>e.preventDefault()} onClick={clearRecent}>{words.clear[i]}</GlassButton>}
       <div role="listbox" id={list} aria-label={words.suggest[i]}>
         {group(words.recent[i], history, 0)}
         {group(words.suggest[i], options, history.length)}

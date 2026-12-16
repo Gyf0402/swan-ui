@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Crown02Icon, Shield01Icon, Copy01Icon, UserGroupIcon, Clock01Icon, Layers01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
@@ -58,7 +58,7 @@ const amount = (fen:number) => cny.format(fen / 100)
 const count = new Intl.NumberFormat('zh-CN')
 const tabs = [{value:'overview', label:'概览'},{value:'wallet', label:'收支'},{value:'security', label:'安全'}]
 
-export function AccountScopes({counts, plan, wallet, demo, select}: {
+export const AccountScopes = memo(function AccountScopes({counts, plan, wallet, demo, select}: {
   counts:AccountCounts; plan:string; wallet:string; demo:boolean; select:(query:{plan:string;wallet:string})=>void
 }) {
   const filters = [
@@ -68,16 +68,22 @@ export function AccountScopes({counts, plan, wallet, demo, select}: {
     { name:'有余额', n:counts.credit, icon:Layers01Icon, key:'credit', pass:'', cash:'credit' },
     { name:'待结算', n:counts.pending, icon:Shield01Icon, key:'pending', pass:'', cash:'pending' },
   ]
-  return <div className="ma-scopes" role="group" aria-label="按当前关键词、角色与账号状态快速筛选">
-    {filters.slice(0,demo ? 5 : 1).map(({key,icon,name,n,pass,cash}) =>
-      <button type="button" key={key} data-scope={key} aria-pressed={pass===plan&&cash===wallet}
-        onClick={()=>select({plan:pass,wallet:cash})}>
-        <HugeiconsIcon icon={icon} size={16} aria-hidden/>
-        <span>{name}</span><b>{count.format(n)}</b>
-      </button>)}
+  const current=filters.find(item=>item.pass===plan&&item.cash===wallet)
+  return <div className="ma-scopes">
+    {demo?<div className="ma-track">
+      <GlassTabs size="md" aria-label="按当前关键词、角色与账号状态快速筛选" value={current?.key??null}
+        options={filters.map(({key,icon,name,n})=>({
+          value:key,icon:<HugeiconsIcon icon={icon} size={16} aria-hidden/>,
+          label:<span data-scope={key}>{name} <b>{count.format(n)}</b></span>,
+        }))}
+        onValueChange={key=>{
+          const item=filters.find(filter=>filter.key===key)
+          if(item)select({plan:item.pass,wallet:item.cash})
+        }}/>
+    </div>:<span data-scope="all">全部用户 <b>{count.format(counts.total)}</b></span>}
     <small>{demo ? '演示账本' : '未开通交易'}</small>
   </div>
-}
+})
 
 function Membership({membership:m}:{membership:User['membership']}) {
   const active = m.status === 'active' || m.status === 'soon'
@@ -194,7 +200,7 @@ function Security({data:d, busy, action, choose, perform}:{
         {r.delivery&&<GlassButton size="sm" className="ma-apply" material="tinted" onClick={()=>choose('send')}>{operations.send.label}</GlassButton>}
         {r.expiry&&<GlassButton size="sm" onClick={()=>choose(r.authorized?'cancel':'authorize')}>{r.authorized?operations.cancel.label:operations.authorize.label}</GlassButton>}
         {!r.expiry&&!r.delivery&&<small>请用户在已登录的设备上绑定邮箱或生成恢复码。没有验证凭据时无法重置。</small>}
-        {d.sessions>0&&<button type="button" className="ma-end" onClick={()=>choose('signOut')}>{operations.signOut.label}</button>}
+        {d.sessions>0&&<GlassButton size="sm" className="ma-end" onClick={()=>choose('signOut')}>{operations.signOut.label}</GlassButton>}
       </section>
     }
   </>
@@ -259,7 +265,7 @@ export function MemberAccount({item, account, avatar, start, close, focus}:Dialo
             onValueChange={next=>{if(!busy){tab(next as Panel);choose(null);notify('');if(data)issue('')}}}/>
           <small>北京时间</small>
         </div>
-        {alert&&<p role="alert">{alert} <button disabled={busy} type="button" onClick={()=>{issue('');choose(null);update(undefined);refresh(i=>i+1)}}>刷新详情</button></p>}
+        {alert&&<p role="alert">{alert} <GlassButton size="sm" disabled={busy} onClick={()=>{issue('');choose(null);update(undefined);refresh(i=>i+1)}}>刷新详情</GlassButton></p>}
         {message&&<p role="status">{message}</p>}
         {!data ? !alert&&<p>读取中…</p> : panel==='overview'?<Overview data={data} copy={copy}/> :
           panel==='wallet'?<Wallet data={data}/> :

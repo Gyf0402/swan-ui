@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { Icon } from '../space/controls'
 import { ApiIssue, api, useData } from '../space/model'
 import { State } from '../space/portal'
 import { dateTime, type Management } from './management'
 import { Identity } from './tables'
+import { PageTurn } from './page-turn'
 import './roles.css'
 
 type RoleItem = {id:string;label:string;summary:string;permissions:string[]}
@@ -29,6 +30,8 @@ const roleIcons:Record<string, 'edit'|'security'|'wallet'|'feedback'|'lock'> = {
   owner:'security', editor:'edit', reviewer:'security', finance:'wallet', support:'feedback', auditor:'lock',
 }
 const sameRoles = (a:string[], b:string[]) => a.length === b.length && a.every((value, index) => value === b[index])
+const views = [{value:'permission',label:'按权限'},{value:'role',label:'按角色'}]
+const searchOptics = {shadow:.5,shadowOffset:.68,shadowSoftness:2.5}
 
 function RoleSheet({member,catalog,account,onClose,onSaved,notify}:{
   member:Member; catalog:RoleItem[]; account:string
@@ -87,9 +90,9 @@ function RoleSheet({member,catalog,account,onClose,onSaved,notify}:{
       <div ref={sheet} className="or-sheet" role="dialog" aria-modal="true" aria-labelledby="or-sheet-title" aria-describedby="or-sheet-hint" onKeyDown={keyDown}>
         <header className="or-sheet-head">
           <h2 id="or-sheet-title">编辑 {member.name} 的团队权限</h2>
-          <button ref={close} type="button" className="sn-button sn-quiet sn-icon or-icon-btn" onClick={dismiss} aria-label="关闭权限编辑" disabled={busy}>
+          <GlassButton ref={close} size="sm" className="or-icon-btn" onClick={dismiss} aria-label="关闭权限编辑" disabled={busy}>
             <Icon name="close" size={19}/>
-          </button>
+          </GlassButton>
         </header>
         <div className="or-sheet-body">
           <div className="or-self-summary">
@@ -122,7 +125,7 @@ function RoleSheet({member,catalog,account,onClose,onSaved,notify}:{
           {error&&<p className="or-error" role="alert">{error}</p>}
           <p id="or-sheet-hint">保存后权限立即生效，原有登录将失效。此次变更会写入审计记录。</p>
           <div className="sn-actions">
-            <button type="button" className="sn-button sn-quiet or-text-btn" onClick={dismiss} disabled={busy}>取消</button>
+            <GlassButton size="sm" className="or-text-btn" onClick={dismiss} disabled={busy}>取消</GlassButton>
             <GlassButton size="sm" material="tinted" className="or-primary" disabled={!dirty||busy} onClick={()=>void save()}>
               {busy ? '正在保存…' : '保存权限并撤销登录'}
             </GlassButton>
@@ -132,7 +135,7 @@ function RoleSheet({member,catalog,account,onClose,onSaved,notify}:{
     </div>, document.body)
 }
 
-function PermissionMatrix({roles,permissions}:{roles:RoleItem[];permissions:PermissionItem[]}){
+const PermissionMatrix = memo(function PermissionMatrix({roles,permissions}:{roles:RoleItem[];permissions:PermissionItem[]}){
   const [byRole,setByRole] = useState(false)
   const columns = [
     {id:'owner',label:'站长',summary:'拥有全部权限，不能在此指派或降级。',permissions:permissions.map(item=>item.id)},
@@ -144,10 +147,8 @@ function PermissionMatrix({roles,permissions}:{roles:RoleItem[];permissions:Perm
         <h2>权限矩阵</h2>
         <p>可组合 {roles.length} 种职责。只有站长能调整其他成员的权限。</p>
       </div>
-      <div className="sn-segments or-matrix-view" role="group" aria-label="权限矩阵视图">
-        <button type="button" aria-pressed={!byRole} onClick={()=>setByRole(false)}>按权限</button>
-        <button type="button" aria-pressed={byRole} onClick={()=>setByRole(true)}>按角色</button>
-      </div>
+      <GlassTabs className="or-matrix-view" aria-label="权限矩阵视图" size="sm" options={views}
+        value={byRole?'role':'permission'} onValueChange={value=>setByRole(value==='role')}/>
     </div>
     <div className="or-matrix" role="table" aria-label="角色权限矩阵">
       <div className="or-matrix-row or-matrix-head" role="row">
@@ -181,10 +182,10 @@ function PermissionMatrix({roles,permissions}:{roles:RoleItem[];permissions:Perm
       )}
     </div>
   </section>
-}
+})
 
-function MemberRow({member,self,canManage,edit}:{
-  member:Member;self:Member;canManage:boolean;edit:()=>void
+const MemberRow = memo(function MemberRow({member,self,canManage,edit}:{
+  member:Member;self:Member;canManage:boolean;edit:(member:Member)=>void
 }){
   const current = member.id===self.id
   const status = member.disabled?'账号已停用':member.legacyEditor?'旧版运营':member.owner?'最高权限':member.staff?'已分配':'无后台职责'
@@ -213,14 +214,14 @@ function MemberRow({member,self,canManage,edit}:{
       </>:<span className="or-unset">—</span>}
     </td>
     <td className="or-member-action">
-      {member.editable?<button type="button" className="sn-button" aria-haspopup="dialog" onClick={edit}>
+      {member.editable?<button type="button" className="sn-button" aria-haspopup="dialog" onClick={()=>edit(member)}>
         {member.roles.length?'调整权限':'分配职责'}
       </button>:member.owner?<span className="or-readonly"><Icon name="lock" size={14}/>受保护</span>:
         current?<span className="or-readonly">本人不可改</span>:
         !canManage?<span className="or-readonly">只读</span>:null}
     </td>
   </tr>
-}
+})
 
 export function Roles(props:Management){
   const [search,writeSearch] = useState('')
@@ -232,15 +233,17 @@ export function Roles(props:Management){
   const dirParams = new URLSearchParams({view:'staff',page:String(page),size:'20',...(query&&{q:query})})
   const directory = useData<RolesData>(canRead?'/api/admin/roles?'+dirParams.toString():'', props.refresh)
   useEffect(()=>{
-    const timer = window.setTimeout(()=>{ setQuery(search.trim()); setPage(1) }, 180)
+    const text=search.trim()
+    if(text===query)return
+    const timer = window.setTimeout(()=>{ setQuery(text); setPage(1) }, text?180:0)
     return ()=>window.clearTimeout(timer)
-  },[search])
+  },[search,query])
   const data = directory.data ?? selfQuery.data
   if(!data){
     if(selfQuery.failed) return <State locale="zh" failed retry={selfQuery.retry}/>
     return <div className="or-loading"><span role="status">正在读取团队与权限…</span></div>
   }
-  const roles = data.catalog, permissions = data.permissions, self = data.self
+  const {catalog:roles,permissions,self} = selfQuery.data??data
   const counts = data.counts
   const members = data.items
   const total = data.total ?? 0
@@ -274,32 +277,30 @@ export function Roles(props:Management){
         </div>
         <div className="or-team-tools">
           <GlassInput value={search} size="sm" onValueChange={writeSearch} start={<Icon name="search" size={16}/>}
-            placeholder="搜索姓名或账号" aria-label="搜索团队成员" clearLabel="清空" maxLength={64}
-            className="w-full" optics={{shadow:.5,shadowOffset:.68,shadowSoftness:2.5}}
-            onKeyDown={event=>{ if(event.key==='Escape') writeSearch('') }}/>
-          <button type="button" className="sn-button sn-icon or-icon-btn" onClick={directory.retry} aria-label="刷新团队成员" data-swan-hint="刷新团队成员">
+            placeholder="搜索姓名或账号" aria-label="搜索团队成员" aria-keyshortcuts="/" clearLabel="清空" maxLength={64}
+            className="w-full" optics={searchOptics}
+            onKeyDown={event=>{ if(event.key==='Escape'&&!event.nativeEvent.isComposing) writeSearch('') }}/>
+          <GlassButton size="sm" className="or-icon-btn" onClick={directory.retry} aria-label="刷新团队成员" data-swan-hint="刷新团队成员">
             <Icon name="recent" size={17}/>
-          </button>
+          </GlassButton>
         </div>
       </div>
       {directory.failed&&!directory.data?<div className="or-inline-error" role="alert">团队成员读取失败。
-        <button type="button" className="sn-button" onClick={directory.retry}>重试</button>
+        <GlassButton size="sm" onClick={directory.retry}>重试</GlassButton>
       </div>:!members?<div className="or-loading" role="status">正在读取成员…</div>:
         !members.length?<div className="or-empty" role="status">
           <Icon name="search" size={22}/><strong>没有匹配的成员</strong>
-          {query&&<button type="button" className="sn-button" onClick={()=>writeSearch('')}>清空搜索</button>}
+          {query&&<GlassButton size="sm" onClick={()=>writeSearch('')}>清空搜索</GlassButton>}
         </div>:
         <table className="or-members" aria-label="团队成员">
           <thead><tr><th scope="col">成员</th><th scope="col">职责</th><th scope="col">状态</th><th scope="col">最近更新</th><th scope="col">操作</th></tr></thead>
           <tbody>
             {members.map(member=><MemberRow key={member.id} member={member} self={self}
-              canManage={data.canManage} edit={()=>setEditing(member)}/>)}
+              canManage={data.canManage} edit={setEditing}/>)}
           </tbody>
         </table>}
       {pages>1&&<div className="or-pagination">
-        <button type="button" className="sn-button or-page-btn" disabled={page<=1} onClick={()=>setPage(value=>Math.max(1,value-1))}><Icon name="back" size={15}/>上一页</button>
-        <span>第 {data.page??page} / {pages} 页</span>
-        <button type="button" className="sn-button or-page-btn" disabled={page>=pages} onClick={()=>setPage(value=>Math.min(pages,value+1))}>下一页<Icon name="forward" size={15}/></button>
+        <PageTurn label="团队成员分页" jump={false} page={data.page??page} pages={pages} change={setPage}/>
       </div>}
     </section>:<div className="or-private-note">
       <Icon name="lock" size={16}/>
