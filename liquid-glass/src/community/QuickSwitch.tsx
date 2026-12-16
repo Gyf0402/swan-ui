@@ -13,10 +13,12 @@ export default function QuickSwitch({locale='zh'}:{locale?:string}){
   const id=useId()
   const input=useRef<HTMLInputElement>(null)
   const [q,query]=useState('')
+  const [open,show]=useState(true)
   const [active,highlight]=useState(0)
   const [chosen,pick]=useState(0)
   const visible=[1,2,3,4].filter(i=>t[i].toLowerCase().includes(q.trim().toLowerCase()))
-  const current=visible.length?Math.min(active,visible.length-1):-1
+  const expanded=open&&visible.length>0
+  const current=expanded?Math.min(active,visible.length-1):-1
   function run(i:number){
     if(!i)return
     pick(i)
@@ -42,20 +44,24 @@ export default function QuickSwitch({locale='zh'}:{locale?:string}){
     <div className="qc-stage"><section>
       <label><svg viewBox="0 0 22 22" width={22} stroke="currentColor" fill="none" strokeWidth={2} aria-hidden>
         <circle cx="9" cy="9" r="7"/><path d="m14 14 6 6"/>
-      </svg><input ref={input} role="combobox" aria-expanded aria-autocomplete="list" aria-controls={`${id}-results`} aria-label={t[0]}
+      </svg><input ref={input} role="combobox" aria-expanded={expanded} aria-autocomplete="list" aria-controls={`${id}-results`} aria-label={t[0]}
         aria-activedescendant={current>=0?`${id}-command-${visible[current]}`:undefined}
-        placeholder={t[0]} value={q} onChange={e=>{query(e.target.value);highlight(0);pick(0)}}
+        placeholder={t[0]} value={q} onFocus={()=>show(true)} onClick={()=>show(true)}
+        onChange={e=>{query(e.target.value);show(true);highlight(0);pick(0)}}
         onKeyDown={e=>{
           if(e.nativeEvent.isComposing)return
-          if(e.key==='Escape'){query('');highlight(0);pick(0)}
-          if(current<0)return
-          if(e.key==='Enter'){e.preventDefault();run(visible[current])}
+          if(e.key==='Escape'){query('');show(false);highlight(0);pick(0);return}
+          if(!visible.length)return
+          if(e.key==='Enter'&&expanded){e.preventDefault();run(visible[current])}
           if(['ArrowUp','ArrowDown'].includes(e.key)){
             e.preventDefault()
-            highlight((current+visible.length+(e.key==='ArrowDown'?1:-1))%visible.length)
+            show(true)
+            const down=e.key==='ArrowDown'
+            if(!expanded)highlight(down?0:visible.length-1)
+            else highlight((current+visible.length+(down?1:-1))%visible.length)
           }
         }}/><kbd>esc</kbd></label>
-      <div role="listbox" id={`${id}-results`} aria-label={t[0]}>{visible.map((i,n)=>
+      <div role="listbox" id={`${id}-results`} aria-label={t[0]} hidden={!expanded}>{expanded&&visible.map((i,n)=>
         <button key={i} type="button" role="option" tabIndex={-1} id={`${id}-command-${i}`} onMouseEnter={()=>highlight(n)}
           onClick={()=>run(i)} aria-selected={n===current}>
           <span aria-hidden>{['','＋','◇','⧉','↗'][i]}</span>{t[i]}<kbd>{n===current?'↵':'⌘ '+['','N','T','K','E'][i]}</kbd>

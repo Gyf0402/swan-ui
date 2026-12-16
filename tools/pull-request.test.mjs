@@ -12,13 +12,14 @@ const issue = { number: 7, state: 'open', assignees: [{ login: 'Other' }, { logi
 async function fixture({
   body = 'Refs #7', files = [manifest], peers = {}, metadata = {}, issues = { 7: issue },
   offline = false, number = 20, author = 'User', repository = 'sample/swan-ui',
+  action, state = 'open', merged = false,
 } = {}) {
   const calls = []
   const base = `https://api.github.com/repos/${repository}/`
   const token = 'fixture-value'
   const result = await checkPullRequest({
-    repository, token,
-    pr: { number, body, user: { login: author }, head: { sha: 'a'.repeat(40) }, changed_files: files?.length },
+    repository, token, action,
+    pr: { number, body, state, merged, user: { login: author }, head: { sha: 'a'.repeat(40) }, changed_files: files?.length },
     existing: new Set(['existing']),
     async request(url, options) {
       calls.push({ url, options })
@@ -292,6 +293,29 @@ test('limits output and never echoes raw PR or Issue Markdown, paths or API erro
   const messages = [...errors, ...warnings].join('')
   assert.ok(messages.length < 1000)
   assert.doesNotMatch(messages, /untrusted|::error::|\n/)
+})
+
+test('editing notes after merge preserves the original decision without reading auto-closed issues', async () => {
+  const result = await checkPullRequest({
+    repository: 'sample/swan-ui', action: 'edited',
+    pr: { number: 96, state: 'closed', merged: true, body: 'Closes #85' },
+    request() { assert.fail('post-merge metadata edits must not revalidate issue assignments') },
+  })
+  assert.match(result.skipped, /已合并/)
+  assert.deepEqual(result.errors, [])
+  assert.deepEqual(result.warnings, [])
+})
+
+test('open edits, unmerged closures and ambiguous events still require an assigned open issue', async () => {
+  for (const [action, state, merged] of [
+    ['edited', 'open', false], ['edited', 'open', true], ['edited', 'closed', false],
+    ['edited', 'closed', 'true'], ['synchronize', 'closed', true], ['opened', 'open', false],
+    ['reopened', 'open', false], [undefined, 'closed', true],
+  ]) {
+    const r = await fixture({ action, state, merged, body: 'Closes #7', issues: { 7: { ...issue, state: 'closed' } } })
+    assert.ok(r.paths.includes('issues/7'))
+    assert.ok(r.errors.some(message => message.includes('开放的 Issue')))
+  }
 })
 
 test('rejects invalid repository and PR identifiers before requesting anything', async () => {

@@ -171,9 +171,15 @@ async function changes(number, get, existing, warn, expected) {
   return { paths, additions, manifests }
 }
 
-export async function checkPullRequest({ repository, token, pr, existing, request = fetch }) {
+export async function checkPullRequest({ repository, token, pr, action, existing, request = fetch }) {
   if (!/^[a-z\d_-]+\/[a-z\d_.-]+$/i.test(repository) || /\/\.{1,2}$/.test(repository) ||
       !validNumber(pr?.number)) throw new Error('Invalid repository or PR number')
+
+  // Editing release notes after a merge can fire another pull_request event.
+  // GitHub has already closed linked issues. Only trust the event metadata.
+  if (action === 'edited' && pr.state === 'closed' && pr.merged === true) {
+    return { warnings: [], errors: [], skipped: 'PR 已合并，本次仅更新说明，保留合并前的认领检查结果。' }
+  }
 
   const warnings = []
   const errors = []
@@ -245,10 +251,10 @@ export async function checkPullRequest({ repository, token, pr, existing, reques
 
 async function main() {
   const { GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_STEP_SUMMARY } = process.env
-  const { pull_request: pr } = JSON.parse(await readFile(GITHUB_EVENT_PATH, 'utf8'))
+  const { action, pull_request: pr } = JSON.parse(await readFile(GITHUB_EVENT_PATH, 'utf8'))
   const existing = new Set(await readdir(new URL('../components/', import.meta.url)))
-  const { warnings, errors } = await checkPullRequest({
-    repository: GITHUB_REPOSITORY, token: GITHUB_TOKEN, pr, existing,
+  const { warnings, errors, skipped } = await checkPullRequest({
+    repository: GITHUB_REPOSITORY, token: GITHUB_TOKEN, pr, action, existing,
   })
   const lines = ['## 贡献协作检查', '']
   for (const message of errors) {
@@ -259,7 +265,10 @@ async function main() {
     console.log(`::warning::${message}`)
     lines.push(`- **提醒** ${message}`)
   }
-  if (!errors.length && !warnings.length) lines.push('协作检查通过。')
+  if (skipped) {
+    console.log(skipped)
+    lines.push(skipped)
+  } else if (!errors.length && !warnings.length) lines.push('协作检查通过。')
   if (errors.length) process.exitCode = 1
   if (GITHUB_STEP_SUMMARY) await appendFile(GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')
 }
