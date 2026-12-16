@@ -39,9 +39,11 @@ The frontend and temporary API listen only on your machine. Each run creates sam
 During development Vite renders pages on demand, and analytics show only seeded data by default. To check static pages, page view tracking, or interactions in a built copy of the site, stop the development server and run these commands from the repository root.
 
 ```sh
-pnpm --dir liquid-glass build
+pnpm --dir liquid-glass build:demo
 node prototype/demo/admin.mjs
 ```
+
+`build:demo` sets `SWAN_PUBLIC_ORIGIN=http://127.0.0.1:4196` only for the build child process, without leaving shell variables behind or changing the default (`http://127.0.0.1:4186`) or explicit `SWAN_PUBLIC_ORIGIN` of a regular `pnpm --dir liquid-glass build`.
 
 Open the [build preview](http://127.0.0.1:4196/en/). Each mode has its own temporary database, so use the demo sign-in button again when switching modes. The preview serves the last build. After frontend changes, rebuild and restart the preview. Both demo modes require a shell where `NODE_ENV` is not set to `production`.
 

@@ -12,6 +12,7 @@
     "upstream:apply": "node scripts/upstream.mjs apply",
     "upstream:verify": "node scripts/upstream.mjs verify && node --test tests/upstream.test.mjs && pnpm build && pnpm exec tsc --noEmit && node scripts/file-build.mjs && node --test ../prototype/tests/*.test.mjs",
     "build": "vite build && node scripts/verify-static-build.mjs",
+    "build:demo": "node scripts/build-demo.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
