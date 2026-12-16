@@ -42,6 +42,8 @@
 
 ## 一起做这个站点
 
+**[全站架构图](docs/architecture.md)**　·　[第三阶段任务](https://github.com/ithtelab/swan-ui/milestone/2)　·　[第一次贡献](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[自动认领](docs/actions.md)
+
 试着把一句文案写得更清楚，或让手机上的按钮更容易点到。点击站点页脚的「改进本页」，就能找到对应的源文件。
 
 | 想改什么 | 从哪里开始 |
