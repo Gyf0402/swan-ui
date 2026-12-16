@@ -142,8 +142,13 @@ export function Editor(props:Props) {
 function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props&{seed?:Initial}) {
   const t=useMemo(()=>words(locale),[locale]),w=writing(locale)
   const [base,replaceBase]=useState(seed)
-  // Only a successful write may advance the version used by this form.
-  const [saved,commit]=useState<Saved|undefined>(initialId?base:undefined)
+  const [saved,setSaved]=useState<Saved|undefined>(initialId?base:undefined)
+  const [draftVersion,setDraftVersion]=useState<number|undefined>(()=>base?.version)
+  // A recovered draft may have an older base until a save or explicit reload succeeds.
+  function commit(result:Saved){
+    setSaved(result)
+    setDraftVersion(result.version)
+  }
   const [savedCode,rememberCode]=useState(initialId?base?.code:undefined)
   // Local source revisions do not advance on metadata edits or cover captures.
   // A save binds the server version to the source revision sent in that request.
@@ -195,7 +200,6 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
   const [issue,locate]=useState<SourceIssue>()
   const [execution,reset]=useState({key:0,auto:true})
   const l=labWords(locale)
-  const [draftVersion,setDraftVersion]=useState<number|undefined>(()=>base?.version)
   const locked=!!id&&base?.id===id&&base.status==='pending'
   const rescue=useLabDraft(account,id?'work:'+id:remix?'remix:'+remix:'new',
     {form,amount,cover,coverStatus,version:draftVersion},dirty,locked)
@@ -330,7 +334,6 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
       if(!mounted.current||location.hash!==route)return
       const clean=sequence===revision.current
       rescue.saved(result.id,clean,result.version)
-      setDraftVersion(result.version)
       commit(result)
       rememberCode(form.code);savedAt(sourceRevision)
       if(copy){
@@ -359,7 +362,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
       const next=await api<Initial>('/api/studio?item='+encodeURIComponent(id))
       if(!mounted.current||location.hash!==route)return
       if(next.id!==id||!Number.isSafeInteger(next.version)||typeof next.code!=='string')throw Error()
-      rescue.clear();resolve(undefined);replaceBase(next);commit(next);setDraftVersion(next.version)
+      rescue.clear();resolve(undefined);replaceBase(next);commit(next)
       rememberCode(next.code);edit({...next,code:next.code})
       advance(n=>n+1);savedAt(sourceRevision+1);restoredFrom(undefined)
       amountSet(next.price?String(next.price/100):'');setCover(undefined);suggest(false)

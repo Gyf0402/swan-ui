@@ -12,10 +12,10 @@ import { DEFAULT_LOCALE, localeFromParam, localizedPath } from '../src/site/i18n
 
 // Run the component callbacks without opening a server, a real session or a database.
 // Children are inert elements. Each render explicitly runs changed effects and cleanup.
-async function fixture(file,entry,overrides={}){
+async function fixture(file,entry,overrides={},storage=new Map()){
   const path=new URL('../src/site/space/'+file,import.meta.url)
   const {code}=await transformWithOxc(readFileSync(path,'utf8'),file,{jsx:{runtime:'automatic'}})
-  const slots=[],effects=[],listeners=new Map(),storage=new Map()
+  const slots=[],effects=[],listeners=new Map()
   let index=0
   function useState(initial){
     const i=index++
@@ -208,6 +208,63 @@ test('local draft persists base version, advances on in-flight save, and isolate
   // 不同账号与不同作品隔离
   assert.equal(read('bob','work:w1'),null)
   assert.equal(read('alice','work:w2'),null)
+})
+
+test('edits after applying generated v2 survive a tab reload and conflict only with a newer server version',async()=>{
+  const key='swan:studio:alice:work:w1'
+  const base={id:'w1',status:'draft',updated:10,picture:false,kind:'component',origin:'original',title:'Work',
+    credit:'Alice',author:'',tags:'',source:'',changes:'',description:'Desc',category:'cards',license:'MIT',format:'code',ai:false}
+  const model=await fixture('model.ts','()=>({formats,licenses,kinds,origins})')
+  async function open(version,code,storage=new Map()){
+    const requests=[]
+    const draft=await fixture('lab-draft.ts','useLabDraft',model.render(),storage)
+    const {render}=await fixture('editor.tsx','FormEditor',{
+      useLabDraft:draft.render,useTheme:()=>['light'],useData:()=>({}),useLabFullscreen:()=>({}),
+      location:{hash:'#edit=w1'},
+      api:async(_url,body)=>{requests.push(body);return {...base,version:version+1}},
+    })
+    const seed={...base,version,code}
+    const view=()=>render({locale:'en',account:'alice',access:{},id:base.id,seed})
+    function hide(){
+      draft.listeners.get('pagehide')()
+      return JSON.parse(storage.get(key))
+    }
+    return {view,hide,requests,storage}
+  }
+  const first=await open(1,'initial')
+  const generation=props(first.view(),'LabGeneration')
+  assert.equal(generation.beginApply(),true)
+  generation.onSaved({...base,version:2},'generated')
+  generation.endApply()
+  const editor=props(first.view(),'LabEditor')
+  assert.equal(editor.code,'generated')
+  assert.equal(editor.version,2)
+  editor.update('local edit')
+  first.view()
+  const cached=first.hide()
+  assert.equal(cached.version,2)
+  assert.equal(cached.form.code,'local edit')
+
+  // Start both reload scenarios from the same cached edit.
+  for(const version of [2,3]){
+    const {view,hide,requests,storage}=await open(version,version===2?'generated':'remote edit',new Map(first.storage))
+    elements(view()).find(n=>n.type==='GlassButton'&&n.props.children===labWords('en').restore).props.onClick()
+    const restored=view()
+    assert.equal(props(restored,'LabEditor').code,'local edit')
+    assert.equal(props(restored,'Dialog')?.title,version===3?writing('en').saveConflict:undefined)
+    await props(restored,'form').onSubmit({preventDefault(){},nativeEvent:{}})
+    if(version===2){
+      assert.equal(requests.length,1)
+      assert.equal(requests[0].id,'w1')
+      assert.equal(requests[0].version,2)
+      assert.equal(requests[0].work.code,'local edit')
+      view()
+      assert.equal(storage.has(key),false)
+    }else{
+      assert.equal(requests.length,0)
+      assert.deepEqual(hide(),cached)
+    }
+  }
 })
 
 test('recovering a stale v1 or versionless draft against server v2 enters conflict and never submits v2 with old content',async()=>{
