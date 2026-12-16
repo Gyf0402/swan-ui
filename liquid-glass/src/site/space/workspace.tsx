@@ -5,6 +5,7 @@ import { Moon02Icon, Sun01Icon, Logout01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator } from '@/components/liquid-glass/glass-dropdown-menu'
 import { brand, localizedPath, localeFromParam, LOCALES, LOCALE_KEY, type Locale } from '../i18n'
+import { dashboardLocaleUrl } from './workspace-locale'
 import { turnTheme, useTheme, warmTheme } from '../theme'
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { GlobeIcon, PreferenceContent, PreferenceTriggers, TypographyPanel, useCompactWorkspace } from '../typography-menu'
@@ -112,13 +113,9 @@ export function Workspace() {
   }
   function applyLocale(next:Locale){
     setLocale(next)
-    const query=new URLSearchParams(location.search)
-    if(query.has('lang')){
-      if(next==='zh')query.delete('lang')
-      else query.set('lang',next)
-      const search=query.toString()
-      history.replaceState(history.state,'',location.pathname+(search?'?'+search:'')+location.hash)
-    }
+    const current=location.pathname+location.search+location.hash
+    const nextUrl=dashboardLocaleUrl(location.pathname,location.search,location.hash,next)
+    if(nextUrl!==current)history.replaceState(history.state,'',nextUrl)
   }
   useEffect(()=>{
     document.documentElement.lang=locale
