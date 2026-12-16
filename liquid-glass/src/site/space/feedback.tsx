@@ -13,6 +13,7 @@ import { Avatar, Dialog } from './preview'
 import { copyFor } from './lex'
 import { words } from './words'
 import { categories, feedbackWords } from './feedback-words'
+import { buildFeedbackQuery, createFeedbackNavigation, nextStaffSelectionAfterAction, type FeedbackAction } from './feedback-selection'
 import './feedback.css'
 
 type Link={id:string;title:string;path:string}
@@ -89,15 +90,16 @@ function NewRequest({desk,locale,hash}:Area&{hash:string}){
     </aside>
   </div>
 }
+type Draft={text:string}
 export function MemberFeedback(props:Area){
   const hash=useHash(),{locale,desk}=props
-  const [drafts]=useState(()=>new Map<string,string>())
+  const [drafts]=useState(()=>new Map<string,Draft>())
   if(hash==='#suggest'||hash.startsWith('#feedback-new'))return <NewRequest key={hash} hash={hash} {...props}/>
   return <FeedbackDesk locale={locale} drafts={drafts} account={desk.user.id} member={{name:desk.user.name,photo:desk.access.avatar}}
     initial={hash.match(/^#feedback=([a-f\d]{20})$/)?.[1]}/>
 }
 export function StaffFeedback(staff:Management){
-  const [drafts]=useState(()=>new Map<string,string>())
+  const [drafts]=useState(()=>new Map<string,Draft>())
   const hash=useHash().split('/')[2]
   const filter=Object.hasOwn(scopes,hash)?hash as Scope:'waiting'
   return <FeedbackDesk locale="zh" drafts={drafts} account={staff.account} staff={staff} start={filter} key={filter}/>
@@ -105,7 +107,7 @@ export function StaffFeedback(staff:Management){
 
 type DeskProps={
   locale:Locale;account:string;member?:{name:string;photo?:string};initial?:string
-  staff?:Management;start?:Scope;drafts:Map<string,string>
+  staff?:Management;start?:Scope;drafts:Map<string,Draft>
 }
 
 // Measure the actual navigation and heading above this inbox. Their heights
@@ -141,15 +143,16 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
   const [page,go]=useState(1)
   const [scope,filter]=useState<MemberScope>('all')
   const [picked,choose]=useState('')
+  const [navigation]=useState(createFeedbackNavigation)
+  useLayoutEffect(()=>navigation.invalidate,[navigation,account,initial,start])
   const item=staff?picked:initial||''
   const target=useRef<HTMLDivElement>(null)
   const list=useRef<HTMLDivElement>(null)
   const frame=useInboxHeight()
   const base=staff?'/api/admin/feedback':'/api/feedback'
-  const params=new URLSearchParams({scope:start||scope,page:String(page),q:query})
-  const listKey=params.toString()
-  if(item)params.set('item',item)
-  const {data,failed,retry}=useData<Results>(base+'?'+params,staff?.refresh)
+  const listKey=buildFeedbackQuery(start||scope,page,query,'')
+  const requestQuery=buildFeedbackQuery(start||scope,page,query,item)
+  const {data,failed,retry}=useData<Results>(base+'?'+requestQuery,staff?.refresh)
   // Keep list scroll and keyboard focus while a different thread loads.
   const [cached,remember]=useState<{key:string;rows:Omit<Results,'selected'>}>()
   useLayoutEffect(()=>{
@@ -160,8 +163,13 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
   const pages=rows?Math.ceil(rows.total/rows.perPage):0
   const title=staff?'反馈收件箱':t.thread
   function select(id=''){
+    navigation.invalidate()
     if(staff)choose(id)
     else if(id!==item)location.hash=id?'feedback='+id:'feedback'
+  }
+  function searchFor(value:string){
+    navigation.invalidate()
+    setSearch(value)
   }
   function setScope(value:MemberScope){
     go(1);filter(value);select()
@@ -170,9 +178,7 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
     const value=search.trim().replace(/^#(?=[a-f0-9]{8,20}$)/i,'')
     if(query===value)return
     const timer=setTimeout(()=>{
-      setQuery(value);go(1)
-      if(staff)choose('')
-      else if(initial)location.hash='feedback'
+      setQuery(value);go(1);select()
     },220)
     return ()=>clearTimeout(timer)
   },[search,query,staff!=null,initial])
@@ -197,14 +203,22 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
     setSearch('');setQuery('');setScope('all')
     if(staff)location.hash='manage/feedback/all'
   }
-  function refreshThread(row:Discussion){
-    if(staff){choose('');staff.changed()}
-    else {
+  function beginAction(row:Discussion,action:FeedbackAction){
+    const isCurrent=navigation.beginAction()
+    return ()=>{
+      staff?.changed()
+      if(!isCurrent())return
+      if(staff&&action!=='follow'&&action!=='close'){
+        const {nextPicked,needsRetry}=nextStaffSelectionAfterAction(picked,row.id,action)
+        choose(nextPicked)
+        if(needsRetry)retry()
+        return
+      }
       // A follow-up can move the thread out of Replied or Closed.
       if(scope!=='all')filter('all')
       select(row.id)
+      retry()
     }
-    retry()
   }
   const empty=rows?.total===0
   const filtered=!!query||(staff?start!=='all':scope!=='all')
@@ -212,7 +226,7 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
     {staff?<div className="fb-head">
       <h2>{title}<span>{rows?.total??'…'}</span></h2>
       <div>
-        <SwanSelect aria-label="反馈筛选" value={start} onValueChange={v=>location.hash='manage/feedback/'+v}>
+        <SwanSelect aria-label="反馈筛选" value={start} onValueChange={v=>{navigation.invalidate();location.hash='manage/feedback/'+v}}>
           {Object.entries(scopes).map(([key,name])=><option key={key} value={key}>{name}</option>)}
         </SwanSelect>
         <GlassButton size="sm" className="size-8 p-0!" onClick={retry} aria-label="刷新反馈" data-swan-hint="刷新反馈">
@@ -231,9 +245,9 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
       <div className="fb-sidebar">
         <div className="fb-tools">
           <div className="fb-search" role="search">
-            <GlassInput value={search} onValueChange={setSearch} className="w-full" start={<Icon name="search"/>}
+            <GlassInput value={search} onValueChange={searchFor} className="w-full" start={<Icon name="search"/>}
               aria-label={staff?'搜索反馈':t.search} placeholder={t.search} clearLabel={t.clear} autoComplete="off" maxLength={80}
-              optics={{shadow:.5,shadowOffset:.68,shadowSoftness:2.5}} onKeyDown={e=>{if(e.key==='Escape')setSearch('')}}/>
+              optics={{shadow:.5,shadowOffset:.68,shadowSoftness:2.5}} onKeyDown={e=>{if(e.key==='Escape')searchFor('')}}/>
           </div>
           {staff?<div className="fb-queue">
             <span>{pages>1?'本页 · ':''}未分配 <b>{rows?.items.filter(r=>r.waiting&&!r.handler).length??'–'}</b></span>
@@ -247,7 +261,7 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
             empty?<div className="fb-blank" role="status">{filtered?t.none:t.empty}</div>:
             rows.items.map(row=>{
               const active=(item||selected?.id)===row.id
-              const draft=!active&&drafts.get(account+':'+row.id)
+              const draft=!active&&drafts.get(account+':'+row.id)?.text
               return <button type="button" key={row.id} data-id={row.id} aria-current={active?'true':undefined} onClick={()=>select(row.id)}>
                 <span className="fb-meta">
                   <Status row={row} t={t}/>
@@ -273,7 +287,7 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
       <div className="fb-pane" ref={target} tabIndex={-1}>
         {item&&<button type="button" className="fb-text fb-back" data-failed={failed} onClick={()=>select()}><Icon name="back" size={15}/>{title}</button>}
         {selected?<Conversation key={account+':'+selected.id} drafts={drafts} row={selected} staff={staff} member={member}
-          locale={locale} account={account} reload={retry} after={()=>refreshThread(selected)}/>:
+          locale={locale} account={account} reload={retry} beginAction={action=>beginAction(selected,action)}/>:
           !data?<State locale={locale} failed={failed} retry={retry}/>:
           <div className="fb-empty">
             <span><Icon name={query?'search':staff?'check':'feedback'} size={25}/></span>
@@ -319,7 +333,7 @@ function StaffContext({row}:{row:Discussion}){
   </dl>
 }
 
-type PaneProps=DeskProps&{row:Discussion;after:()=>void;reload:()=>void}
+type PaneProps=DeskProps&{row:Discussion;beginAction:(action:FeedbackAction)=>()=>void;reload:()=>void}
 const MessageLog=memo(function MessageLog({staff,locale,row,member}:Pick<PaneProps,'staff'|'locale'|'row'|'member'>){
   const t=feedbackWords(locale)
   const log=useRef<HTMLDivElement>(null)
@@ -372,15 +386,19 @@ const prompts=[
   ['相关链接','请提供相关页面的公开链接，方便我们核对。'],
 ]
 
-function Conversation({staff,member,locale,row,account,after,reload,drafts}:PaneProps){
+function Conversation({staff,member,locale,row,account,beginAction,reload,drafts}:PaneProps){
   const t=feedbackWords(locale),w=words(locale)
   // Drafts live only in the mounted inbox. Never send one with an assignment.
   const key=account+':'+row.id
-  const [note,setNote]=useState(()=>drafts.get(key)||'')
+  // Until the first local edit, a pending send can still clear the saved draft.
+  const [edit,setEdit]=useState<Draft>()
+  const draft=edit??drafts.get(key)
+  const note=draft?.text||''
   const input=useRef<HTMLTextAreaElement>(null)
   function write(value:string){
-    setNote(value)
-    if(value.trim())drafts.set(key,value)
+    const next={text:value}
+    setEdit(next)
+    if(value.trim())drafts.set(key,next)
     else drafts.delete(key)
   }
   const [busy,setBusy]=useState(false)
@@ -392,15 +410,17 @@ function Conversation({staff,member,locale,row,account,after,reload,drafts}:Pane
   const allowed=staff?!ended&&!row.self&&!other:!ended||Date.now()<=until
   const canAccept=staff&&row.kind==='recommend'&&!row.accepted
   const url=staff?'/api/admin/feedback':'/api/feedback'
-  const apply=async(action:string)=>{
+  const apply=async(action:FeedbackAction)=>{
     if(busy)return
+    const after=beginAction(action)
     setBusy(true);warn('');ask(false)
     try{
       const assignment=action==='claim'||action==='release'
       await api(url,{id:row.id,action,revision:row.revision,...!assignment&&{message:note.trim()}},account)
       staff?.notify(({claim:'已接手',release:'已退回',accept:'已加入候选池',reply:'回复已发送',resolve:'已回复并结束'} as Record<string,string>)[action])
-      if(assignment)reload()
-      else {write('');after()}
+      // A reopened thread may already have a new draft with identical text.
+      if(!assignment&&drafts.get(key)===draft)write('')
+      after()
     }catch(e){
       const issue=e instanceof ApiIssue?e:null
       warn(locale==='zh'&&issue?issue.message:issue?.status===409?t.changed:w.failed)

@@ -324,7 +324,7 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
           <div><h1>{pages[page][0]}</h1><p>{pages[page][2]}</p></div>
           <GlassButton asChild size="sm" icon={<HugeiconsIcon icon={ArrowUpRight01Icon} size={15}/>}><a href="/" target="_blank" rel="noreferrer">访问网站</a></GlassButton>
         </div>}
-        {analytic ? <Analytics days={days} period={period} detail={page==='analytics'} refresh={refresh} owner={owner}/> :
+        {analytic ? <Analytics days={days} period={period} detail={page==='analytics'} refresh={refresh} owner={owner} permissions={permissions}/> :
           page==='review'?<Review account={user.id} owner={owner} canDecide={can(user,'review.decide')} refresh={refresh} changed={changed} notify={notify}/>:
           page==='manage'?<Platform account={user.id} owner={owner} permissions={permissions} refresh={refresh} changed={changed} notify={notify}/>:
           page==='quality'?<Quality account={user.id} owner={owner} refresh={refresh} changed={changed} notify={notify}/>:

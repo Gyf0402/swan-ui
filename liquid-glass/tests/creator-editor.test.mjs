@@ -12,10 +12,10 @@ import { DEFAULT_LOCALE, localeFromParam, localizedPath } from '../src/site/i18n
 
 // Run the component callbacks without opening a server, a real session or a database.
 // Children are inert elements. Each render explicitly runs changed effects and cleanup.
-async function fixture(file,entry,overrides={}){
+async function fixture(file,entry,overrides={},storage=new Map()){
   const path=new URL('../src/site/space/'+file,import.meta.url)
   const {code}=await transformWithOxc(readFileSync(path,'utf8'),file,{jsx:{runtime:'automatic'}})
-  const slots=[],effects=[],listeners=new Map(),storage=new Map()
+  const slots=[],effects=[],listeners=new Map()
   let index=0
   function useState(initial){
     const i=index++
@@ -185,4 +185,144 @@ test('dialog requires a matching backdrop press, release and click and keeps loc
   assert.equal(closed,0)
   dialog.onPointerDownCapture(e);dialog.onPointerUpCapture(e);dialog.onClick(e);dialog.onClick(e)
   assert.equal(closed,1)
+})
+
+test('local draft persists base version, advances on in-flight save, and isolates accounts and works',async()=>{
+  const {render,storage,listeners}=await fixture('lab-draft.ts','useLabDraft')
+  const baseForm={kind:'component',origin:'original',title:'T',credit:'C',author:'',tags:'',source:'',changes:'',description:'D',category:'cards',license:'MIT',format:'html',ai:false,included:false,code:'v1-edit'}
+  const draft=(account,key,code,version,dirty=true)=>render(account,key,{form:{...baseForm,code},amount:'',version},dirty,false)
+  const read=(account,k)=>JSON.parse(storage.get('swan:studio:'+account+':'+k)??'null')
+
+  // v1 修改离开后记录 version: 1
+  const a=draft('alice','work:w1','v1-local',1)
+  listeners.get('pagehide')()
+  assert.equal(read('alice','work:w1').version,1)
+  assert.equal(read('alice','work:w1').form.code,'v1-local')
+
+  // 首次/后续保存期间继续输入，未提交文字保留且基准推进到上次成功版本
+  draft('alice','work:w1','typing-after-v2',1)
+  a.saved('w1',false,2)
+  assert.equal(read('alice','work:w1').form.code,'typing-after-v2')
+  assert.equal(read('alice','work:w1').version,2)
+
+  // 不同账号与不同作品隔离
+  assert.equal(read('bob','work:w1'),null)
+  assert.equal(read('alice','work:w2'),null)
+})
+
+test('edits after applying generated v2 survive a tab reload and conflict only with a newer server version',async()=>{
+  const key='swan:studio:alice:work:w1'
+  const base={id:'w1',status:'draft',updated:10,picture:false,kind:'component',origin:'original',title:'Work',
+    credit:'Alice',author:'',tags:'',source:'',changes:'',description:'Desc',category:'cards',license:'MIT',format:'code',ai:false}
+  const model=await fixture('model.ts','()=>({formats,licenses,kinds,origins})')
+  async function open(version,code,storage=new Map()){
+    const requests=[]
+    const draft=await fixture('lab-draft.ts','useLabDraft',model.render(),storage)
+    const {render}=await fixture('editor.tsx','FormEditor',{
+      useLabDraft:draft.render,useTheme:()=>['light'],useData:()=>({}),useLabFullscreen:()=>({}),
+      location:{hash:'#edit=w1'},
+      api:async(_url,body)=>{requests.push(body);return {...base,version:version+1}},
+    })
+    const seed={...base,version,code}
+    const view=()=>render({locale:'en',account:'alice',access:{},id:base.id,seed})
+    function hide(){
+      draft.listeners.get('pagehide')()
+      return JSON.parse(storage.get(key))
+    }
+    return {view,hide,requests,storage}
+  }
+  const first=await open(1,'initial')
+  const generation=props(first.view(),'LabGeneration')
+  assert.equal(generation.beginApply(),true)
+  generation.onSaved({...base,version:2},'generated')
+  generation.endApply()
+  const editor=props(first.view(),'LabEditor')
+  assert.equal(editor.code,'generated')
+  assert.equal(editor.version,2)
+  editor.update('local edit')
+  first.view()
+  const cached=first.hide()
+  assert.equal(cached.version,2)
+  assert.equal(cached.form.code,'local edit')
+
+  // Start both reload scenarios from the same cached edit.
+  for(const version of [2,3]){
+    const {view,hide,requests,storage}=await open(version,version===2?'generated':'remote edit',new Map(first.storage))
+    elements(view()).find(n=>n.type==='GlassButton'&&n.props.children===labWords('en').restore).props.onClick()
+    const restored=view()
+    assert.equal(props(restored,'LabEditor').code,'local edit')
+    assert.equal(props(restored,'Dialog')?.title,version===3?writing('en').saveConflict:undefined)
+    await props(restored,'form').onSubmit({preventDefault(){},nativeEvent:{}})
+    if(version===2){
+      assert.equal(requests.length,1)
+      assert.equal(requests[0].id,'w1')
+      assert.equal(requests[0].version,2)
+      assert.equal(requests[0].work.code,'local edit')
+      view()
+      assert.equal(storage.has(key),false)
+    }else{
+      assert.equal(requests.length,0)
+      assert.deepEqual(hide(),cached)
+    }
+  }
+})
+
+test('recovering a stale v1 or versionless draft against server v2 enters conflict and never submits v2 with old content',async()=>{
+  const baseForm={kind:'component',origin:'original',title:'Work',credit:'Alice',author:'',tags:'',source:'',changes:'',description:'Desc',category:'cards',license:'MIT',format:'html',ai:false,included:false}
+  const serverV2={id:'w1',version:2,status:'draft',updated:20,price:0,...baseForm,code:'server-v2-code'}
+
+  for(const cachedVersion of [1,undefined]){
+    const requests=[]
+    let recovery={form:{...baseForm,code:'stale-v1-code'},amount:'',cover:undefined,coverStatus:undefined,...(cachedVersion!==undefined?{version:cachedVersion}:{})}
+    const location={hash:'#edit=w1'}
+    const {render}=await fixture('editor.tsx','FormEditor',{
+      AbortController,useTheme:()=>['light'],useData:()=>({}),useLabFullscreen:()=>({}),
+      useLabDraft:()=>({recovery,status:undefined,close:()=>{recovery=undefined},clear:()=>{recovery=undefined},saved(){}}),
+      api:(_url,body)=>{requests.push(body);return Promise.resolve({id:'w1',version:3,updated:30})},
+      location,window:{addEventListener(){},removeEventListener(){},setTimeout(){},clearTimeout(){},
+        history:{replaceState:(_,__,hash)=>{location.hash=hash}}},
+    })
+    const view=()=>render({locale:'en',account:'alice',access:{},id:'w1',seed:serverV2})
+    // 1. 恢复旧草稿 -> 保留旧输入并进入冲突态
+    const restoreBtn=elements(view()).find(n=>n.type==='GlassButton'&&n.props.children===labWords('en').restore)
+    restoreBtn.props.onClick()
+    const afterRecover=view()
+    assert.equal(props(afterRecover,'LabEditor').code,'stale-v1-code')
+    const conflictDialog=elements(afterRecover).find(n=>n.type==='Dialog'&&n.props.title===writing('en').saveConflict)
+    assert.ok(conflictDialog,'恢复过期/无版本草稿后应弹出冲突对话框')
+
+    // 2. 取消冲突（继续编辑）后尝试普通保存 -> 不应提交 version:2 + stale-v1-code
+    const keepBtn=elements(conflictDialog).find(n=>n.type==='GlassButton'&&n.props.children===writing('en').keepEditing)
+    keepBtn.props.onClick()
+    await props(view(),'form').onSubmit({preventDefault(){},nativeEvent:{}})
+    assert.equal(requests.length,0,'冲突未解决前普通保存不能携带 v2 版本提交旧内容')
+
+    // 3. 另存为副本 -> 不带原 id/version，保护原作品 v2
+    const copyBtn=elements(view()).find(n=>n.type==='GlassButton'&&n.props.children===writing('en').copyDraft)
+    await copyBtn.props.onClick()
+    assert.equal(requests.length,1)
+    assert.equal(requests[0].id,undefined)
+    assert.equal(requests[0].version,undefined)
+    assert.equal(requests[0].work.code,'stale-v1-code')
+  }
+
+  // 同版本 v2 恢复 -> 正常保存且请求携带 version:2 与恢复内容
+  const sameRequests=[]
+  let sameRecovery={form:{...baseForm,code:'same-v2-local'},amount:'',version:2}
+  const location={hash:'#edit=w1'}
+  const {render:renderSame}=await fixture('editor.tsx','FormEditor',{
+    AbortController,useTheme:()=>['light'],useData:()=>({}),useLabFullscreen:()=>({}),
+    useLabDraft:()=>({recovery:sameRecovery,status:undefined,close:()=>{sameRecovery=undefined},clear:()=>{sameRecovery=undefined},saved(){}}),
+    api:(_url,body)=>{sameRequests.push(body);return Promise.resolve({id:'w1',version:3,updated:30})},
+    location,window:{addEventListener(){},removeEventListener(){},setTimeout(){},clearTimeout(){},
+      history:{replaceState:(_,__,hash)=>{location.hash=hash}}},
+  })
+  const viewSame=()=>renderSame({locale:'en',account:'alice',access:{},id:'w1',seed:serverV2})
+  elements(viewSame()).find(n=>n.type==='GlassButton'&&n.props.children===labWords('en').restore).props.onClick()
+  assert.equal(elements(viewSame()).find(n=>n.type==='Dialog'&&n.props.title===writing('en').saveConflict),undefined)
+  await props(viewSame(),'form').onSubmit({preventDefault(){},nativeEvent:{}})
+  assert.equal(sameRequests.length,1)
+  assert.equal(sameRequests[0].id,'w1')
+  assert.equal(sameRequests[0].version,2)
+  assert.equal(sameRequests[0].work.code,'same-v2-local')
 })

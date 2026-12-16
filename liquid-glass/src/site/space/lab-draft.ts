@@ -3,7 +3,7 @@ import { formats, licenses, kinds, origins, type Fields } from './model'
 import { projectLimit } from './lab-project'
 
 const prefix='swan:studio:'
-type Draft={form:Fields&{code:string};cover?:string|null;amount:string;coverStatus?:'preview'|'stale'}
+type Draft={form:Fields&{code:string};cover?:string|null;amount:string;coverStatus?:'preview'|'stale';version?:number}
 let signedIn:string|null|undefined
 export function clearOtherDrafts(id:string|null){
   signedIn=id
@@ -18,6 +18,7 @@ function restore(key:string,base:Draft){
   try{
     const data=JSON.parse(sessionStorage.getItem(key)||'null') as Draft|null
     if(!data?.form||typeof data.amount!=='string'||data.amount.length>24)return
+    if(data.version!==undefined&&!Number.isSafeInteger(data.version))return
     const f=data.form
     if(!formats.includes(f.format)||!kinds.includes(f.kind)||!licenses.includes(f.license)||!origins.includes(f.origin)||
       typeof f.ai!=='boolean'||['title','credit','author','tags','source','changes','description','category','code'].some(k=>typeof f[k as keyof Fields]!=='string')||
@@ -35,20 +36,22 @@ export function useLabDraft(account:string,keyPart:string,current:Draft,dirty:bo
   const [status,set]=useState<'cached'|'cacheFailed'>()
   const discard=useRef('')
   const data=useRef(current)
-  const {form,cover,amount,coverStatus}=current
+  const {form,cover,amount,coverStatus,version}=current
   useLayoutEffect(()=>{
-    data.current={form,cover,amount,coverStatus}
-  },[form,cover,amount,coverStatus])
-  function persist(destination=key){
+    data.current={form,cover,amount,coverStatus,version}
+  },[form,cover,amount,coverStatus,version])
+  function persist(destination=key,baseVersion?:number){
     if(discard.current===key||signedIn!==undefined&&signedIn!==account)return
-    const {form,cover,amount,coverStatus}=data.current
+    const {form,cover,amount,coverStatus,version}=data.current
+    const savedVersion=baseVersion!==undefined?baseVersion:version
+    const versionField=Number.isSafeInteger(savedVersion)?{version:savedVersion}:{}
     const {kind,origin,title,credit,author,description,tags,category,source,changes,license,format,ai,included,code}=form
     const fields={kind,origin,title,credit,author,description,tags,category,source,changes,license,format,ai,included,code}
     try{
-      sessionStorage.setItem(destination,JSON.stringify({form:fields,cover,amount,coverStatus}))
+      sessionStorage.setItem(destination,JSON.stringify({form:fields,cover,amount,coverStatus,...versionField}))
       return 'cached' as const
     }catch{
-      try{sessionStorage.setItem(destination,JSON.stringify({form:fields,amount}))}catch{}
+      try{sessionStorage.setItem(destination,JSON.stringify({form:fields,amount,...versionField}))}catch{}
       return 'cacheFailed' as const
     }
   }
@@ -56,7 +59,7 @@ export function useLabDraft(account:string,keyPart:string,current:Draft,dirty:bo
     if(!dirty||locked)return
     const timer=window.setTimeout(()=>set(persist()),350)
     return ()=>window.clearTimeout(timer)
-  },[dirty,form,cover,amount,coverStatus,locked,key])
+  },[dirty,form,cover,amount,coverStatus,version,locked,key])
   useEffect(()=>{
     if(!dirty||locked)return
     // Only suppress cleanup of the discarded edit, never a later edit of the same work.
@@ -70,12 +73,12 @@ export function useLabDraft(account:string,keyPart:string,current:Draft,dirty:bo
     try{sessionStorage.removeItem(key)}catch{}
     offer(undefined);set(undefined)
   }
-  function saved(id:string,clean:boolean){
+  function saved(id:string,clean:boolean,nextVersion?:number){
     if(clean){clear();return}
     // The request saved an older revision. Keep the latest edit recoverable
     // under the URL about to be installed, even before the debounce runs.
     const next=prefix+account+':work:'+id
-    const result=persist(next)
+    const result=persist(next,nextVersion)
     if(next!==key&&result==='cached')clear()
     set(result)
   }

@@ -5,10 +5,11 @@ import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSe
 import { useData } from '../space/model'
 import { Icon } from '../space/controls'
 import { dateTime, type Management, useDesk } from './management'
+import { resolveTodayPlan, type QueueRow } from './operations-access'
 import './operations-center.css'
 
 const icons={feedback:'feedback',cases:'rights',reports:'security',works:'works',recommend:'pin',badges:'profile',payouts:'income',refunds:'wallet'} as const
-type Queue={key:keyof typeof icons;title:string;n:number;oldest:number|null;href:string;hours:number;late:number}
+type Queue=QueueRow
 type TodayData={
   now:number;start:number;demo:boolean;queue:Queue[];total:number;late:number;autoSources:boolean;picks:number
   metrics:Record<'accounts'|'published'|'messages'|'incoming'|'pool'|'available'|'outages'|'stale'|'mine',number>
@@ -25,15 +26,19 @@ const age=(now:number,time:number)=>{
   if(minutes<1440)return Math.floor(minutes/60)+' 小时'
   return Math.floor(minutes/1440)+' 天 '+Math.floor(minutes/60%24)+' 小时'
 }
-export function DailyStrip({owner,refresh}:Pick<Management,'owner'|'refresh'>){
+export function DailyStrip({owner,permissions,refresh}:Pick<Management,'owner'|'permissions'|'refresh'>){
   const {data,failed}=useData<TodayData>('/api/admin/today',refresh)
+  const plan=data?resolveTodayPlan(data.queue,data.total,data.late,{owner,permissions}):null
   return <div className="oc-strip">
     <a href="#manage/today"><Icon name="day" size={18}/><b>今日待办</b>
       <strong>{data?.total??'—'}</strong>
-      {data&&data.late>0?<small>{data.late} 项超时</small>:failed?<span>重新查看</span>:null}
+      {plan&&plan.actionableTotal<plan.total&&<span>{plan.actionableTotal>0?'可处理 '+plan.actionableTotal+' 项':'当前无可处理项'}</span>}
+      {plan&&plan.actionableLate>0?<small>{plan.actionableLate} 项超时</small>:plan&&plan.late>0?<small>全站 {plan.late} 项超时</small>:failed?<span>重新查看</span>:null}
       <Icon name="forward" size={13}/>
     </a>
-    <div>{data?.queue.filter(row=>row.n).slice(0,4).map(row=><a key={row.key} href={row.href}>{row.title} <b>{row.n}</b></a>)}</div>
+    <div>{plan?.items.filter(row=>row.n).slice(0,4).map(row=>row.canOpen
+      ?<a key={row.key} href={row.href}>{row.title} <b>{row.n}</b></a>
+      :<span key={row.key} className="oc-strip-item" data-locked="true">{row.title} <b>{row.n}</b></span>)}</div>
     {owner&&<a href="#manage/readiness"><Icon name="launch"/>上线检查</a>}
   </div>
 }
@@ -43,30 +48,52 @@ export function Today(props:Management){
   const [filter,choose]=useState('all')
   if(!data)return wait
   const {metrics:m,queue,total,late,now}=data
-  const top=queue.find(r=>r.n)
-  const rows=queue.filter(r=>filter==='all'||(filter==='late'?r.late:r.n))
-  const stats=[['新增账号',m.accounts,props.owner?'#users':''],['新增反馈',m.incoming,'#manage/feedback/all'],
-    ['已发送回复',m.messages,'#manage/feedback/all'],['更新上线',m.published,'#review/published']] as const
+  const plan=resolveTodayPlan(queue,total,late,props)
+  const {top,actionableTotal,actionableLate,primaryAction,readOnly,canOpenContent,canOpenSupport,canOpenReview}=plan
+  const rows=plan.items.filter(r=>filter==='all'||(filter==='late'?r.late:r.n))
+  const stats=[
+    ['新增账号',m.accounts,props.owner?'#users':''],
+    ['新增反馈',m.incoming,canOpenSupport?'#manage/feedback/all':''],
+    ['已发送回复',m.messages,canOpenSupport?'#manage/feedback/all':''],
+    ['更新上线',m.published,canOpenReview?'#review/published':''],
+  ] as const
+  const summaryNote=top
+    ?actionableTotal<total
+      ?<>全站共 {total} 项待办，当前可处理 <b>{actionableTotal} 项</b>。{actionableLate?<>其中 <b>{actionableLate} 项超时</b>，建议先处理{top.title}。</>:'下一项可以处理'+top.title+'。'}</>
+      :late?<><b>{late} 项超时</b>，建议先处理{top.title}。</>:'下一项可以处理'+top.title+'。'
+    :total>0
+      ?readOnly?'全站共 '+total+' 项待办，当前为只读角色，暂时没有可处理事项。':'全站共 '+total+' 项待办，当前角色暂时没有可处理事项。'
+      :primaryAction?'暂时没有可处理事项，可以去候选池挑选新的设计。':readOnly?'当前为只读角色，暂时没有可处理事项。':'暂时没有可处理事项。'
+  const renderShortcut=(href:string,allowed:boolean,label:string,value?:string|number)=>{
+    if(allowed){
+      return <a className="oc-jump" href={href}><span>{label}</span>{value!==undefined&&<b>{value}</b>}<Icon name="forward" size={14}/></a>
+    }
+    return <div className="oc-jump" data-locked="true"><span>{label}</span>{value!==undefined&&<b>{value}</b>}<span className="oc-access-tag">无权限</span></div>
+  }
   return <div className="oc-daily">
     <section className="oc-summary">
       <div className="oc-leading">
         <div>
           <small>今日待办 <time dateTime={new Date(now).toISOString()}>{stamp(now)} 北京时间</time></small>
           <h2>{total?<><strong>{total}</strong> 项等待处理</>:'待办已清空'}</h2>
-          <p>{late&&top?<><b>{late} 项超时</b>，建议先处理{top.title}。</>:top?'下一项可以处理'+top.title+'。':'可以去候选池挑选新的设计。'}</p>
+          <p>{summaryNote}</p>
         </div>
         <GlassButtonGroup className="ops-toolbar oc-ctas" tempo="quick" aria-label="今日待办操作">
-          <GlassButtonGroupItem asChild>
-            <a href={top?.href||'#manage/curate'}>{top?'去处理':'浏览候选'}<Icon name="forward" size={14}/></a>
-          </GlassButtonGroupItem>
-          <GlassButtonGroupSeparator/>
+          {primaryAction&&<>
+            <GlassButtonGroupItem asChild>
+              <a href={primaryAction.href}>{primaryAction.label}<Icon name="forward" size={14}/></a>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+          </>}
           <GlassButtonGroupItem onClick={retry} aria-label="刷新待办" data-swan-hint="刷新待办">
             <HugeiconsIcon icon={RefreshIcon} size={16} strokeWidth={1.6}/>
           </GlassButtonGroupItem>
         </GlassButtonGroup>
       </div>
       <div className="oc-metrics">
-        {stats.map(([label,n,href])=><a href={href||undefined} key={label}><span>{label}{href&&<Icon name="out" size={13}/>}</span><strong>{n.toLocaleString('zh-CN')}</strong></a>)}
+        {stats.map(([label,n,href])=>href
+          ?<a href={href} key={label}><span>{label}<Icon name="out" size={13}/></span><strong>{n.toLocaleString('zh-CN')}</strong></a>
+          :<div key={label}><span>{label}</span><strong>{n.toLocaleString('zh-CN')}</strong></div>)}
       </div>
     </section>
     <div className="oc-split">
@@ -77,27 +104,36 @@ export function Today(props:Management){
           ]}/>
         </header>
         {!rows.length&&<div className="oc-empty" role="status"><Icon name="check"/>当前筛选下没有待处理事项</div>}
-        {rows.map(row=><a className="oc-job" href={row.href} key={row.key} data-empty={!row.n||undefined}>
-          <Icon name={icons[row.key]} size={18}/>
-          <div><b>{row.title}</b><p>{row.oldest?'最长已等 '+age(now,row.oldest):row.n?'待处理':'已清空'}</p></div>
-          {row.late>0&&<small>{row.late} 项超时</small>}
-          <strong>{row.n}</strong><Icon name="forward" size={15}/>
-        </a>)}
+        {rows.map(row=>{
+          const body=<>
+            <Icon name={icons[row.key]} size={18}/>
+            <div><b>{row.title}</b><p>{row.oldest?'最长已等 '+age(now,row.oldest):row.n?'待处理':'已清空'}</p></div>
+            {row.late>0&&<small>{row.late} 项超时</small>}
+            {!row.canOpen?<span className="oc-access-tag">无权限</span>:!row.canHandle&&<span className="oc-access-tag">只读</span>}
+            <strong>{row.n}</strong>
+            {row.canOpen&&<Icon name="forward" size={15}/>}
+          </>
+          return row.canOpen
+            ?<a className="oc-job" href={row.href} key={row.key} data-empty={!row.n||undefined} data-readonly={!row.canHandle||undefined}>{body}</a>
+            :<div className="oc-job" key={row.key} data-empty={!row.n||undefined} data-locked="true">{body}</div>
+        })}
         <footer>按最早的建议处理时间排序。举报、申诉与普通反馈 24 小时，投稿与推荐 48 小时，认证 72 小时。</footer>
       </section>
       <aside>
         <section>
           <header><h3>内容运营</h3></header>
-          <a className="oc-jump" href="#manage/curate"><span>待筛选的候选</span><b>{m.pool}</b><Icon name="forward" size={14}/></a>
-          <a className="oc-jump" href="#manage/picks"><span>编辑精选席位</span><b>{data.picks} / 36</b><Icon name="forward" size={14}/></a>
-          <a className="oc-jump" href="#manage/features"><span>首页专题排期</span><Icon name="forward" size={14}/></a>
-          <a className="oc-jump" href="#manage/channels"><span>启用来源</span><b>{m.available}</b><Icon name="forward" size={14}/></a>
-          {!!(m.outages||m.stale)&&<a className="oc-warning" href="#manage/channels">{m.outages} 个读取异常，{m.stale} 个自动更新超过两天未完成。</a>}
+          {renderShortcut('#manage/curate',canOpenContent,'待筛选的候选',m.pool)}
+          {renderShortcut('#manage/picks',canOpenContent,'编辑精选席位',data.picks+' / 36')}
+          {renderShortcut('#manage/features',canOpenContent,'首页专题排期')}
+          {renderShortcut('#manage/channels',canOpenContent,'启用来源',m.available)}
+          {!!(m.outages||m.stale)&&(canOpenContent
+            ?<a className="oc-warning" href="#manage/channels">{m.outages} 个读取异常，{m.stale} 个自动更新超过两天未完成。</a>
+            :<p className="oc-warning">{m.outages} 个读取异常，{m.stale} 个自动更新超过两天未完成。</p>)}
         </section>
         <section>
           <header><h3>反馈收件箱</h3></header>
-          <a className="oc-jump" href="#manage/feedback/mine"><span>我负责的反馈</span><b>{m.mine}</b><Icon name="forward" size={14}/></a>
-          <a className="oc-jump" href="#manage/feedback/unassigned"><span>查看未分配</span><Icon name="forward" size={14}/></a>
+          {renderShortcut('#manage/feedback/mine',canOpenSupport,'我负责的反馈',m.mine)}
+          {renderShortcut('#manage/feedback/unassigned',canOpenSupport,'查看未分配')}
         </section>
         {props.owner&&<a href="#manage/readiness" className="oc-check-link"><Icon name="launch" size={18}/><div><b>上线检查</b><p>检查当前配置和验收有效期</p></div><Icon name="forward" size={15}/></a>}
         {data.demo&&<p>演示数据仅在当前体验环境内有效。</p>}

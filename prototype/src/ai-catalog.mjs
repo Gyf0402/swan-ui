@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { collection, entryPath } from '../../liquid-glass/src/site/collection/catalog.ts'
 import { categories } from '../../liquid-glass/src/site/collection/classify.ts'
+import { createSearchDocument, createSearchQuery } from '../../liquid-glass/src/site/collection/search.ts'
 import { examplePath, originals } from '../../liquid-glass/src/site/collection/showcase/manifest.ts'
 import { projectHtml, projectReadme } from '../../liquid-glass/src/site/collection/showcase/source.ts'
 import { GLASS_AUTHOR, GLASS_PROJECT, REPO_URL } from '../../liquid-glass/src/site/i18n.ts'
@@ -60,10 +61,33 @@ function builtIn(entry) {
   const names = [id, slug, ...Object.values(title), data.name]
   if (source === 'glass') names.push('玻璃' + title.zh, 'Glass ' + title.en, '液态玻璃' + title.zh)
   const label = { glass:`液态玻璃 ${GLASS_PROJECT} bilalgursen ${GLASS_AUTHOR}`, community:'社区精选', inspiration:'设计灵感 Mobbin' }[source]
+  const searchFields = source === 'glass' || source === 'community'
+    ? {
+        title: Object.values(title),
+        slug,
+        author: source === 'glass' ? GLASS_AUTHOR : data.author,
+        keywords: [
+          id,
+          source,
+          label,
+          data.name,
+          data.keywords,
+          data.scene,
+          source === 'glass' ? '液态玻璃 液体ガラス 유리 bilalgursen' : '社区 community',
+        ].filter(Boolean),
+        description: [...Object.values(description), ...Object.values(data.signature ?? {})],
+      }
+    : undefined
   return {
     id, title, source, description, entry, path:entryPath(entry),
     names:names.filter(Boolean).map(normalize),
     keywords:words([...names, source, label, data.keywords, data.author, ...Object.values(description)]),
+    searchDoc: searchFields && createSearchDocument(searchFields),
+    // Long descriptions mention other controls incidentally. Keep short
+    // aliases such as "btn" scoped to the concise component signature.
+    shortSearchDoc: source === 'glass' && data.signature
+      ? createSearchDocument({ ...searchFields, description: Object.values(data.signature) })
+      : undefined,
   }
 }
 
@@ -189,13 +213,24 @@ export function createAICatalog({ library, motion, publication, site = join(impo
     },
     search({ q='', source='all', locale='zh', limit=8, offset=0 }={}) {
       refresh()
-      const query = normalize(String(q).slice(0, 256))
+      const rawQuery = String(q).slice(0, 256)
+      const query = normalize(rawQuery)
       const tokens = query.replace(/(玻璃)(?=按钮|卡片|开关|输入框)/g, '$1 ').split(' ').filter(Boolean)
+      const aliasScore = query ? createSearchQuery(rawQuery) : null
+      const shortAlias = /^[a-z0-9]{1,3}$/.test(query)
       const buckets = [[], [], [], []]
       for (const row of rows.values()) {
         if (source !== 'all' && source !== row.source) continue
-        if (!tokens.every(token => row.keywords.includes(token))) continue
-        const rank = !query || row.names.includes(query) ? 0
+        const exact = !query || row.names.includes(query)
+        if (!exact) {
+          const doc = shortAlias && row.shortSearchDoc ? row.shortSearchDoc : row.searchDoc
+          if (doc) {
+            if (!aliasScore(doc)) continue
+          } else if (!tokens.every(token => row.keywords.includes(token))) {
+            continue
+          }
+        }
+        const rank = exact ? 0
           : row.names.some(name => name.startsWith(query)) ? 1
           : row.names.some(name => name.includes(query)) ? 2 : 3
         buckets[rank].push(row)

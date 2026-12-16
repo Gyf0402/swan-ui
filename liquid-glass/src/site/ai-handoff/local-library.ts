@@ -646,11 +646,17 @@ function readStorage(storage: LibraryStorage): string | null {
   }
 }
 
+function serializeLibraryState(state: LibraryState, limitMessage: string): string {
+  const encoder = new TextEncoder()
+  const pretty = JSON.stringify(state, null, 2) + '\n'
+  if (encoder.encode(pretty).byteLength <= MAX_LIBRARY_IMPORT_BYTES) return pretty
+  const compact = JSON.stringify(state) + '\n'
+  if (encoder.encode(compact).byteLength <= MAX_LIBRARY_IMPORT_BYTES) return compact
+  throw new LibraryError('limit', limitMessage)
+}
+
 function writeStorage(storage: LibraryStorage, state: LibraryState) {
-  const serialized = JSON.stringify(state, null, 2) + '\n'
-  if (new TextEncoder().encode(serialized).byteLength > MAX_LIBRARY_IMPORT_BYTES) {
-    throw new LibraryError('limit', 'library data exceeds storage limit')
-  }
+  const serialized = serializeLibraryState(state, 'library data exceeds storage limit')
   try {
     storage.setItem(LOCAL_LIBRARY_KEY, serialized)
   } catch (cause) {
@@ -814,7 +820,7 @@ export function createLibrary(storage?: LibraryStorage, options: LibraryOptions 
       return commit({ schema: LOCAL_LIBRARY_SCHEMA, items, settings: cloneSettings(current.settings) })
     },
     exportJSON() {
-      return JSON.stringify(current, null, 2) + '\n'
+      return serializeLibraryState(current, 'library export exceeds size limit')
     },
     importJSON(raw) {
       const next = parseLibraryJSON(raw)

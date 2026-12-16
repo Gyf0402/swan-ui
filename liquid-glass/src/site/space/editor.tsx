@@ -142,8 +142,13 @@ export function Editor(props:Props) {
 function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props&{seed?:Initial}) {
   const t=useMemo(()=>words(locale),[locale]),w=writing(locale)
   const [base,replaceBase]=useState(seed)
-  // Only a successful write may advance the version used by this form.
-  const [saved,commit]=useState<Saved|undefined>(initialId?base:undefined)
+  const [saved,setSaved]=useState<Saved|undefined>(initialId?base:undefined)
+  const [draftVersion,setDraftVersion]=useState<number|undefined>(()=>base?.version)
+  // A recovered draft may have an older base until a save or explicit reload succeeds.
+  function commit(result:Saved){
+    setSaved(result)
+    setDraftVersion(result.version)
+  }
   const [savedCode,rememberCode]=useState(initialId?base?.code:undefined)
   // Local source revisions do not advance on metadata edits or cover captures.
   // A save binds the server version to the source revision sent in that request.
@@ -197,7 +202,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
   const l=labWords(locale)
   const locked=!!id&&base?.id===id&&base.status==='pending'
   const rescue=useLabDraft(account,id?'work:'+id:remix?'remix:'+remix:'new',
-    {form,amount,cover,coverStatus},dirty,locked)
+    {form,amount,cover,coverStatus,version:draftVersion},dirty,locked)
   const origin=form.origin
   const found=origin==='find',isLink=found||form.format==='link'
   const screen=useLabFullscreen(!isLink&&!locked)
@@ -241,6 +246,13 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
       advance(n=>n+1)
       setCaptureCode(cached.coverStatus==='stale'?null:cached.coverStatus==='preview'?cached.form.code:undefined)
       reset(last=>({key:last.key+1,auto:true}));mark(true)
+      const mismatched=!!id&&!!saved&&(!Number.isSafeInteger(cached.version)||cached.version!==saved.version)
+      if(mismatched){
+        setDraftVersion(Number.isSafeInteger(cached.version)?cached.version:undefined)
+        autoSet(false);resolve('show')
+      }else if(Number.isSafeInteger(cached.version)){
+        setDraftVersion(cached.version)
+      }
     }
     rescue.close()
   }
@@ -321,7 +333,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
       const result=await api<Saved>('/api/studio',{action:submit?'submit':'save',...target,work,cover,coverStatus,confirmFree},account)
       if(!mounted.current||location.hash!==route)return
       const clean=sequence===revision.current
-      rescue.saved(result.id,clean)
+      rescue.saved(result.id,clean,result.version)
       commit(result)
       rememberCode(form.code);savedAt(sourceRevision)
       if(copy){

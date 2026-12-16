@@ -13,6 +13,7 @@ import { collection, entryPath } from '../collection/catalog'
 import { request } from './api'
 import { Activity, Devices, SwanPanel, type Event } from './details'
 import { fmt, pathFor, Performance, type Scope, type Day, type Totals } from './chart'
+import { buildAnalyticsCsv, resolveAnalyticsResult, watchAnalyticsRequest, type AnalyticsResult } from './analytics-scope'
 import './analytics.css'
 
 type Ranking = Totals & {path:string; series:number[]; daily:Day[]; prior:Scope['prior']}
@@ -38,11 +39,11 @@ const periodLabel=(p:Scope)=>{
   return a.replaceAll('-','.')+' – '+(a.slice(0,4)===b.slice(0,4)?b.slice(5):b).replaceAll('-','.')
 }
 function download(scope:Scope,name:string) {
-  const rows=['日期,浏览量,访问起点,宽屏端浏览量,移动端浏览量',...scope.series.map(p=>[p.day,p.views,p.starts,p.views-p.mobile,p.mobile].join(','))]
-  const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}))
+  const csv=buildAnalyticsCsv(scope,name)
+  const url=URL.createObjectURL(new Blob([csv.content],{type:'text/csv;charset=utf-8'}))
   const link=document.createElement('a')
   link.href=url
-  link.download='天鹅UI-'+name.replaceAll('/','-')+'-'+scope.series[0].day+'.csv'
+  link.download=csv.filename
   link.click()
   window.setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
@@ -110,24 +111,18 @@ function Pages({stats,detail,active,choose}:{
   </section>
 }
 
-export const Analytics=memo(function Analytics({days,period,detail,refresh,owner}:{
-  days:string;period:(v:string)=>void; detail:boolean; refresh:number;owner:boolean
+export const Analytics=memo(function Analytics({days,period,detail,refresh,owner,permissions}:{
+  days:string;period:(v:string)=>void; detail:boolean; refresh:number;owner:boolean;permissions?:string[]
 }) {
-  const [overview,set]=useState<Overview>()
+  const [result,set]=useState<AnalyticsResult<Overview>>()
   const [active,choose]=useState<string>()
-  const [error,fail]=useState('')
   const [retry,again]=useState(0)
-  useEffect(()=>{
-    let ok=true
-    fail('')
-    request<Overview>('/api/admin/overview?days='+days).then(data=>{if(ok)set(data)}).catch(err=>{if(ok)fail(err.message)})
-    return ()=>{ok=false}
-  },[days,refresh,retry])
-  const stats=overview?.stats
-  const item=stats?.top.find(r=>r.path===active)
-  const scope=useMemo(()=>item?{...item,series:item.daily}:stats,[item,stats])
-  const pending=scope?.series.length!==Number(days)
-  const name=item?(names[item.path]||item.path):'全站'
+  // Each visit to a period needs its own successful response, even for 7 → 30 → 7.
+  const query=useMemo(()=>({days,refresh,retry}),[days,refresh,retry])
+  useEffect(()=>watchAnalyticsRequest(query,request<Overview>('/api/admin/overview?days='+query.days),set),[query])
+  const resolved=useMemo(()=>resolveAnalyticsResult(query,result,active,names),[query,result,active])
+  const {overview,error,item,scope,pending,missing,canExport,label:name}=resolved
+  const periodScope=scope??overview?.stats
   function change(path?:string) {
     if(path && !detail) window.location.hash='analytics'
     choose(path)
@@ -138,29 +133,33 @@ export const Analytics=memo(function Analytics({days,period,detail,refresh,owner
     <div className="ops-heading">
       <div className="op-title">
         <h1>{detail?'访问统计':'运营总览'}</h1>
-        {item && <GlassButton size="sm" className="op-focus" onClick={()=>choose(undefined)} aria-label={'清除页面筛选 · '+name}
+        {active && <GlassButton size="sm" className="op-focus" onClick={()=>choose(undefined)} aria-label={'清除页面筛选 · '+name}
           data-swan-hint="清除页面筛选" icon={<HugeiconsIcon icon={Cancel01Icon} size={13} aria-hidden/>}><span>{name}</span></GlassButton>}
-        {scope && <span className="op-period"><HugeiconsIcon icon={Calendar03Icon} size={15}/>{periodLabel(scope)}</span>}
+        {periodScope && <span className="op-period"><HugeiconsIcon icon={Calendar03Icon} size={15}/>{periodLabel(periodScope)}</span>}
       </div>
       <div className="ops-tools">
         <GlassTabs size="sm" aria-label="统计时间" options={periods} value={days} onValueChange={period}/>
-        <GlassButton size="sm" className="ops-primary" material="tinted" disabled={pending||!!error} icon={<HugeiconsIcon icon={Download01Icon} size={15}/>}
-          onClick={()=>scope&&download(scope,name)}>导出 CSV</GlassButton>
+        <GlassButton size="sm" className="ops-primary" material="tinted" disabled={!canExport} icon={<HugeiconsIcon icon={Download01Icon} size={15}/>}
+          onClick={()=>canExport&&scope&&download(scope as Scope,name)}>导出 CSV</GlassButton>
       </div>
     </div>
-    {error?<div role="alert">{error} <GlassButton size="sm" onClick={()=>again(n=>n+1)}>重试</GlassButton></div>:!scope||!overview?<div role="status" className="op-placeholder">正在读取数据…</div>:
+    {error?<div role="alert">{error} <GlassButton size="sm" onClick={()=>again(n=>n+1)}>重试</GlassButton></div>:!overview||(!scope&&!missing)?<div role="status" className="op-placeholder">正在读取数据…</div>:
       <div className="ops-analytics" aria-busy={pending}>
-        {!detail&&<DailyStrip refresh={refresh} owner={owner}/>}
-        <div className="op-main-row">
-          <Performance scope={scope} drill={!!item}/>
-          {detail?<Devices totals={scope}/>:<SwanPanel {...overview} owner={owner}/>}
-        </div>
+        {!detail&&<DailyStrip refresh={refresh} owner={owner} permissions={permissions}/>}
+        {missing?<section className="ops-box" role="status">
+          <h2>当前 {days} 天无「{name}」单页明细</h2>
+          <p>「{name}」（{active}）未进入近 {days} 天浏览量前 15 名，因此暂不展示或导出单页报表，也不会以全站数据替代。你可以切换回上榜统计周期，或清除筛选查看全站统计。</p>
+          <GlassButton size="sm" onClick={()=>choose(undefined)}>清除筛选，查看全站</GlassButton>
+        </section>:<div className="op-main-row">
+          <Performance scope={scope as Scope} drill={!!item}/>
+          {detail?<Devices totals={scope as Scope}/>:<SwanPanel {...overview} owner={owner}/>}
+        </div>}
         {detail&&<Engagement days={days} refresh={refresh}/>}
         <div className="op-lower" data-detail={detail}>
-          <Pages stats={overview.stats} detail={detail} active={item?.path} choose={change}/>
+          <Pages stats={overview.stats} detail={detail} active={active} choose={change}/>
           {!detail && <Activity events={overview.recent}/>}
         </div>
-        {detail&&<p className="op-method">北京时间 · 页面按浏览量取前 15 名。移动端指宽度小于 768 像素的屏幕。打开新标签页或间隔 30 分钟重新浏览计一次访问，首个页面记一次入口。{scope.prior?'涨跌对比前一个等长周期。':'暂无完整上期数据。'}</p>}
+        {detail&&<p className="op-method">北京时间 · 页面按浏览量取前 15 名。移动端指宽度小于 768 像素的屏幕。打开新标签页或间隔 30 分钟重新浏览计一次访问，首个页面记一次入口。{periodScope?.prior?'涨跌对比前一个等长周期。':'暂无完整上期数据。'}</p>}
       </div>}
   </>
 })

@@ -3,6 +3,7 @@
 const {
   TARGETS,
   TARGET_NAMES,
+  MAX_IMPORT_BYTES,
   MAX_NOTE_LENGTH,
   MAX_QUERY_LENGTH,
 } = require('./lib/constants.cjs')
@@ -529,9 +530,7 @@ function activateWith(vscode, context) {
     const library = await readLibrary(current)
     if (!library) return false
     try {
-      const exportSettings = { ...library.settings }
-      if (!exportSettings.target) exportSettings.target = current.target
-      const text = exportLibrary(library, { settings: exportSettings })
+      const text = exportLibrary(library, { fallbackTarget: current.target })
       const uri = await vscode.window.showSaveDialog({
         title: current.t('exportDialogTitle'),
         defaultUri: vscode.Uri.file('swan-ui-ai-library.json'),
@@ -564,12 +563,12 @@ function activateWith(vscode, context) {
       const uri = Array.isArray(picked) ? picked[0] : null
       if (!uri) return false
       const stat = await vscode.workspace.fs.stat(uri)
-      if (stat.size > 2 * 1024 * 1024) {
+      if (stat.size > MAX_IMPORT_BYTES) {
         await vscode.window.showErrorMessage(current.t('importTooLarge'))
         return false
       }
       const bytes = await vscode.workspace.fs.readFile(uri)
-      if (bytes.byteLength > 2 * 1024 * 1024) {
+      if (bytes.byteLength > MAX_IMPORT_BYTES) {
         await vscode.window.showErrorMessage(current.t('importTooLarge'))
         return false
       }
