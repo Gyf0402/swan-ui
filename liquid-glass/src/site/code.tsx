@@ -1,7 +1,7 @@
 import { HugeiconsIcon } from '@hugeicons/react'
 import { measure } from './activity'
 import { CheckIcon, CopyIcon } from '@hugeicons/core-free-icons'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -51,28 +51,40 @@ export function highlight(code: string, lang: CodeLang): ReactNode[] {
  * screen readers, and the icons cross-fade for everyone else.
  */
 export function CopyButton({ text, locale, className = '' }: { text: string; locale: Locale; className?: string }) {
-  const [done, setDone] = useState(false)
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const timer = useRef<number | undefined>(undefined)
   const t = UI[locale].code
+  useEffect(() => () => window.clearTimeout(timer.current), [])
   const copy = async () => {
+    window.clearTimeout(timer.current)
     try {
       await navigator.clipboard.writeText(text)
       measure('copy')
+      setState('copied')
     } catch {
-      return
+      setState('failed')
     }
-    setDone(true)
-    setTimeout(() => setDone(false), 1400)
+    timer.current = window.setTimeout(() => setState('idle'), 1400)
   }
+  const done = state === 'copied'
   return (
     <>
-      <Button variant="ghost" size="icon-sm" onClick={copy} aria-label={t.copy} className={className}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={copy}
+        aria-label={state === 'failed' ? t.copyFailed : t.copy}
+        title={state === 'failed' ? t.copyFailed : undefined}
+        data-state={state}
+        className={className}
+      >
         <span aria-hidden className="icon-swap">
           <HugeiconsIcon icon={CopyIcon} data-shown={!done} className="size-3.5" />
           <HugeiconsIcon icon={CheckIcon} data-shown={done} className="size-3.5" />
         </span>
       </Button>
       <span role="status" className="sr-only">
-        {done ? t.copied : ''}
+        {done ? t.copied : state === 'failed' ? t.copyFailed : ''}
       </span>
     </>
   )
