@@ -245,7 +245,7 @@ export function ChangelogPage({ locale, search: requested }: { locale: Locale; s
           </ToggleGroup>
           <label>
             <span className="sr-only">{t.component}</span>
-            <SwanSelect value={search.c ?? ''} onValueChange={value=> set({ ...search, c: value || undefined })}>
+            <SwanSelect aria-label={t.component} value={search.c ?? ''} onValueChange={value=> set({ ...search, c: value || undefined })}>
               <option value="">{t.anyComponent}</option>
               {CATALOG.map((p) => (
                 <option key={p.slug} value={p.slug}>
