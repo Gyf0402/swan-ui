@@ -1,0 +1,28 @@
+name: 站点问题
+description: 可公开复现的显示、操作、兼容性或性能问题
+title: "[问题] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: 请用合成示例，截图请打码。不要提交密钥、隐私数据、私人站点链接或安全问题细节。
+  - type: input
+    id: route
+    attributes:
+      label: 页面与运行环境
+      placeholder: /components，Chrome，390 × 844，暗色，中文
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 最短复现步骤
+      placeholder: 从哪个页面开始，点了哪里，出现了什么现象
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期效果与实际结果
+    validations:
+      required: true

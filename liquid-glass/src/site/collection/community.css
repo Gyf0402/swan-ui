@@ -1,0 +1,59 @@
+.swan-community {
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+  position: relative;
+  color-scheme: light;
+  overflow: hidden;
+}
+
+.swan-community[data-example='quickstart-checklist'] {
+  background: radial-gradient(circle, #b5b1a3 0.75px, transparent 1px) 50% 50% / 14px 14px, #f3f0e7;
+}
+.swan-community[data-example='quickstart-checklist'] .swan-community-canvas {
+  padding: clamp(24px, 5%, 60px) clamp(14px, 4%, 40px);
+  display: grid;
+  align-items: center;
+  min-height: 430px;
+}
+
+/* Render the same component in an inert, fixed-size layout on gallery cards. */
+.swan-community[data-compact] {
+  container-type: inline-size;
+  height: 100%;
+  aspect-ratio: 1.6;
+  pointer-events: none;
+}
+.swan-community[data-compact] .swan-community-canvas {
+  --community-width: 880px;
+  width: var(--community-width);
+  height: calc(var(--community-width) / 1.6);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(tan(atan2(100cqw, var(--community-width))));
+  transform-origin: center;
+}
+.swan-community[data-compact] .swan-community-canvas * {
+  animation: none !important;
+  transition: none !important;
+}
+.swan-community[data-compact][data-example='quickstart-checklist'] .swan-community-canvas {
+  --community-width: 780px;
+  padding: 0;
+}
+.swan-community[data-compact][data-example='tier-pricing'] .swan-community-canvas {
+  display: flex;
+  align-items: center;
+  --community-width: 850px;
+}
+.swan-community[data-compact][data-example='tier-pricing'] .garc__stage {
+  --u: calc(100cqi / 744);
+  padding-block: calc(36 * var(--u));
+}
+.swan-community[data-compact][data-example='tier-pricing'] { background-color: #000; }
+.swan-community[data-compact] .lgs {
+  padding-block: 10px;
+  min-height: 100%;
+}
+.swan-community[data-compact] .lgs__sub { display: none; }

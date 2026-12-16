@@ -1,0 +1,59 @@
+name: 站点页面、产品功能或内容
+description: 首页、导航、案例、专题、社区、工作台、后台、文档、翻译和工具都可提案
+title: "[站点] "
+labels: ["site"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 想改哪一部分
+      options:
+        - 首页与站点导航
+        - 组件库、搜索、筛选与推荐
+        - 网站案例、灵感、收录和专题
+        - 社区、创作者主页和工作台
+        - 文档、文案、翻译与无障碍
+        - 账号、后台与服务端
+        - AI 接入、CLI、编辑器扩展和构建
+        - 其他跨页改动
+    validations:
+      required: true
+  - type: input
+    id: path
+    attributes:
+      label: 页面路径或源码文件
+      placeholder: /sites 或 liquid-glass/src/site/home-copy.ts
+      description: 请用相对路径，删除账号、查询串和敏感参数。
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 谁在哪一步遇到了什么问题
+      description: 编辑类贡献请写明原句、建议改法和出处。推荐链接只发公开原页。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 怎么确认改好了
+      description: 给一个可以复查的操作或内容标准，标出不准备修改的部分。
+    validations:
+      required: true
+  - type: input
+    id: overlap
+    attributes:
+      label: 关联工作和分工
+      placeholder: 已搜哪些关键词、相关 Issue 或 PR、我想负责哪一块
+    validations:
+      required: true
+  - type: dropdown
+    id: claim
+    attributes:
+      label: 参与方式
+      options:
+        - 我希望认领
+        - 我愿意参与讨论或验收
+        - 欢迎其他伙伴认领
+    validations:
+      required: true

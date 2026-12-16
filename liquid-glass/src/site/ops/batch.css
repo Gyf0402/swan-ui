@@ -1,0 +1,24 @@
+.ob-batch{min-width:0;margin-top:14px}
+.uc-dialog .sp-form.ob-batch footer{padding:4px 10px 6px 0}
+.ob-batch :is(p,.ob-footnote,.ob-row a,.ob-index,.ob-row small){font-size:13px;line-height:1.65;color:var(--ops-muted)}
+.ob-batch :is(.ob-tools,.ob-footnote){display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+.ob-batch .ob-footnote strong{font-weight:550;font-variant-numeric:tabular-nums}
+.ob-batch .ob-footnote strong[data-error]{color:var(--sp-error)}
+.ob-batch textarea{font-family:inherit;tab-size:4;line-height:1.7}
+.ob-filter{display:flex;gap:4px;flex-wrap:wrap}
+.ob-filter button{border-radius:10px;padding:7px 10px;font-size:13px;font-weight:550;color:var(--ops-muted)}
+.ob-filter button[aria-pressed=true],.ob-filter button:hover{color:var(--ops-accent);background:var(--ops-wash)}
+.ob-filter span{font-weight:500;opacity:.85;font-variant-numeric:tabular-nums}
+.ob-scroll{min-width:0;max-height:40svh;overscroll-behavior:contain;overflow:auto;border-block:1px solid var(--ops-border)}
+.ob-scroll>p{padding:30px;text-align:center}
+.ob-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;padding:14px 6px}
+.ob-row+.ob-row{border-top:1px solid var(--ops-border)}
+.ob-row b,.ob-row a{overflow-wrap:anywhere}
+.ob-row b{font-size:14px;font-weight:600}
+.ob-row small{display:inline-block;margin-left:11px}
+.ob-row a{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;margin-top:2px}
+.ob-row a:hover{color:var(--ops-accent)}
+.ob-check,.ob-index{height:24px;width:24px;display:grid;place-items:center;justify-self:center}
+.ob-check{color:var(--ops-muted);background:var(--ops-bg);border:1px solid var(--ops-border);border-radius:8px}
+.ob-check[aria-checked=true]{background:var(--ops-line);color:var(--ops-surface);border-color:transparent}
+@media(max-width:530px){.ob-filter button{font-size:12px;padding:5px 6px}.ob-row{grid-template-columns:24px minmax(0,1fr);gap:6px 12px}.ob-row .pm-pill{grid-column:2;justify-self:start}.ob-row small{display:block;margin:0}.ob-scroll{max-height:35svh}}

@@ -1,0 +1,217 @@
+/* A small queue summary alongside the existing overview charts. */
+.oc-strip,.oc-strip a,.oc-strip>div,.oc-leading,.oc-leading small,.oc-controls,.oc-ctas,.oc-job,
+.oc-jump,.oc-panel header,.oc-metrics span,.oc-check-link,.oc-verify,.oc-empty {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.oc-strip {
+  min-width:0;
+  flex-wrap:wrap;
+  gap:clamp(18px,2.4vw,42px);
+  padding:10px var(--ops-inset);
+  font-size:13px;
+  color:var(--ops-muted);
+  background:var(--ops-surface);
+  border:1px solid var(--ops-border);
+  border-radius:var(--ops-radius);
+}
+.oc-strip a {gap:7px;min-height:34px}
+.oc-strip>a:first-child {color:var(--ops-ink);font-size:14px;font-weight:590}
+.oc-strip>a:first-child svg:last-child {color:var(--ops-muted)}
+.oc-strip strong {font-size:18px;letter-spacing:-.025em}
+.oc-strip>div {gap:2vw}
+.oc-strip>div b {font-size:14px;color:var(--ops-ink);font-weight:580}
+.oc-strip>a:last-child {margin-left:auto;color:var(--ops-ink);font-weight:550}
+.oc-strip small,.oc-job small,.oc-leading p b {font-size:12px;font-weight:560;color:var(--kind-fixed)}
+.oc-strip a:hover,.oc-strip>a:hover,.oc-jump:hover span,.oc-job:hover b,.oc-check-link:hover b {color:var(--ops-accent)}
+
+/* Daily work and launch readiness use the same headline and metric rhythm. */
+.oc-daily,.oc-checks,.oc-split,.oc-review {
+  display:grid;
+  gap:var(--ops-gap);
+  grid-template-columns:minmax(0,1fr);
+  align-items:start;
+}
+.oc-daily,.oc-checks {
+  --oc-pad:var(--pm-px);
+  container:oc / inline-size;
+}
+.oc-leading {gap:18px;flex-wrap:wrap}
+.oc-leading small {gap:10px;font-weight:560;font-size:13px;flex-wrap:wrap}
+.oc-leading time,.oc-panel header span,.oc-controls>span,.oc-split aside>p {
+  color:var(--ops-muted);
+  font-size:12px;
+  font-weight:440;
+  letter-spacing:normal;
+}
+.oc-leading h2 {
+  font-weight:650;
+  line-height:1.3;
+  letter-spacing:-.035em;
+  font-size:clamp(26px,2vw,30px);
+  margin:6px 0 5px;
+}
+.oc-leading h2 strong {font-weight:650}
+.oc-leading p,.oc-panel p,.oc-panel footer,.oc-verify>span {font-size:13px;color:var(--ops-muted);line-height:1.6}
+.oc-leading p b {font-size:inherit}
+.oc-ctas,.oc-retry {margin-left:auto;flex:none}
+.oc-ctas {gap:8px}
+.oc-leading .ops-primary,.oc-verify .ops-primary {
+  color:var(--ops-surface);
+  background:var(--ops-ink);
+  height:36px;
+}
+.oc-metrics {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  padding-block:18px;
+  margin-top:20px;
+  border-block:1px solid var(--rail);
+}
+.oc-metrics>* {padding-inline:var(--oc-pad);min-width:0;overflow-wrap:anywhere}
+.oc-metrics>*+* {border-left:1px solid var(--ops-border)}
+.oc-metrics>:first-child {padding-left:0}
+.oc-metrics>:last-child {padding-right:0}
+.oc-metrics span {color:var(--ops-muted);font-size:13px;gap:6px}
+.oc-metrics a[href]:hover span {color:var(--ops-accent)}
+.oc-metrics strong {
+  display:block;
+  font-size:clamp(22px,1.8vw,26px);
+  font-weight:600;
+  letter-spacing:-.035em;
+  line-height:1.3;
+  margin-top:4px;
+}
+.oc-vitals strong {font-size:clamp(18px,1.65vw,23px)}
+.oc-vitals [data-alert] strong {color:var(--kind-removed)}
+.oc-panel {padding-inline:var(--oc-pad)}
+.oc-panel header,.oc-controls {justify-content:space-between;flex-wrap:wrap;gap:10px}
+.oc-panel header {padding-block:14px;min-height:58px}
+.oc-panel h3,.oc-split aside h3 {font-size:17px;font-weight:640;letter-spacing:-.02em}
+.oc-panel h3 span {margin-left:4px;vertical-align:1px}
+.oc-job,.oc-row,.oc-entry,.oc-panel footer {border-top:1px solid var(--ops-border)}
+.oc-empty {justify-content:center;color:var(--ops-muted);padding:32px 0}
+
+/* Keep the action list central. The related shortcuts form one quiet column. */
+.oc-split {grid-template-columns:minmax(0,1.95fr) minmax(245px,1fr);gap:clamp(24px,3vw,44px)}
+.oc-split aside {min-width:0;display:grid;gap:20px;align-content:start}
+.oc-split aside section+section,.oc-check-link {padding-top:18px;border-top:1px solid var(--rail)}
+.oc-split aside h3 {margin-bottom:8px}
+.oc-split aside section:first-child h3 {margin-top:12px}
+.oc-job,.oc-check-link {padding-block:12px}
+.oc-job>div,.oc-jump>span,.oc-check-link>div {flex:1;min-width:0}
+.oc-job b,.oc-row b,.oc-check-link b,.oc-jump b {font-weight:590}
+.oc-job strong {font-size:16px;min-width:22px;text-align:right}
+.oc-job p,.oc-check-link p {margin-top:2px;font-size:12px}
+.oc-job>svg,.oc-jump>svg,.oc-check-link>svg,.oc-job[data-empty] {color:var(--ops-muted);flex:none}
+.oc-panel footer {padding-block:15px;font-size:12px}
+.oc-jump {min-height:41px;gap:10px}
+.oc-jump:hover b {color:var(--ops-accent)}
+.oc-warning {display:block;margin-top:8px;color:var(--kind-fixed);font-size:13px}
+.oc-check-link {padding-block:20px 0}
+.oc-split :is(.oc-job,.oc-jump,.oc-check-link) {border-radius:3px}
+
+/* Health checks and sign-off stay side by side where the columns are readable. */
+.oc-meter {width:74px;aspect-ratio:1;flex:none;display:grid;place-items:center;position:relative}
+.oc-meter svg {position:absolute;inset:0;transform:rotate(-90deg);stroke-width:6;stroke:var(--ops-border);fill:none}
+.oc-meter circle+circle {stroke:var(--ops-line);stroke-linecap:round}
+.oc-meter strong {font-size:21px;font-weight:620;letter-spacing:-.035em}
+.oc-meter span {color:var(--ops-muted);font-size:12px;font-weight:510;letter-spacing:0}
+.oc-manual-link {display:inline-flex;align-items:center;gap:3px;color:var(--ops-accent);font-weight:550}
+.oc-manual-link:hover {text-decoration:underline;text-underline-offset:3px}
+.oc-checks .oc-controls {justify-content:flex-start}
+.oc-controls>button:last-child {margin-left:auto}
+.oc-review {grid-template-columns:repeat(2,minmax(0,1fr))}
+.oc-review header h3 {scroll-margin-top:24px}
+.oc-row {
+  display:grid;
+  grid-template-columns:19px minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:2px 9px;
+  padding-block:12px;
+  overflow-wrap:anywhere;
+}
+.oc-row>p,.oc-row>small {grid-column:2/-1;font-size:12px;line-height:1.55;color:var(--ops-muted)}
+.oc-row>small {margin-top:3px}
+.oc-row>.pm-link {font-size:13px;min-height:30px;gap:2px}
+.oc-row>.sn-button {min-height:32px;padding:5px 12px}
+.oc-row .oc-mark {display:grid;place-items:center}
+.oc-row .oc-state {font-size:12px;font-weight:540}
+.oc-row:not(:has(.pm-link,.sn-button)) .oc-state {grid-column:3/-1}
+.oc-row :is(.oc-state,.oc-mark) {color:var(--ops-muted)}
+.oc-row[data-status=pass] :is(.oc-state,.oc-mark) {color:var(--kind-new)}
+.oc-row[data-status=blocked] :is(.oc-state,.oc-mark) {color:var(--kind-removed)}
+.oc-row:is([data-status=changed],[data-status=expired]) :is(.oc-state,.oc-mark) {color:var(--kind-fixed)}
+.oc-entry .oc-row {border:0}
+.oc-verify {
+  margin-bottom:14px;
+  padding:12px 14px;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:8px;
+  background:var(--muted);
+  border-radius:12px;
+  font-size:13px;
+}
+.oc-verify>span {flex-basis:100%;color:var(--ops-ink)}
+.oc-verify .pm-issue {width:100%}
+
+@container oc (max-width:875px) {
+  .oc-review {grid-template-columns:minmax(0,1fr)}
+}
+@container oc (max-width:760px) {
+  .oc-split {grid-template-columns:minmax(0,1fr)}
+  .oc-split aside {grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+  .oc-split aside section+section {padding:0;border-top:0}
+  .oc-split aside section:first-child h3 {margin-top:0}
+  .oc-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}
+  .oc-metrics>:nth-child(3) {padding-left:0;border-left:0}
+  .oc-metrics>:nth-child(2) {padding-right:0}
+  .oc-metrics span {font-size:12px}
+  .oc-meter {width:62px}
+  .oc-meter strong {font-size:18px}
+}
+@container oc (max-width:540px) {
+  .oc-leading {gap:12px}
+  .oc-leading h2 {font-size:24px}
+  .oc-leading small {gap:7px;font-size:12px}
+  .oc-retry {margin-left:0}
+  .oc-checks .oc-leading {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px}
+  .oc-checks .oc-leading>div:nth-child(2) {grid-row:1;grid-column:1}
+  .oc-meter {grid-column:2;grid-row:1}
+  .oc-checks .oc-retry {justify-self:start}
+  .oc-metrics {margin-top:16px;padding-block:15px}
+  .oc-vitals strong {font-size:17px}
+  .oc-checks .oc-controls>span {width:100%;order:1}
+  .oc-panel header {gap:6px;padding-block:12px}
+  .oc-panel h3 {font-size:16px}
+  .oc-job {gap:8px}
+  .oc-job small {white-space:nowrap}
+  .oc-split aside {grid-template-columns:minmax(0,1fr);gap:16px}
+  .oc-split aside section+section {padding-top:16px;border-top:1px solid var(--rail)}
+  .oc-row {gap:5px 7px}
+  .oc-row .sn-button {min-height:34px}
+}
+@container oc (max-width:355px) {
+  .oc-ctas {margin-left:0}
+  .oc-meter {width:55px}
+  .oc-meter strong {font-size:16px}
+  .oc-meter span {font-size:11px}
+  .oc-leading small {flex-wrap:nowrap;white-space:nowrap}
+  .oc-job>svg:first-child,.oc-row .oc-mark {display:none}
+  .oc-row {grid-template-columns:minmax(0,1fr) auto auto}
+  .oc-row>p,.oc-row>small {grid-column:1/-1}
+  .oc-row:not(:has(.pm-link,.sn-button)) .oc-state {grid-column:2/-1}
+}
+@media(max-width:1030px) {.oc-strip>div {display:none}}
+@media(max-width:480px) {
+  .oc-strip {gap:5px;padding:9px 12px}
+  .oc-strip a {gap:5px}
+  .oc-strip>a:first-child {font-size:13px}
+  .oc-strip>a:first-child svg:first-child {display:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .oc-strip a,.oc-job b,.oc-jump span,.oc-jump b,.oc-check-link b,.oc-metrics a span {transition:color .18s ease}
+  .oc-meter circle+circle {transition:stroke-dasharray .2s ease}
+}

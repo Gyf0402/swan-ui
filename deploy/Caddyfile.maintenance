@@ -1,0 +1,21 @@
+{$SWAN_DOMAIN} {
+	encode zstd gzip
+	header {
+		Cache-Control "no-store"
+		Retry-After "600"
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
+		-Server
+	}
+	@health path /api/health
+	handle @health {
+		respond 200
+	}
+	handle {
+		header Content-Type "text/html; charset=utf-8"
+		respond "<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>天鹅 UI · 维护中</title><style>:root{color-scheme:light dark;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 25% 20%,#dce9ff,transparent 42%),#f7f9fc;color:#121826}main{width:min(560px,calc(100% - 48px));padding:44px;border:1px solid rgba(255,255,255,.75);border-radius:28px;background:rgba(255,255,255,.66);box-shadow:0 24px 80px rgba(36,68,145,.14);backdrop-filter:blur(24px)}span{display:inline-block;padding:6px 11px;border-radius:999px;background:#e8f0ff;color:#1d55d6;font-size:12px;font-weight:700;letter-spacing:.08em}h1{font-size:clamp(32px,7vw,48px);letter-spacing:-.04em;margin:20px 0 12px}p{line-height:1.8;color:#566176;margin:0}@media(prefers-color-scheme:dark){body{background:radial-gradient(circle at 25% 20%,#173361,transparent 42%),#070b13;color:#f4f7ff}main{background:rgba(18,26,43,.76);border-color:rgba(147,183,255,.2);box-shadow:0 24px 80px rgba(0,0,0,.36)}span{background:#173361;color:#a9c9ff}p{color:#aab7cf}}</style><main><span>天鹅 UI</span><h1>短暂维护中</h1><p>我们正在更新服务，预计很快恢复。你的账号和数据不会受到影响，请稍后刷新页面。<br>无需重复提交，也无需重新注册。</p></main>" 503
+	}
+}

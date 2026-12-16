@@ -1,0 +1,17 @@
+{
+  "slug": "wai-slider-pattern",
+  "title": "滑块的键盘与读屏交互指南",
+  "url": "https://www.w3.org/WAI/ARIA/apg/patterns/slider/",
+  "author": "W3C Web Accessibility Initiative",
+  "kind": "article",
+  "summary": "用方向键、Home 和 End 逐项复核滑块的行为，了解何时需要向读屏软件提供更易理解的值。",
+  "tags": [
+    "无障碍",
+    "键盘",
+    "滑块",
+    "slider",
+    "ARIA"
+  ],
+  "license": "link-only",
+  "checked": "2026-12-16"
+}

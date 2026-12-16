@@ -1,0 +1,79 @@
+/* Community governance inside editorial operations. */
+.gov{display:flex;flex-direction:column;gap:18px;margin-top:8px}
+.gov-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:8px 0 18px;border-bottom:1px solid var(--ops-border)}
+.gov-heading h3{font-size:19px;font-weight:650;letter-spacing:-.025em;margin-top:9px}
+.gov-heading p{font-size:13px;line-height:1.7;color:var(--ops-muted);max-width:60ch;margin-top:5px}
+.gov-live{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ops-muted);white-space:nowrap;padding:7px 11px;border:1px solid var(--ops-border);border-radius:999px;background:var(--ops-surface)}
+.gov-live i{width:6px;height:6px;border-radius:50%;background:var(--ops-ocean);box-shadow:0 0 0 4px color-mix(in srgb,var(--ops-teal) 12%,transparent)}
+.gov-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;overflow:hidden}
+.gov-metrics>div{padding:17px 20px}
+.gov-metrics>div+div{border-left:1px solid var(--ops-border)}
+.gov-metrics strong{font-size:24px;line-height:1.1;letter-spacing:-.04em;color:var(--ops-ink);margin-top:5px;display:block}
+.gov-tabs{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;border:1px solid var(--ops-border);border-radius:14px;background:var(--ops-surface);overflow:auto;scrollbar-width:none}
+.gov-tabs::-webkit-scrollbar{display:none}
+.gov-tabs button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 12px;border-radius:10px;font-size:13px;font-weight:560;color:var(--ops-muted);white-space:nowrap}
+.gov-tabs button:hover{background:var(--muted);color:var(--ops-ink)}
+.gov-tabs button.active{background:var(--ops-ink);color:var(--ops-surface);box-shadow:0 4px 10px color-mix(in srgb,var(--ops-ink) 18%,transparent)}
+.gov-tabs small{display:grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:color-mix(in srgb,currentColor 13%,transparent);font-size:11px}
+.gov-content{display:flex;flex-direction:column;gap:14px}
+.gov-panel{padding:0}
+.gov-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px var(--pm-px) 16px;border-bottom:1px solid var(--ops-border)}
+.gov-panel-head h3{font-size:16px}
+.gov-panel-head p{font-size:12px;line-height:1.65;color:var(--ops-muted);margin-top:4px;max-width:67ch}
+.gov-panel .pm-none{border:0}
+.gov-report,.gov-comment,.gov-entry{padding:17px var(--pm-px);min-width:0;overflow-wrap:anywhere}
+.gov-report+.gov-report,.gov-comment+.gov-comment,.gov-entry+.gov-entry{border-top:1px solid var(--ops-border)}
+.gov-report-meta,.gov-inline,.gov-comment header,.gov-comment-foot,.gov-entry-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gov-report-meta time,.gov-comment time{font-size:12px;color:var(--ops-muted)}
+.gov-report blockquote,.gov-modal-quote{margin:12px 0;padding:12px 15px;border-left:2px solid var(--ops-line);border-radius:0 11px 11px 0;background:var(--muted);font-size:13px;line-height:1.7;white-space:pre-wrap}
+.gov-report p,.gov-comment p,.gov-entry p{font-size:13px;line-height:1.65;color:var(--ops-muted);margin-top:6px}
+.gov-report p b,.gov-entry p{color:var(--ops-ink)}
+.gov-report>div:last-child,.gov-comment-foot .pm-actions,.gov-entry>.pm-actions{justify-content:flex-end;margin-top:9px}
+.gov-comment{border-top:1px solid var(--ops-border)}
+.gov-comment:first-of-type{border-top:0}
+.gov-comment header{font-size:13px}
+.gov-comment header span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gov-comment>p{color:var(--ops-ink);white-space:pre-wrap;width:100%;word-break:break-word}
+.gov-comment>small{display:block;margin-top:5px;color:var(--ops-muted)}
+.gov-comment-foot{margin-top:10px}
+.gov-comment-foot time{flex:1}
+.gov-flag{font-size:12px;color:#b25713;background:#ffa2581c;border-radius:12px;padding:2px 8px}
+[data-theme=dark] .gov-flag{color:#ffbc7f}
+.gov-entry-main{align-items:flex-start}
+.gov-entry-main>div{min-width:0;flex:1}
+.gov-entry h4{font-size:15px;font-weight:610;letter-spacing:-.015em;margin-top:7px}
+.gov-entry small{display:block;font-size:12px;line-height:1.65;color:var(--ops-muted);margin-top:5px}
+.gov-entry>.pm-actions{padding-top:7px;border-top:1px dashed var(--ops-border)}
+.gov-submission .gov-inline{justify-content:flex-start}
+.gov-create{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:8px 13px;border-radius:11px;background:var(--ops-ink);color:var(--ops-surface);font-size:13px;font-weight:580;white-space:nowrap}
+.gov-create:hover{opacity:.86}
+.gov-modal-quote{font-size:13px;max-height:150px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
+.gov-modal-quote::-webkit-scrollbar{display:none}
+.gov-challenge-form{gap:15px}
+.gov-form-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
+.gov-challenge-form input,.gov-challenge-form textarea{color-scheme:light}
+[data-theme=dark] .gov-challenge-form input,[data-theme=dark] .gov-challenge-form textarea{color-scheme:dark}
+
+@media(max-width:850px){
+  .gov-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gov-metrics>div:nth-child(3){border-left:0}
+  .gov-metrics>div:nth-child(n+3){border-top:1px solid var(--ops-border)}
+  .gov-heading{flex-direction:column;padding:18px}
+  .gov-form-row{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:560px){
+  .gov-heading p{font-size:12px}
+  .gov-panel-head{align-items:flex-start;flex-wrap:wrap;padding:16px}
+  .gov-report,.gov-comment,.gov-entry{padding:15px 16px}
+  .gov-entry-main{flex-wrap:wrap}
+  .gov-entry>.pm-actions,.gov-comment-foot{align-items:flex-start;flex-wrap:wrap}
+  .gov-comment-foot>time{flex-basis:100%}
+  .gov-tabs{width:100%}
+  .gov-tabs button{flex:1;justify-content:center;min-height:42px}
+  .gov-create{min-height:42px}
+  .gov-report button,.gov-comment button,.gov-entry button,.gov-tabs button{min-height:38px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .gov *{scroll-behavior:auto!important;transition-duration:.01ms!important}
+}

@@ -1,0 +1,44 @@
+{
+  "name": "swan-ui-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.8.1",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "upstream:check": "node scripts/upstream.mjs check",
+    "upstream:apply": "node scripts/upstream.mjs apply",
+    "upstream:verify": "node scripts/upstream.mjs verify && node --test tests/upstream.test.mjs && pnpm build && pnpm exec tsc --noEmit && node scripts/file-build.mjs && node --test ../prototype/tests/*.test.mjs",
+    "build": "vite build && node scripts/verify-static-build.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@hugeicons/core-free-icons": "^4.4.0",
+    "@hugeicons/react": "^1.1.10",
+    "@tanstack/react-router": "latest",
+    "@tanstack/react-start": "latest",
+    "@tanstack/router-plugin": "latest",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "nitro": "npm:nitro-nightly@3.0.1-20260818-145128-83030ab5",
+    "radix-ui": "^1.8.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-markdown": "10",
+    "remark-gfm": "4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.2.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.1"
+  }
+}

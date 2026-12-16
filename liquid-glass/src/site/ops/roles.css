@@ -1,0 +1,287 @@
+.or-panel,
+.or-layer {
+  --or-pad: clamp(16px, 1.65vw, 24px);
+  --or-hover: color-mix(in srgb, var(--foreground) 2.8%, transparent);
+  font-size: var(--text-body-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.or-panel {
+  container: roles / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+.or-panel small,
+.or-sheet small {
+  font-size: var(--text-caption);
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.or-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.or-panel summary::-webkit-details-marker { display: none }
+.or-panel summary svg { flex: none; color: var(--muted-foreground) }
+.or-panel summary:hover svg { color: var(--foreground) }
+.or-panel details[open] > summary > svg:last-child { transform: rotate(180deg) }
+.or-self-card { margin-bottom: -10px }
+.or-self-row { min-height: 36px }
+.or-self-row span,
+.or-self-row small { color: var(--muted-foreground); font-size: var(--text-ui) }
+.or-self-row small { margin-inline-start: auto; white-space: nowrap }
+.or-private-note,
+.or-callout { display: flex; gap: 8px; align-items: flex-start; color: var(--muted-foreground) }
+.or-private-note svg,
+.or-callout svg { margin-top: 3px; flex: none }
+.or-mobile-perms {
+  display: grid;
+  gap: 10px 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  font-size: var(--text-ui);
+  margin-block-start: 14px;
+}
+.or-mobile-perms li { display: flex; gap: 6px; align-items: center }
+.or-mobile-perms svg { flex: none; color: var(--muted-foreground) }
+
+/* Match the member and account tables, including the shared Identity mark. */
+.or-card-head,
+.or-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 18px var(--or-pad);
+}
+.or-card-head h2,
+.or-sheet-head h2 { font-size: 18px; font-weight: 630; line-height: 1.4; letter-spacing: -.025em }
+.or-card-head h2 small { margin-inline-start: 10px; font-size: var(--text-body-sm) }
+.or-card-head p { margin: 4px 0 0 }
+.or-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px }
+.or-metrics span + span::before {
+  content: "";
+  display: inline-block;
+  height: .8em;
+  border-inline-start: 1px solid var(--border-strong);
+  margin-inline-end: 12px;
+}
+.or-team-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 10px;
+  width: min(42%, 340px);
+}
+.or-team-tools [data-glass-host]:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px }
+.or-members { width: 100%; table-layout: fixed; text-align: start; font-size: var(--text-ui) }
+.or-members :is(th, td) {
+  padding: 12px 10px;
+  text-align: start;
+  vertical-align: middle;
+  font-weight: 400;
+  border-top: 1px solid var(--border);
+}
+.or-members :is(th, td):first-child { padding-inline-start: var(--or-pad) }
+.or-members :is(th, td):last-child { padding-inline-end: var(--or-pad); text-align: end }
+.or-members thead th,
+.or-matrix-head {
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  font-weight: 540;
+  background: color-mix(in srgb, var(--foreground) 2.6%, var(--surface));
+}
+.or-members thead th { padding-block: 9px }
+.or-members thead th:first-child { width: 29% }
+.or-members thead th:nth-child(3) { width: 15% }
+.or-members thead th:nth-child(4) { width: 22% }
+.or-members thead th:last-child { width: 128px }
+.or-member-main,
+.or-self-summary { display: flex; gap: 12px; align-items: center; min-width: 0 }
+.or-member-title strong { font-size: var(--text-body-sm); font-weight: 550 }
+.or-member-title span { margin-inline-start: 8px; font-size: var(--text-caption); color: var(--muted-foreground) }
+.or-member-title small,
+.or-member-meta small,
+.or-self-summary small { display: block; margin-top: 1px }
+.or-member-roles span,
+.or-readonly { display: inline-flex; align-items: center; vertical-align: middle; gap: 6px }
+.or-member-roles span { margin-inline-end: 8px; min-height: 25px }
+.or-member-roles svg,
+.or-member-status,
+.or-no-role,
+.or-unset,
+.or-readonly { color: var(--muted-foreground) }
+.or-member-status[data-warning=true] { color: var(--kind-fixed) }
+.or-member-action .sn-button,
+.or-pagination .sn-button { min-height: 32px; padding: 5px 12px }
+.or-pagination { justify-content: flex-end; border-top: 1px solid var(--border); font-size: var(--text-ui); padding-block: 14px }
+.or-loading,
+.or-empty,
+.or-inline-error {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 44px 16px;
+  color: var(--muted-foreground);
+  border-top: 1px solid var(--border);
+}
+.or-empty strong { color: var(--foreground) }
+
+/* Use the same catalogue for the desktop comparison and narrow-screen disclosures. */
+.or-matrix-row {
+  display: grid;
+  grid-template-columns: minmax(184px, 2.3fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: 9px var(--or-pad);
+  border-top: 1px solid var(--border);
+}
+.or-matrix-head { position: sticky; top: 71px; z-index: 1; border-bottom: 1px solid var(--border) }
+.or-matrix-head + .or-matrix-row { border-top: 0 }
+.or-matrix-row strong { display: block; font-size: var(--text-ui); font-weight: 540 }
+.or-matrix-row small { display: block; font-family: var(--font-mono) }
+.or-matrix-role { text-align: center }
+.or-matrix-cell { display: grid; place-items: center; color: var(--muted-foreground) }
+.or-matrix-cell[data-ok=false] > [aria-hidden] { opacity: .5 }
+.or-matrix-cell[data-ok=true] { color: var(--foreground) }
+.or-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.or-matrix-card[data-by-role=true] .or-matrix,
+.or-matrix-card[data-by-role=false] .or-mobile-roles { display: none }
+.or-mobile-role { padding: 0 var(--or-pad); border-top: 1px solid var(--border) }
+.or-mobile-role summary { min-height: 54px }
+.or-mobile-role summary small { margin-inline-start: auto }
+.or-mobile-role[open] { padding-bottom: 20px }
+@media (hover:hover) {
+  .or-member:hover,
+  .or-matrix-row:not(.or-matrix-head):hover { background: var(--or-hover) }
+}
+@container roles (width < 760px) {
+  .or-matrix-card .or-matrix,
+  .or-matrix-view { display: none }
+  .or-matrix-card[data-by-role=false] .or-mobile-roles { display: block }
+  .or-card-head { flex-direction: column; align-items: stretch; gap: 12px }
+  .or-team-tools { width: 100% }
+  .or-members,
+  .or-members tbody { display: block }
+  .or-members thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .or-member {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    border-top: 1px solid var(--border);
+    padding: 14px var(--or-pad);
+  }
+  .or-member :is(th, td):nth-child(n) { padding: 0; min-width: 0; border: none }
+  .or-member :is(.or-member-roles, .or-member-meta):nth-child(n) { padding-inline-start: 44px }
+  .or-member-main { gap: 10px }
+  .or-member-action { grid-area: 1 / 2; align-self: center }
+  .or-member-status { align-self: center; text-align: end; font-size: var(--text-caption) }
+  .or-member-meta { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--text-caption) }
+  .or-member-meta:has(.or-unset),
+  .or-member-roles svg { display: none }
+  .or-member-roles span { min-height: auto }
+  .or-member-meta small { display: inline; margin-inline-start: 8px }
+}
+@container roles (width < 460px) {
+  .or-panel .or-self-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: 4px 8px }
+  .or-self-row span { grid-row: 2; grid-column: 2 / -1 }
+  .or-metrics { gap: 4px 8px }
+  .or-metrics span + span::before { margin-inline-end: 8px }
+  .or-pagination { gap: 6px; justify-content: space-between }
+  .or-pagination .sn-button { padding-inline: 8px; gap: 4px }
+}
+
+/* Permission editor: only the list scrolls. The current member and save consequences stay explicit. */
+.ops-page.or-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(0 0 0 / .3);
+}
+.or-sheet {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100%, 490px);
+  max-height: 100dvh;
+  background: var(--surface);
+  border-inline-start: 1px solid var(--border);
+  box-shadow: var(--sn-pop);
+}
+.or-sheet-head,
+.or-sheet-foot { padding: 18px var(--or-pad) }
+.or-sheet-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid var(--border) }
+.or-sheet-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--or-pad) 20px;
+  scrollbar-width: none;
+}
+.or-sheet-body::-webkit-scrollbar { display: none }
+.or-self-summary { padding-block: 20px; border-bottom: 1px solid var(--border) }
+.or-self-summary > span { margin-inline-start: auto; max-width: 42%; text-align: end; font-size: var(--text-ui); color: var(--muted-foreground) }
+.or-callout { margin-top: 12px; color: var(--kind-fixed) }
+.or-callout p { color: inherit }
+.or-callout[data-tone=danger] { color: var(--kind-removed) }
+.or-role-set { margin-top: 20px; min-width: 0 }
+.or-role-set legend { font-size: var(--text-ui); font-weight: 570; margin-bottom: 6px }
+.or-role-set legend small,
+.or-role-count { margin-inline-start: 8px; color: var(--muted-foreground); font-size: var(--text-caption) }
+.or-role-option {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 8px;
+  margin-inline: -8px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.or-role-option:hover { background: var(--or-hover) }
+.or-role-option input { opacity: 0; position: absolute; width: 18px; height: 18px; cursor: inherit }
+.or-role-option:has(input:disabled) { opacity: .65; cursor: default }
+.or-role-copy small { display: block; margin-top: 4px; font-size: var(--text-ui) }
+.or-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  border: 1px solid color-mix(in srgb, var(--muted-foreground) 66%, transparent);
+  border-radius: 5px;
+  color: transparent;
+}
+.or-role-option input:checked + .or-check { background: var(--foreground); border-color: var(--foreground); color: var(--background) }
+.or-role-option input:focus-visible + .or-check { outline: 2px solid var(--ring); outline-offset: 3px }
+.or-sheet-foot { padding-bottom: max(18px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border) }
+.or-sheet-foot .sn-actions { justify-content: flex-end; margin-top: 14px }
+.or-sheet-foot .or-primary { padding-inline: 16px; min-height: 36px; background: var(--foreground); color: var(--background) }
+@media (max-width: 560px) {
+  .or-layer { align-items: flex-end }
+  .or-sheet { border-radius: 20px 20px 0 0; border: 1px solid var(--border); max-height: min(94dvh, 800px) }
+  .or-sheet-head, .or-sheet-foot { padding-block-start: 14px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .or-member, .or-role-option, .or-matrix-row { transition: background-color .16s }
+  .or-panel summary svg { transition: transform .18s var(--sn-ease), color .16s }
+  .or-check { transition: background-color .16s, border-color .16s, color .16s }
+  .or-sheet { animation: or-sheet-arrive .21s var(--sn-ease) }
+  @keyframes or-sheet-arrive { from { opacity: 0; transform: translateX(20px) } }
+  @media (max-width: 560px) {
+    .or-sheet { animation-name: or-sheet-rise }
+    @keyframes or-sheet-rise { from { opacity: 0; transform: translateY(16px) } }
+  }
+}
+@media (forced-colors:active) {
+  .or-role-option input { position: static; opacity: 1 }
+  .or-check { display: none }
+}

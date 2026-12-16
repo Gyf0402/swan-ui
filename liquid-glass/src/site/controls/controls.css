@@ -1,0 +1,313 @@
+/* Nested panels keep their native scroll mechanics, with the same two-axis
+   thumb as the page. Don't use scrollbar-color on WebKit – it takes precedence
+   over the individual parts, restoring the square thumb and arrow buttons. */
+:root {
+  --swan-scroll-ink: color-mix(in srgb, var(--muted-foreground) 33%, var(--swan-tint));
+  --swan-scroll-hover: color-mix(in srgb, var(--kind-improved) 67%, transparent);
+  --swan-scroll-pressed: color-mix(in srgb, var(--kind-improved) 86%, var(--brand));
+  --swan-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --swan-tint: color-mix(in srgb, var(--brand) 11%, transparent);
+}
+@media (forced-colors: none) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; border: 0 }
+  ::-webkit-scrollbar-track:vertical { margin-block: 5px }
+  ::-webkit-scrollbar-track:horizontal { margin-inline: 5px }
+  :is(dialog, .swan-options-list)::-webkit-scrollbar-track:vertical { margin-block: 12px }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0 }
+  ::-webkit-scrollbar-thumb {
+    background: var(--swan-scroll-ink);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 100px;
+    min-height: 32px;
+    min-width: 32px;
+  }
+  ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--swan-scroll-hover) }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--swan-scroll-pressed) }
+  @supports not selector(::-webkit-scrollbar) {
+    :where(*) { scrollbar-width: thin; scrollbar-color: var(--swan-scroll-ink) transparent }
+  }
+  html[data-swan-scroll] { scrollbar-width: none }
+  html[data-swan-scroll]::-webkit-scrollbar { display: none }
+}
+.swan-rail {
+  display: none;
+  position: fixed;
+  z-index: 85;
+  right: max(1px, env(safe-area-inset-right));
+  top: max(5px, env(safe-area-inset-top));
+  bottom: max(5px, env(safe-area-inset-bottom));
+  width: 13px;
+  cursor: default;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media screen and (forced-colors: none) {
+  [data-swan-scroll] .swan-rail { display: block }
+}
+.swan-rail[data-empty], body:has(dialog[open], :fullscreen) .swan-rail,
+html[style*="overflow: hidden"] .swan-rail, body[style*="overflow: hidden"] .swan-rail {
+  visibility: hidden;
+  pointer-events: none;
+}
+.swan-rail > span {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  will-change: transform;
+  opacity: .62;
+  transition: opacity .28s ease;
+}
+.swan-rail > span::after {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  border-radius: 100px;
+  background-color: var(--swan-scroll-ink);
+  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--surface) 34%, transparent);
+  transition: inset .16s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.swan-rail:is([data-moving], :hover) > span, [data-swan-dragging] .swan-rail > span { opacity: 1 }
+@media (hover: hover) {
+  .swan-rail:hover > span::after { inset-inline: 2px; background-color: var(--swan-scroll-hover) }
+}
+[data-swan-dragging] .swan-rail > span::after {
+  inset-inline: 2px;
+  background-color: var(--swan-scroll-pressed);
+  background-image: linear-gradient(160deg, color-mix(in srgb,var(--brand) 83%,white), transparent 54%);
+  box-shadow: 0 0 0 2px var(--swan-tint), inset 0 1px 1px #ffffff50;
+}
+.swan-rail > span[data-position]::before {
+  content: attr(data-position);
+  position: absolute;
+  top: 50%;
+  right: 21px;
+  transform: translateY(-50%);
+  padding: 4px 10px;
+  color: var(--foreground);
+  font: 550 12px/1.5 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  box-shadow: 0 3px 12px #0d14251a;
+  backdrop-filter: blur(14px);
+}
+@media (pointer: coarse) {
+  .swan-rail { width: 11px; pointer-events: none }
+  .swan-rail:not([data-moving]) > span { opacity: 0 }
+}
+
+/* Compact field and a single, keyboard-accessible Liquid Glass surface. */
+.swan-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: .85rem;
+  padding: .5rem .8rem;
+  color: var(--foreground);
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--text-ui);
+  line-height: 1.45;
+  text-align: start;
+  box-shadow: 0 1px 3px #030b1a08, inset 0 1px 0 color-mix(in srgb, var(--surface) 65%, transparent);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color .16s, background-color .16s, box-shadow .16s;
+}
+.swan-choice:not(:disabled):hover { border-color: color-mix(in srgb, var(--foreground) 24%, transparent) }
+.swan-choice[aria-expanded=true] {
+  border-color: color-mix(in srgb, var(--brand) 60%, var(--border-strong));
+  box-shadow: 0 0 0 3px var(--swan-tint);
+}
+.swan-choice:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
+.swan-choice:disabled { opacity: .52; cursor: default }
+.swan-choice-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.swan-choice[data-unset] .swan-choice-text { color: var(--muted-foreground) }
+.swan-choice .swan-chevron { flex: none; opacity: .68; transition: rotate .2s ease }
+.swan-choice[aria-expanded=true] .swan-chevron { rotate: 180deg }
+.swan-options[data-glass-popup] {
+  --option-ink: var(--foreground);
+  --option-accent: var(--kind-improved);
+  min-width: min(max(150px, var(--anchor-width, 0px)), calc(100dvw - 24px));
+  max-width: min(max(350px, var(--anchor-width, 0px)), calc(100dvw - 24px));
+  padding: 6px;
+  outline: none;
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  line-height: 1.45;
+  text-align: start;
+  color: var(--option-ink);
+  border-radius: 22px;
+  z-index: 130;
+}
+.swan-options[data-glass-tone=dark] { --option-ink: #f6f7fa; --option-accent: #90bfff; color-scheme: dark }
+.swan-options[data-glass-tone=light] { --option-ink: #17191e; --option-accent: #164fb8; color-scheme: light }
+.swan-options[data-glass-popup] .swan-options-list[role=listbox] {
+  position: relative;
+  display: block;
+  max-height: min(305px, calc(var(--available-height, 80dvh) - 14px));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
+  border-radius: 16px;
+  outline: none;
+}
+/* Clip the glass entrance at the last row, not at the scroll viewport.
+   Only the natural height of the options should trigger a scrollbar. */
+.swan-option-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  overflow: clip;
+}
+.swan-options .swan-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 8px 12px;
+  gap: 16px;
+  border-radius: 14px;
+  outline: none;
+  cursor: pointer;
+  font-weight: 480;
+  user-select: none;
+  overflow-wrap: anywhere;
+  transition: background-color .12s ease;
+}
+.swan-options .swan-option > svg { flex: none; visibility: hidden }
+.swan-option:is([data-selected],[aria-selected=true]) {
+  font-weight: 615;
+  color: var(--option-accent);
+  background-color: color-mix(in srgb, var(--option-accent) 9%, transparent);
+}
+.swan-options .swan-option:is([data-selected],[aria-selected=true]) > svg { visibility: visible }
+.swan-option[data-highlighted] { background-color: color-mix(in srgb, var(--option-ink) 8%, transparent) }
+.swan-option[data-selected][data-highlighted] { background-color: color-mix(in srgb, var(--option-accent) 14%, transparent) }
+.swan-options .swan-option[data-disabled] { opacity: .42; cursor: not-allowed }
+@media (pointer: coarse) {
+  .swan-options .swan-option { min-height: 44px; font-size: 14px }
+}
+
+/* Keep the native form fields for validation, autocomplete and submission. */
+.swan-hint {
+  position: fixed;
+  inset: auto;
+  z-index: 2100;
+  margin: 0;
+  max-width: min(330px,calc(100dvw - 20px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 #ffffff20, 0 2px 5px #07142509, 0 10px 24px #07142519;
+  background: color-mix(in srgb, var(--foreground) 89%, transparent);
+  color: var(--surface);
+  font: 490 var(--text-caption)/1.5 var(--font-sans);
+  padding: 7px 11px;
+  overflow-wrap: anywhere;
+  text-align: start;
+  pointer-events: none;
+  backdrop-filter: blur(16px);
+}
+@keyframes swan-hint-in { from { opacity: 0; translate: 0 3px } }
+@media (prefers-reduced-motion:no-preference) {
+  .swan-hint { animation: swan-hint-in .15s ease-out }
+}
+textarea[data-slot=select-form-input][aria-hidden] { min-height: 0; min-width: 0; resize: none }
+.swan-invalid {
+  position: fixed;
+  inset: auto;
+  z-index: 2200;
+  margin: 0;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--surface) 93%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff38, 0 3px 10px #0a142409, 0 10px 32px #0a14241f;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  font: 470 var(--text-ui)/1.55 var(--font-sans);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.swan-invalid::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: color-mix(in srgb, var(--kind-removed) 12%, transparent);
+  color: var(--kind-removed);
+  font-weight: 680;
+  font-size: 12px;
+}
+[data-swan-invalid] { outline: 2px solid var(--kind-removed); outline-offset: 2px }
+@media (forced-colors: none) {
+  :where(input[type=search],input[type=number]) { appearance: textfield }
+  input[type=search]::-webkit-search-decoration, input[type=search]::-webkit-search-cancel-button,
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button {
+    appearance: none;
+    display: none;
+    margin: 0;
+  }
+  :where(input[type=checkbox]):not(.ops-grid-check *, .pm-toggle *) {
+    appearance: none;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 26%, transparent);
+    background: var(--surface);
+    border-radius: 5.5px;
+    vertical-align: text-bottom;
+    cursor: pointer;
+    box-shadow: 0 1px 2px #0a14240d;
+    transition: background-color .14s, border-color .14s, box-shadow .14s;
+  }
+  :where(input[type=checkbox]):not(.ops-grid-check *, .pm-toggle *):checked {
+    background: var(--swan-scroll-pressed);
+    border-color: transparent;
+    box-shadow: 0 1px 4px var(--swan-tint);
+  }
+  :where(input[type=checkbox]):not(.ops-grid-check *, .pm-toggle *)::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border: solid #fff;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-1px) rotate(-45deg) scale(.4);
+    opacity: 0;
+    transition: transform .16s ease, opacity .12s ease;
+  }
+  :where(input[type=checkbox]):not(.ops-grid-check *, .pm-toggle *):checked::after {
+    transform: translateY(-1px) rotate(-45deg) scale(1);
+    opacity: 1;
+  }
+  input[type=checkbox]:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px }
+  input[type=checkbox]:disabled { cursor: default; opacity: .5 }
+}
+:where([data-slot=table],.air-table table) { font-variant-numeric: tabular-nums }
+:where([data-slot=table],.air-table table) tbody tr { transition: background-color .14s ease }
+:where([data-slot=table],.air-table table) tbody tr:is(:hover,:focus-within) { background: var(--swan-hover) }
+@media (prefers-reduced-motion: reduce) {
+  .swan-rail > span, .swan-rail > span::after, .swan-choice, .swan-choice .swan-chevron,
+  .swan-options .swan-option, input[type=checkbox], input[type=checkbox]::after { transition: none }
+}
+@media (forced-colors: active) {
+  .swan-option[data-highlighted], .swan-option[data-selected] { outline: 1px solid Highlight; outline-offset: -2px }
+}

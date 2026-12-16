@@ -1,0 +1,326 @@
+.sai-page {
+  min-height:calc(100dvh - 4rem);
+  color:var(--foreground);
+}
+.sai-inner {
+  --sai-gutter:clamp(28px,3.6vw,48px);
+  --sai-columns:minmax(0,1.12fr) minmax(0,1fr);
+  width:min(100%,1200px);
+  margin:auto;
+  padding:clamp(30px,4.2vw,56px) clamp(16px,4vw,52px) 60px;
+}
+.sai-header, .sai-title, .sai-state, .sai-header nav, .sai-header a,
+.sai-section-heading, .sai-config-footer, .sai-back, .sai-pages, .sai-error {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.sai-header, .sai-section-heading, .sai-config-footer, .sai-pages, .sai-error {
+  justify-content:space-between;
+}
+.sai-header {
+  flex-wrap:wrap;
+  gap:14px 28px;
+  padding-bottom:28px;
+  border-bottom:1px solid var(--rail);
+}
+.sai-header > div { flex:1 1 480px; min-width:0 }
+.sai-title { flex-wrap:wrap; gap:8px 18px }
+.sai-title h1 { font-size:clamp(28px,3.4vw,32px); line-height:1.18; letter-spacing:-.025em }
+.sai-header p { margin-top:10px; font-size:14px; line-height:1.6; color:var(--muted-foreground); text-wrap:pretty }
+.sai-state { gap:6px; font-size:12px; color:var(--muted-foreground) }
+.sai-header nav { flex-wrap:wrap; gap:0 20px }
+.sai-header a, .sai-try a, .sai-cli {
+  display:inline-flex;
+  gap:5px;
+  align-items:center;
+  min-height:32px;
+  font-size:13px;
+  line-height:1.4;
+  font-weight:520;
+  cursor:pointer;
+}
+.sai-header a > svg, .sai-try a > svg, .sai-targets a > svg { flex:none; color:var(--muted-foreground) }
+
+.sai-catalog { position:relative }
+.sai-columns, .sai-flow {
+  display:grid;
+  grid-template-columns:var(--sai-columns);
+  padding:30px 0 32px;
+  font-size:14px;
+  line-height:1.55;
+}
+.sai-columns > section, .sai-flow > div { min-width:0 }
+.sai-setup, .sai-flow > div:first-child { padding-right:var(--sai-gutter) }
+.sai-directory, .sai-links { padding-left:var(--sai-gutter); border-left:1px solid var(--rail) }
+.sai-section-heading { min-height:34px; margin-bottom:16px }
+.sai-section-heading h2, .sai-flow h2 {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  font-size:19px;
+  font-weight:620;
+  letter-spacing:-.025em;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.sai-tag, .sai-total {
+  flex:none;
+  white-space:nowrap;
+  color:var(--muted-foreground);
+  font:500 13px/1.4 var(--font-mono);
+  letter-spacing:0;
+  font-variant-numeric:tabular-nums;
+}
+.sai-tag { font-size:12px }
+.sai-total { font-family:var(--font-sans); font-size:14px }
+.sai-debug.sn-button { flex:none; min-height:32px; padding:6px 9px; gap:5px }
+
+/* A single config surface keeps the selected editor beside its exact snippet. */
+.sai-setup { container:sai-connect / inline-size }
+.sai-config { overflow:hidden }
+.sai-tabs { display:flex; align-items:center; padding:12px 14px; min-height:60px }
+.sai-tabs [role=radiogroup] { max-width:100%; width:100% }
+.sai-tabs [role=radio] { flex:1 0 auto; padding-inline:8px; font-size:13px; font-weight:550 }
+.sai-tabs .ah-mark { display:flex; align-items:center; color:var(--foreground) }
+.sai-tabs .ah-mark svg { width:16px; height:16px }
+.sai-config pre {
+  min-height:86px;
+  padding:20px 18px;
+  color:var(--foreground);
+  background:var(--code);
+  border-block:1px solid var(--border);
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  font:13px/1.7 var(--font-mono);
+}
+.sai-config pre code { font:inherit }
+.sai-config-footer {
+  min-height:56px;
+  padding:12px 16px;
+  color:var(--muted-foreground);
+  font-size:12px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.sai-config-actions { display:flex; flex:none }
+.sai-hint, .sai-example, .sai-flow p {
+  font-size:14px;
+  color:var(--muted-foreground);
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+.sai-hint { margin:14px 0 0; font-size:13px }
+.sai-hint span { display:block; margin-top:5px; color:var(--kind-fixed) }
+.sai-cli { min-width:0; text-align:start; color:var(--kind-improved) }
+.sai-cli svg { flex:none }
+.sai-setup h3 { font-size:17px; font-weight:600; letter-spacing:-.015em; margin:28px 0 12px }
+.sai-example { display:flex; align-items:flex-start; gap:12px; padding-left:14px; border-left:2px solid var(--border-strong) }
+.sai-example p { flex:1; min-width:0 }
+.sai-example > button { flex:none; margin-top:-4px; cursor:pointer }
+@container sai-connect (max-width:405px) {
+  .sai-tabs { padding:10px; min-height:56px }
+  .sai-tabs [role=radio] { padding-inline:5px; font-size:12px }
+  .sai-config pre { padding:16px 14px; min-height:76px; font-size:12px }
+  .sai-config-footer { padding:12px 14px; min-height:56px }
+}
+@container sai-connect (max-width:350px) {
+  .sai-tabs [role=radio] > span:has(svg) { display:none }
+  .sai-tabs [role=radiogroup] { gap:2px }
+  .sai-section-heading { min-height:46px }
+  .sai-section-heading h2 { display:block; text-wrap:balance }
+  .sai-tag { display:inline-block; margin-left:6px }
+  .sai-config pre { min-height:96px }
+  .sai-config-footer { gap:8px; min-height:62px }
+  .sai-config-actions > button { padding-inline:11px }
+  .sai-cli { font-size:12px }
+}
+@container sai-connect (max-width:290px) {
+  .sai-tabs [role=radio] { padding-inline:3px }
+  .sai-section-heading { gap:6px }
+  .sai-section-heading h2 { font-size:17px }
+  .sai-debug.sn-button { padding-inline:5px; font-size:12px }
+  .sai-config-footer { padding-inline:10px }
+  .sai-config-actions > button { padding-inline:8px }
+  .sai-cli { text-wrap:balance }
+  .sai-cli:lang(tr) svg { display:none }
+}
+
+.sai-directory { --sai-row:66px }
+.sai-sources { margin-top:10px; min-height:calc(5 * var(--sai-row)) }
+.sai-sources .sai-source-skeleton:nth-child(n+6) { display:none }
+.sai-sources button, .sai-results > div, .sai-source-skeleton {
+  display:flex;
+  align-items:center;
+  width:100%;
+  min-height:var(--sai-row);
+  gap:13px;
+  padding:11px 0;
+  border-bottom:1px solid var(--rail);
+  text-align:left;
+}
+.sai-sources > :last-child, .sai-results > div:last-child { border-bottom-color:transparent }
+.sai-sources button { cursor:pointer }
+@media (min-width:941px) {
+  .sai-sources:not(:has(> button:nth-child(5))) button { min-height:76px }
+}
+.sai-mark { display:grid; flex:none; place-items:center; width:26px; color:var(--foreground) }
+.sai-mark svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round }
+.sai-sources button > span:nth-child(2) { min-width:0; overflow-wrap:anywhere }
+.sai-sources strong, .sai-results strong { display:block; font-size:14px; font-weight:570; line-height:1.45; letter-spacing:-.01em }
+.sai-directory small { display:block; margin-top:3px; font-size:12px; line-height:1.5; color:var(--muted-foreground) }
+.sai-count, .sai-back span { margin-left:auto; font-size:13px; font-variant-numeric:tabular-nums; color:var(--muted-foreground) }
+.sai-sources button > svg { flex:none; color:var(--muted-foreground) }
+.sai-back, .sai-pages { padding-top:10px; font-size:13px; color:var(--muted-foreground) }
+.sai-back .sn-button, .sai-pages .sn-button { min-height:32px; gap:5px; padding:6px 10px }
+.sai-back .sn-button { flex:none; margin-left:-10px }
+.sai-back strong { min-width:0; color:var(--foreground); font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.sai-pages span { font-variant-numeric:tabular-nums; white-space:nowrap }
+.sai-results > div { gap:4px }
+.sai-results a { flex:1; min-width:0; margin-right:6px }
+.sai-results strong, .sai-results small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.sai-results p { padding:24px 0; font-size:14px; color:var(--muted-foreground) }
+.sai-results > button { margin:18px 0 }
+.sai-results .ai-result-save[data-state=saved] { color:var(--kind-new) }
+.sai-results .ai-result-save[data-state=failed] { color:var(--kind-removed) }
+.sai-columns-failed { visibility:hidden; pointer-events:none }
+.sai-catalog .sai-error { position:absolute; inset:32px 0 auto; color:var(--muted-foreground); font-size:14px; line-height:1.55 }
+.sai-error > button { flex:none }
+
+/* Keep the source list and tool links in the same tracks before hydration. */
+.sai-source-skeleton-icon { flex:none; width:22px; height:22px; margin-inline:2px; border-radius:7px; background:var(--muted) }
+.sai-source-skeleton-copy { min-width:0; flex:1; display:grid; gap:7px }
+.sai-source-skeleton-copy i, .sai-source-skeleton-count, .sai-skeleton-targets i {
+  display:block;
+  height:10px;
+  border-radius:6px;
+  background:var(--muted);
+}
+.sai-source-skeleton-copy i:first-child { width:38%; height:12px }
+.sai-source-skeleton-copy i:last-child { width:68% }
+.sai-source-skeleton-count { flex:none; width:28px }
+.sai-workflow-shell { min-width:0 }
+.sai-flow { border-top:1px solid var(--rail); padding:32px 0 0 }
+.sai-flow h2 { margin:0 0 16px }
+.sai-flow p + p { margin-top:12px }
+.sai-try, .sai-skeleton-actions {
+  display:flex;
+  align-items:center;
+  gap:12px 18px;
+  flex-wrap:wrap;
+  margin-top:20px;
+}
+.sai-try a { min-height:36px; font-family:var(--font-mono) }
+.sai-links {
+  display:grid;
+  align-content:start;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px 20px;
+}
+.sai-links h3 { margin-bottom:8px; color:var(--muted-foreground); font-size:13px; font-weight:550; line-height:1.5 }
+.sai-targets a {
+  display:flex;
+  align-items:center;
+  width:fit-content;
+  max-width:100%;
+  gap:8px;
+  min-height:35px;
+  font:520 14px/1.45 var(--font-sans);
+  color:var(--foreground);
+  border-radius:6px;
+}
+.sai-targets .ah-mark { flex:none; display:inline-flex; color:var(--foreground) }
+.sai-targets a > svg { opacity:.65 }
+.sai-flow .sai-flow-note { grid-column:1 / -1; font-size:12px; line-height:1.6 }
+.sai-skeleton-actions i {
+  display:flex;
+  align-items:center;
+  height:36px;
+  border-radius:999px;
+  background:var(--muted);
+  color:transparent;
+  font:13px/1.35 var(--font-mono);
+}
+.sai-skeleton-actions i:first-child { padding-right:19px }
+.sai-skeleton-actions i:last-child { padding-inline:41px; font-family:var(--font-sans) }
+.sai-skeleton-targets i { width:75%; height:13px; margin-block:22px }
+.sai-skeleton-targets i:first-of-type { margin-top:19px }
+.sai-skeleton-targets i:last-child { margin-bottom:11px }
+.sai-skeleton-targets i:nth-of-type(2n) { width:50% }
+.sai-links[data-hidden], .ai-studio-skeleton-grid[data-hidden] { visibility:hidden }
+
+/* The studio stays a separate client chunk below the documentation. */
+.ai-studio-shell { min-width:0; scroll-margin-top:5rem }
+.ai-studio-skeleton { display:grid; gap:24px; min-height:360px; margin-top:32px; padding:32px 0 38px; border-top:1px solid var(--rail) }
+.ai-studio-skeleton-head { display:flex; flex-direction:column; align-items:flex-start; gap:10px }
+.ai-studio-skeleton-head > span { color:var(--muted-foreground); font-size:12px; font-weight:550 }
+.ai-studio-skeleton-head h2 { margin:0; max-width:36ch; font-size:20px; font-weight:620; line-height:1.35; letter-spacing:-.02em }
+.ai-studio-skeleton-head p { margin:0; max-width:68ch; color:var(--muted-foreground); font-size:14px; line-height:1.55 }
+.ai-studio-skeleton-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.65fr); gap:16px }
+.ai-studio-skeleton-card { display:block; height:190px; border:1px solid var(--border); border-radius:18px; background:var(--muted) }
+/* Reserve the two-column library before its local settings load. With short
+   placeholders the footer can jump away after the user has scrolled to it. */
+@media (min-width:941px) {
+  .ai-studio-skeleton[aria-busy=true] .ai-studio-skeleton-card { height:32.5rem }
+}
+
+@media (max-width:940px) {
+  .sai-inner { max-width:700px; --sai-columns:minmax(0,1fr) }
+  .sai-header { padding-bottom:22px }
+  .sai-catalog .sai-error { inset-block-start:26px }
+  .sai-columns { gap:28px; padding:26px 0 }
+  .sai-setup, .sai-flow > div:first-child { padding-right:0 }
+  .sai-directory { padding:24px 0 0; border:0; border-top:1px solid var(--rail) }
+  .sai-sources { min-height:calc(4 * var(--sai-row)) }
+  .sai-sources .sai-source-skeleton:nth-child(n+5) { display:none }
+  .sai-flow { gap:26px; padding:26px 0 0 }
+  .sai-links { padding-left:0; border:0 }
+}
+@media (max-width:760px) {
+  .ai-studio-skeleton { gap:18px; min-height:320px; padding:26px 0 30px }
+  .ai-studio-skeleton-grid { grid-template-columns:minmax(0,1fr) }
+  .ai-studio-skeleton-card { height:140px }
+}
+@media (max-width:540px) {
+  .sai-header { gap:10px; padding-bottom:20px }
+  .sai-header nav { gap:0 14px }
+  .sai-title { display:grid; gap:6px }
+  .sai-title h1 { font-size:27px }
+  .sai-header p { margin-top:12px }
+  .sai-section-heading { margin-bottom:12px }
+  .sai-section-heading h2, .sai-flow h2 { font-size:18px }
+  .sai-sources button, .sai-source-skeleton, .sai-back, .sai-pages { gap:8px }
+  .sai-back .sn-button, .sai-pages .sn-button { padding-inline:8px }
+  .sai-links { gap:12px }
+  .sai-links h3 { font-size:12px }
+  .sai-targets a { min-height:39px; font-size:13px; gap:6px }
+  .sai-skeleton-targets i { margin-block:26px }
+  .sai-skeleton-targets i:first-of-type { margin-top:21px }
+  .sai-skeleton-targets i:last-child { margin-bottom:13px }
+}
+@media (max-width:360px) {
+  .sai-header nav { gap:0 12px }
+  .sai-header a { font-size:12px; gap:3px }
+  .sai-targets a > svg { display:none }
+  .sai-skeleton-actions i:last-child { padding-inline:37px; font-size:12px }
+}
+@media (hover:hover) {
+  .sai-header a:hover, .sai-sources button:hover strong, .sai-results a:hover strong,
+  .sai-try a:hover, .sai-targets a:hover { color:var(--kind-improved) }
+  .sai-cli:hover { text-decoration:underline; text-underline-offset:3px }
+  .sai-targets a:hover > svg { opacity:1 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sai-source-skeleton, .sai-skeleton-actions, .sai-skeleton-targets i, .ai-studio-skeleton-card {
+    animation:sai-soft-pulse 1.4s ease-in-out infinite alternate;
+  }
+  .sai-source-skeleton:nth-child(2n), .ai-studio-skeleton-card:last-child { animation-delay:.18s }
+  .sai-sources strong, .sai-results strong, .sai-header a, .sai-targets a, .sai-try a { transition:color .16s }
+  .sai-sources button > svg, .sai-targets a > svg, .sai-header a > svg { transition:transform .18s var(--sn-ease),opacity .16s }
+  .sai-sources button:active > svg { transform:scale(.9) }
+  @media (hover:hover) {
+    .sai-sources button:hover > svg { transform:translateX(2px) }
+    .sai-targets a:hover > svg, .sai-header a:hover > svg { transform:translate(1px,-1px) }
+  }
+}
+@keyframes sai-soft-pulse { from { opacity:.55 } to { opacity:1 } }

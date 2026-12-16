@@ -1,0 +1,49 @@
+.sw-snapshot {
+  overflow-wrap: anywhere;
+  overflow-x: clip;
+}
+
+.sw-snapshot .sw-tools {
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--sw-quiet);
+}
+
+.sw-snapshot .sw-tools .swan-choice {
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 7px 10px;
+  font: 13px var(--font-mono);
+  color: var(--foreground);
+  background-color: var(--background);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.sw-snapshot-code pre {
+  max-height: min(65dvh, 610px);
+  /* Keep long source lines inside their own scroller, clear of the copy button. */
+  margin-right: 46px;
+  tab-size: 2;
+  overflow-wrap: normal;
+}
+
+.sw-snapshot-meta { margin-top: 20px; font-size: 13px }
+.sw-snapshot-meta > div {
+  display: grid;
+  grid-template-columns: minmax(6em, max-content) 1fr;
+  align-items: baseline;
+  gap: 16px;
+  padding-block: 12px;
+}
+.sw-snapshot-meta > div + div { border-top: 1px solid var(--rail) }
+.sw-snapshot-meta dt { color: var(--sw-quiet) }
+.sw-snapshot-meta dd { display: flex; flex-wrap: wrap; gap: 7px 12px; min-width: 0 }
+.sw-snapshot-meta code { padding: 2px 7px; border-radius: 6px; background: var(--muted) }
+
+@media (max-width: 570px) {
+  .sw-snapshot .sw-tools .swan-choice { width: 100% }
+  .sw-snapshot-meta > div { grid-template-columns: minmax(0, 1fr); gap: 8px }
+}

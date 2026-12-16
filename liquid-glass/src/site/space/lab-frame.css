@@ -1,0 +1,72 @@
+/* Shared by studio, community and the review preview. */
+.wl-live{min-width:0;position:relative;background:var(--background);color:var(--foreground);container:wl-frame / inline-size}
+.wl-toolbar,.wl-toolbar>div,.wl-state,.wl-toolbar button,.wl-diagnostic button,.wl-files,.wl-tools,.wl-filebar,.wl-filebar button{display:flex;align-items:center}
+.wl-toolbar{justify-content:space-between;gap:4px 8px;flex-wrap:wrap;padding:8px 14px;min-height:52px;border-bottom:1px solid var(--border);font-size:13px;line-height:1.45}
+.wl-state{min-width:0;flex:1 1 9ch;gap:8px;font-size:14px;font-weight:585;overflow-wrap:anywhere}
+.wl-state svg{flex:none;color:var(--muted-foreground)}
+.wl-state[data-stage=error]{color:var(--kind-removed);font-weight:520;font-size:13px;flex-basis:180px}
+.wl-state[data-stage=loading],.wl-state[data-stage=idle]{color:var(--muted-foreground)}
+.wl-toolbar>div{gap:2px;flex-wrap:wrap;margin-inline-start:auto}
+.wl-toolbar button,.wl-diagnostic button,.wl-filebar button,.wl-actions button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:34px;min-width:34px;padding:6px 9px;
+  color:var(--muted-foreground);font-size:13px;font-weight:510;line-height:1.4;
+  border-radius:999px;cursor:pointer;touch-action:manipulation;
+}
+.wl-toolbar button svg,.wl-filebar button svg,.wl-actions svg,.wl-entry svg{flex:none}
+.wl-toolbar .wl-icon{padding:6px}
+.wl-toolbar .wl-toggle{color:var(--foreground)}
+.wl-live button:disabled,.wl-filebar button:disabled,.wl-actions button:disabled{opacity:.52;cursor:default}
+.wl-viewport{position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;min-height:240px;aspect-ratio:1.6;background:var(--stage);max-height:70dvh;width:100%}
+.wl-viewport iframe,.wl-viewport img.uc-art,.wl-restart{position:absolute;inset:0;width:100%;height:100%;border:0}
+.wl-viewport img.uc-art{object-fit:contain}
+.wl-viewport iframe{display:block;background:var(--stage);color-scheme:light}
+.wl-restart{display:grid;place-items:center;padding:14px;font-size:13px;color:var(--muted-foreground);background:var(--stage)}
+.wl-diagnostic{
+  display:grid;gap:10px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);
+  padding:18px;overflow:auto;overscroll-behavior:contain;justify-items:start;
+  border:1px solid var(--border);border-radius:14px;background:var(--surface);
+  position:relative;overflow-wrap:anywhere;font-size:14px;
+}
+.wl-diagnostic p,.wl-diagnostic code{font-size:13px;line-height:1.55;color:var(--muted-foreground);white-space:pre-wrap;max-width:100%;min-width:0}
+.wl-diagnostic button{color:var(--sn-blue);padding-inline:0}
+.wl-message{padding:10px 16px;color:var(--muted-foreground);font-size:13px;border-top:1px solid var(--border)}
+.wl-passive small{flex-basis:100%}
+
+/* Only the file strip scrolls. Actions stay reachable at both ends. */
+.wl-filebar{gap:2px 6px;min-width:0;justify-content:space-between;min-height:44px;padding:0 8px;border-bottom:1px solid var(--border);background:var(--background)}
+.wl-files{flex:1 1 0;gap:2px;position:relative;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+.wl-files .wl-file{flex:none;position:relative;min-width:0;max-width:min(100%,260px);padding:8px 10px;min-height:43px;border-radius:0;white-space:nowrap}
+.wl-filename,.wl-entry bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wl-file[aria-pressed=true]{color:var(--foreground);font-weight:580}
+.wl-file[aria-pressed=true]::after{content:"";position:absolute;inset:auto 8px 0;height:2px;border-radius:4px;background:currentColor}
+.wl-file:focus-visible{outline-offset:-3px}
+.wl-modified{color:var(--sn-blue);display:inline-flex}
+.wl-tools{gap:2px;flex-wrap:wrap;margin-inline-start:auto}
+.wl-tools button{white-space:nowrap}
+.wl-source{min-width:0}
+.wl-source .wl-filebar{flex-wrap:wrap;gap:0 12px}
+.wl-source .wl-files{flex-basis:min(100%,230px)}
+.wl-source pre{margin:0;tab-size:2;font-family:var(--font-mono)}
+@container wl-frame (max-width:420px){
+  .wl-toolbar .wl-toggle span{display:none}
+}
+@container wl-frame (max-width:340px){
+  .wl-toolbar .wl-capture span{display:none}
+  .wl-toolbar{padding-inline:8px}
+}
+@media(max-width:620px),(pointer:coarse){
+  .wl-toolbar,.wl-filebar{padding-inline:8px}
+  .wl-toolbar button,.wl-filebar button,.wl-actions button{min-height:38px;min-width:38px}
+  .wl-tools button{font-size:12px;padding-inline:6px}
+  .wl-source .wl-tools{margin-inline-start:0;max-width:100%}
+}
+@media(hover:hover){
+  :is(.wl-toolbar,.wl-filebar,.wl-actions) button:enabled:hover,.wl-diagnostic button:hover{background:var(--muted);color:var(--foreground)}
+  .wl-tools .wl-delete:enabled:hover{color:var(--kind-removed)}
+}
+@media(prefers-reduced-motion:no-preference){
+  :is(.wl-toolbar,.wl-filebar,.wl-actions,.wl-diagnostic) button{transition:color .16s,background-color .16s,transform .18s var(--sn-ease)}
+  :is(.wl-toolbar,.wl-filebar,.wl-actions,.wl-diagnostic) button:enabled:active{transform:scale(.965)}
+}
+@media(forced-colors:active){.wl-file[aria-pressed=true]{text-decoration:underline}}

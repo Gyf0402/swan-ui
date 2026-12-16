@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { clearOtherDrafts } from './lab-draft'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Moon02Icon, Sun01Icon, Logout01Icon } from '@hugeicons/core-free-icons'
+import { GlassButton } from '@/components/liquid-glass'
+import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator } from '@/components/liquid-glass/glass-dropdown-menu'
+import { brand, localizedPath, localeFromParam, LOCALE_KEY, type Locale } from '../i18n'
+import { turnTheme, useTheme } from '../theme'
+import { SignIn } from '../sign-in'
+import { useWalkthrough } from '../walkthrough'
+import { usePublication } from '../publication'
+import { api, ApiIssue, communityName, workspaceName, type Desk } from './model'
+import { words } from './words'
+import { Avatar } from './preview'
+import { Icon } from './controls'
+import { Library } from './library'
+import { Studio } from './studio'
+import { Editor } from './editor'
+import { PersonalHome } from './personal'
+import { personal } from './portal'
+import { ProjectBoards } from './project-board'
+import { PublicProjectBoard } from './project-board-public'
+import { boardWords } from './project-board-words'
+import { copyFor } from './lex'
+import './workspace.css'
+
+const tabs=['saved','recent','works'] as const
+type Tab=typeof tabs[number]
+function getRoute(){
+  const hash=location.hash.slice(1)
+  const query=new URLSearchParams(location.search)
+  const boardParam=query.get('board')||''
+  const boardToken=boardParam && boardParam.length<=96?boardParam:undefined
+  const edit=hash.match(/^edit=(sw-[a-f0-9]{20})$/)?.[1]
+  const remix=hash.match(/^remix=(sw-[a-f0-9]{20})$/)?.[1]
+  const make=hash==='new'||!!edit||!!remix
+  const boards=hash==='boards'
+  const tab:Tab=make?'works':tabs.find(key=>key===hash)??'saved'
+  const stats=hash.match(/^stats=(sw-[a-f0-9]{20})$/)?.[1]
+  const workId=stats??hash.match(/^rights=(sw-[a-f0-9]{20})$/)?.[1]
+  const privacyCase=hash==='rights-privacy'
+  const support=/^(?:suggest|feedback(?:=[a-f0-9]{20}|-new(?:=.{1,580})?)?)$/.test(hash)
+  const area=personal.find(x=>x===(support?'feedback':stats?'stats':workId||privacyCase?'rights':hash))
+  return {tab,make,boards,edit,remix,area,workId,privacyCase,boardToken}
+}
+
+export function Workspace() {
+  const [locale,setLocale]=useState<Locale>('zh')
+  const [desk,setDesk]=useState<Desk|null>()
+  const [pending,wait]=useState(false)
+  const [error,say]=useState('')
+  const [login,gate]=useState(false)
+  // The editor upgrades a new/remix URL with replaceState after first save.
+  // A subsequent explicit hash navigation must always open a fresh form.
+  const [editorVisit,visit]=useState(0)
+  const [route,go]=useState<ReturnType<typeof getRoute>>({tab:'saved',make:false,boards:false,edit:undefined,remix:undefined,area:undefined,workId:undefined,privacyCase:false,boardToken:undefined})
+  const [theme]=useTheme()
+  const {generation}=usePublication()
+  const demo=useWalkthrough()
+  const version=useRef(0)
+  const locked=useRef(false)
+  const t=words(locale)
+  const home=localizedPath('/',locale)
+  const link=(path:string)=>localizedPath(path,locale)
+
+  const refresh=useCallback(async()=>{
+    if (locked.current) return
+    const n=++version.current
+    try {
+      const response=await api<Desk|{user:null}>('/api/desk?optional=1')
+      if (n===version.current) {setDesk(response.user?response:null);say('')}
+    } catch(err) {
+      if (n!==version.current) return
+      if (err instanceof ApiIssue && err.status===401) { setDesk(null);say('') }
+      else say(words(locale).failed)
+    }
+  },[locale])
+  useEffect(()=>{
+    const selected=localeFromParam(new URLSearchParams(location.search).get('lang')||'')
+    if(selected){
+      setLocale(selected)
+      try { localStorage.setItem(LOCALE_KEY, selected) } catch {}
+    }else try { setLocale(localeFromParam(localStorage.getItem(LOCALE_KEY)??undefined)||'zh') } catch {}
+    function read(){ go(getRoute());visit(n=>n+1);window.scrollTo({top:0,behavior:'instant'}) }
+    read()
+    window.addEventListener('hashchange',read)
+    return ()=>window.removeEventListener('hashchange',read)
+  },[])
+  useEffect(()=>{
+    document.documentElement.lang=locale
+    document.title=workspaceName[locale]+' · '+brand(locale)
+    void refresh()
+    const resume=(event:PageTransitionEvent)=>{ if(event.persisted)void refresh() }
+    window.addEventListener('focus',refresh)
+    window.addEventListener('hashchange',refresh)
+    window.addEventListener('pageshow',resume)
+    return ()=>{version.current++;window.removeEventListener('hashchange',refresh);window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',resume)}
+  },[locale,refresh,generation])
+  useEffect(()=>{
+    if(!desk)return
+    const ctrl=new AbortController()
+    const tick=async()=>{
+      if(document.visibilityState!=='visible'||locked.current)return
+      try{
+        const version=await api<{id:string;unread:number}|{user:null}>('/api/desk?summary=1&optional=1',undefined,undefined,ctrl.signal)
+        if(!ctrl.signal.aborted&&(!('id' in version)||version.id!==desk.user.id||version.unread!==desk.access.unread))void refresh()
+      }catch{/* The next foreground check retries a dropped connection. */}
+    }
+    const timer=window.setInterval(tick,30000)
+    return ()=>{ctrl.abort();window.clearInterval(timer)}
+  },[desk,refresh])
+  async function patch(body:Record<string,unknown>){
+    if (!desk||locked.current) return false
+    locked.current=true
+    ++version.current
+    wait(true)
+    try {
+      const next=await api<Desk>('/api/desk',body,desk.user.id)
+      setDesk(next)
+      say('')
+      return true
+    } catch (err) {
+      if (err instanceof ApiIssue && err.status===401) setDesk(null)
+      throw err
+    } finally {wait(false);locked.current=false}
+  }
+  useEffect(()=>{
+    if(desk!==undefined)clearOtherDrafts(desk?.user.id??null)
+  },[desk?.user.id,desk===undefined])
+  async function session(action:'logout'|'demo'){
+    if (pending) return
+    ++version.current
+    wait(true)
+    try{
+      if (action==='logout'){
+        await api('/api/logout',{},desk?.user.id)
+        clearOtherDrafts(null)
+        setDesk(null)
+        location.replace(home)
+      } else {
+        if (!demo) return
+        await api('/api/login',{preview:'creator'})
+        await refresh()
+      }
+    } catch {say(t.failed)}
+    finally{wait(false)}
+  }
+  const change=(hash:string)=>{location.hash=hash}
+  const {tab,make,boards,edit,remix,area,workId,privacyCase,boardToken}=route
+  const current=boards?'boards':area?'stats':tab
+  const nav=useRef<HTMLElement>(null)
+  useEffect(()=>{
+    // Keep deep links visible on narrow screens without scrolling the document.
+    const strip=nav.current
+    const active=strip?.querySelector<HTMLAnchorElement>('[aria-current="page"]')
+    if(!strip||!active)return
+    const reveal=()=>{
+      const edge=strip.getBoundingClientRect()
+      const item=active.getBoundingClientRect()
+      if(item.right>edge.right)strip.scrollLeft+=item.right-edge.right+8
+      else if(item.left<edge.left)strip.scrollLeft-=edge.left-item.left+8
+    }
+    const resize=new ResizeObserver(reveal)
+    resize.observe(strip)
+    // A font or count change on an earlier link also moves the current one.
+    for(const link of strip.children)resize.observe(link)
+    return ()=>resize.disconnect()
+  },[current,locale,desk?.user.id,make,boardToken])
+  const c=copyFor(locale)
+  const dark=theme==='dark'
+  const bw=boardWords(locale)
+  return <div className="ws-shell" lang={locale}>
+    <header className="ws-top"><div>
+      <a className="ws-brand" href={home} aria-label={brand(locale)}><img src="/swan.svg" width="29" height="29" alt=""/><span>{brand(locale)}</span></a>
+      <nav>
+        <a href={link('/components')}>{t.library}</a>
+        <a href={link('/community')}>{communityName[locale]}</a>
+        <a href={link('/community?tab=hot')}><Icon name="hot"/>{t.hot}</a>
+      </nav>
+      <div className="ws-top-right">
+        {desk&&!make&&!boardToken&&<GlassButton size="sm" material="tinted" className="uc-primary ws-publish" icon={<Icon name="new"/>} onClick={()=>change('new')}>{t.newWork}</GlassButton>}
+        {desk&&<a className="ws-mini sp-bell" aria-label={c.inbox} data-swan-hint={c.inbox} href="#inbox"><Icon name="inbox"/>{desk.access.unread>0&&<span>{desk.access.unread>99?'99+':desk.access.unread}</span>}</a>}
+        <button className="ws-mini" aria-label={t.dark} data-swan-hint={t.dark} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}><HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={18}/></button>
+        {desk&&<GlassDropdownMenu tempo="quick">
+          <GlassDropdownMenuTrigger aria-label={desk.user.name} className="ws-user"><Avatar name={desk.user.name} photo={desk.access.avatar}/><Icon name="down" size={13}/></GlassDropdownMenuTrigger>
+          <GlassDropdownMenuContent align="end">
+            <GlassDropdownMenuItem onSelect={()=>change('profile')}><Icon name="profile" size={16}/>{c.profile}</GlassDropdownMenuItem>
+            <GlassDropdownMenuItem onSelect={()=>change('security')}><Icon name="security" size={16}/>{c.security}</GlassDropdownMenuItem>
+            <GlassDropdownMenuItem onSelect={()=>change('feedback')}><Icon name="feedback" size={16}/>{c.feedback}</GlassDropdownMenuItem>
+            {desk.access.demo&&<GlassDropdownMenuItem onSelect={()=>change('wallet')}><Icon name="wallet" size={16}/>{c.wallet}</GlassDropdownMenuItem>}
+            <GlassDropdownMenuSeparator/>
+            <GlassDropdownMenuItem onSelect={()=>location.assign(link('/components'))}><Icon name="works" size={16}/>{t.library}</GlassDropdownMenuItem>
+            <GlassDropdownMenuItem onSelect={()=>location.assign(link('/community'))}><Icon name="network" size={16}/>{communityName[locale]}</GlassDropdownMenuItem>
+            <GlassDropdownMenuItem onSelect={()=>location.assign(link('/community?tab=hot'))}><Icon name="hot" size={16}/>{t.hot}</GlassDropdownMenuItem>
+            {(desk.user.role==='owner'||desk.user.role==='editor'||demo)&&<GlassDropdownMenuItem onSelect={()=>location.assign(demo?'/admin#manage':'/admin')}><Icon name="stats" size={16}/>{t.admin}</GlassDropdownMenuItem>}
+            {demo&&desk.user.role==='owner'&&<GlassDropdownMenuItem onSelect={()=>void session('demo')}><Icon name="play" size={16}/>{t.demo}</GlassDropdownMenuItem>}
+            <GlassDropdownMenuSeparator/>
+            <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>turnTheme(dark?'light':'dark',document.querySelector('.ws-user')!)}><HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={16}/>{t.dark}</GlassDropdownMenuItem>
+            <GlassDropdownMenuItem onSelect={()=>void session('logout')}><HugeiconsIcon icon={Logout01Icon} size={16}/>{t.logout}</GlassDropdownMenuItem>
+          </GlassDropdownMenuContent>
+        </GlassDropdownMenu>}
+      </div>
+    </div></header>
+    {error&&<div className="ws-notice" role="alert">{error} <button className="sn-button" onClick={()=>void refresh()}>{t.retry}</button></div>}
+    {boardToken?<main className="ws-main ws-board-public-page"><PublicProjectBoard token={boardToken} locale={locale} account={desk?.user.id}/></main>:desk===undefined? <main className="ws-wait" aria-busy="true">{!error&&t.loading}</main>:!desk?
+      <main className="ws-gate"><section>
+        <div className="ws-gate-icon"><img src="/swan.svg" width="46" height="46" alt=""/></div>
+        <h1 className="font-display">{make?t.newWork:area==='feedback'?location.hash==='#suggest'?c.suggest:c.feedback:workspaceName[locale]}</h1>
+        <p>{area==='feedback'?c.feedbackGate:[t.saved,t.recent,t.works].join(' · ')}</p>
+        {area==='feedback'&&<a className="sp-link" href={link('/privacy')}>{c.privacy}<Icon name="out" size={14}/></a>}
+        <GlassButton disabled={pending} material="tinted" className="uc-primary" onClick={()=>demo?void session('demo'):gate(true)}>{demo?t.demo:t.login}</GlassButton>
+        {login&&<SignIn locale={locale} onClose={()=>gate(false)} onSuccess={()=>{gate(false);void refresh()}}/>}
+      </section></main>:
+      <main className="ws-main" key={desk.user.id}>
+        {make?<Editor access={desk.access} key={editorVisit} id={edit} remix={remix} account={desk.user.id} locale={locale} finish={()=>{void refresh();change('works')}}/>:
+          <>
+            <div className="ws-me">
+              <Avatar name={desk.user.name} photo={desk.access.avatar} size={50}/>
+              <div><h1 className="font-display"><bdi>{desk.user.name}</bdi></h1><p>{workspaceName[locale]}{demo&&<span>Demo</span>}</p></div>
+            </div>
+            <nav ref={nav} className="ws-tabs" aria-label={workspaceName[locale]}>
+              {tabs.map(key=><a key={key} href={'#'+key} aria-current={current===key?'page':undefined}><Icon name={key}/>{t[key]} <span>{desk[key].length}</span></a>)}
+              <a href="#boards" aria-current={current==='boards'?'page':undefined}><Icon name="albums"/>{bw.nav}</a>
+              <a href="#stats" aria-current={current==='stats'?'page':undefined}><Icon name="stats"/>{c.hub}</a>
+            </nav>
+            {boards?<ProjectBoards locale={locale} account={desk.user.id}/>:area?<PersonalHome key={privacyCase?'privacy':workId||area} privacyCase={privacyCase} tab={area} desk={desk} locale={locale} refresh={refresh} workId={workId}/>:tab==='works'?<Studio desk={desk} locale={locale} refresh={refresh}/>:
+              <Library key={tab} recent={tab==='recent'} desk={desk} locale={locale} patch={patch} pending={pending}/>}
+          </>}
+      </main>}
+  </div>
+}

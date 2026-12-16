@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { SwanSelect } from '@/site/controls/choice'
+import { localizedPath, type Locale } from '../i18n'
+import { api } from './model'
+import { Dialog } from './preview'
+import { Icon } from './controls'
+import { boardWords } from './project-board-words'
+import { BoardPreview, BoardTabs, kindLabel, noticeMessage, StatusPill, type Board, type CatalogItem, type CatalogPage } from './project-board-types'
+
+export function CatalogDialog({
+  detail, locale, account, busy, maxItems, onAdd, onClose,
+}:{detail:Board;locale:Locale;account:string;busy:string;maxItems:number;onAdd:(resource:string)=>Promise<boolean>;onClose:()=>void}) {
+  const words = boardWords(locale)
+  const [query,setQuery] = useState('')
+  const [submitted,setSubmitted] = useState('')
+  const [kind,setKind] = useState('')
+  const [source,setSource] = useState('')
+  const [result,setResult] = useState<CatalogPage|null>(null)
+  const [loading,setLoading] = useState(true)
+  const [error,setError] = useState('')
+  const [retry,setRetry] = useState<(()=>void)|null>(null)
+  const [adding,setAdding] = useState('')
+  const [addError,setAddError] = useState('')
+  const request = useRef(0)
+  const present = new Set(detail.items.map(item=>item.id))
+
+  async function load(offset:number, replace:boolean, filters={q:submitted,kind,source}) {
+    const sequence = ++request.current
+    setLoading(true);setError('');setRetry(null);setAddError('')
+    const params = new URLSearchParams({catalog:'1',offset:String(offset),limit:'24'})
+    if (filters.q.trim()) params.set('q',filters.q.trim())
+    if (filters.kind) params.set('kind',filters.kind)
+    if (filters.source) params.set('source',filters.source)
+    try {
+      const page = await api<CatalogPage>('/api/boards?'+params.toString(),undefined,account)
+      if (sequence!==request.current) return
+      setResult(previous=>replace||!previous ? page : {...page,items:[...previous.items,...page.items],offset:previous.offset})
+    } catch (caught) {
+      if (sequence!==request.current) return
+      setError(noticeMessage(locale,caught,words.loadError))
+      setRetry(()=>()=>void load(offset,replace,filters))
+    } finally { if (sequence===request.current) setLoading(false) }
+  }
+  useEffect(()=>{
+    void load(0,true,{q:'',kind:'',source:''})
+    return ()=>{request.current++}
+  },[])
+
+  function search(event:FormEvent) {
+    event.preventDefault()
+    const next = query.trim()
+    setSubmitted(next)
+    void load(0,true,{q:next,kind,source})
+  }
+  function chooseKind(next:string) {
+    setKind(next)
+    void load(0,true,{q:submitted,kind:next,source})
+  }
+  function chooseSource(next:string) {
+    const clean = next==='all' ? '' : next
+    setSource(clean)
+    void load(0,true,{q:submitted,kind,source:clean})
+  }
+  async function add(item:CatalogItem) {
+    if (adding||busy) return
+    setAdding(item.id);setAddError('')
+    const ok = await onAdd(item.id)
+    if (!ok) setAddError(words.saveError)
+    setAdding('')
+  }
+  const kindOptions = result?.kinds?.length ? ['all',...result.kinds] : ['all','component','site','inspiration','project']
+  const sourceOptions = ['all',...(result?.sources||['glass','project','community','inspiration','21st','motionsites'])]
+
+  return <Dialog title={words.searchResources} wide onClose={onClose}>
+    <div className="pb-catalog">
+      <form className="pb-catalog-search" role="search" onSubmit={search}>
+        <GlassInput value={query} onValueChange={setQuery} start={<Icon name="search" size={17}/>} size="sm"
+          placeholder={words.searchPlaceholder} aria-label={words.searchPlaceholder} clearLabel={words.clearFilters}
+          className="pb-search-input" optics={{shadow:.5,shadowOffset:.68,shadowSoftness:2.5}}/>
+        <button type="submit" className="sn-button sn-primary" disabled={loading}>{words.search}</button>
+      </form>
+      <div className="pb-catalog-filters">
+        <BoardTabs className="pb-filter-strip" label={words.kindAll} value={kind}
+          options={kindOptions.map(key=>({id:key==='all'?'':key,name:key==='all'?words.kindAll:kindLabel(words,key)}))}
+          onChange={chooseKind}/>
+        <SwanSelect className="pb-select" aria-label={words.sourceAll} value={source||'all'} onValueChange={chooseSource}>
+          {sourceOptions.map(key=><option key={key} value={key}>{key==='all'?words.sourceAll:key}</option>)}
+        </SwanSelect>
+      </div>
+      {error && <div className="pb-inline-error" role="alert"><span>{error}</span>{retry&&<button type="button" onClick={retry}>{words.retry}</button>}</div>}
+      {addError && <p className="pb-inline-error" role="alert">{addError}</p>}
+      <div className="pb-catalog-summary" aria-live="polite">
+        <span>{result ? result.total : '—'} {words.results}</span>
+        <span>{detail.counts.items}/{maxItems} {words.itemsCount}</span>
+      </div>
+      <div className="pb-catalog-results" aria-busy={loading}>
+        {!result&&loading&&<div className="pb-state" role="status"><span className="pb-spinner" aria-hidden/><p>{words.loading}</p></div>}
+        {result?.items.map(item=>{
+          const added = present.has(item.id)
+          const disabled = added || item.status==='unavailable' || !!adding || !!busy || detail.counts.items>=maxItems
+          return <article className="pb-catalog-row" key={item.id}>
+            <BoardPreview item={item} locale={locale}/>
+            <div className="pb-catalog-item" data-added={added||undefined}>
+              <div className="pb-catalog-copy">
+                <a href={localizedPath(item.path||'/',locale)} target="_blank" rel="noopener">{item.title}<Icon name="out" size={13}/></a>
+                <p>{[item.author,kindLabel(words,item.kind),item.category||item.source].filter(Boolean).join(' · ')}</p>
+              </div>
+              <StatusPill status={item.status} locale={locale}/>
+              <button type="button" className="sn-button" disabled={disabled} onClick={()=>void add(item)}>
+                <Icon name={added?'check':'new'} size={15}/>
+                {added?words.added:adding===item.id?words.adding:words.add}
+              </button>
+            </div>
+          </article>
+        })}
+        {result&&!result.items.length&&!loading&&<div className="pb-empty-inline"><p>{words.noResults}</p></div>}
+      </div>
+      <footer className="pb-dialog-footer">
+        {result?.hasMore&&<button type="button" className="sn-button" disabled={loading} onClick={()=>void load(result.items.length,false)}>{loading?words.loading:words.loadMore}</button>}
+        <button type="button" className="sn-button" onClick={onClose}>{words.close}</button>
+      </footer>
+    </div>
+  </Dialog>
+}

@@ -1,0 +1,202 @@
+.home-stage { padding-block:96px 56px }
+.home-watch {
+  --d:.9s;
+  --rise:8px;
+  position:relative;
+  display:inline-flex;
+  flex:none;
+  align-items:center;
+  gap:.5rem;
+  margin:clamp(10px,2.6svh,24px) auto -24px;
+  min-height:44px;
+  padding-inline:.75rem;
+  border-radius:999px;
+  font-size:var(--text-body-sm);
+  color:var(--muted-foreground);
+  font-weight:500;
+  cursor:pointer;
+  transition:color 160ms;
+}
+.home-watch span {
+  font-size:var(--text-ui);
+  font-weight:400;
+  font-variant-numeric:tabular-nums;
+}
+.home-watch svg { width:1.125rem; height:1.125rem }
+.home-watch:hover, .home-watch:focus-visible { color:var(--foreground) }
+@media (max-height:520px) { .home-watch { margin-block:4px -14px } }
+
+/* Reserve space for the controls even in landscape. The film keeps its native aspect ratio. */
+.home-screening {
+  --inset:clamp(.5rem,1.5vw,.875rem);
+  width:min(70rem,calc(100vw - 1.5rem),calc((100dvh - 9.5rem) * 16 / 9 + 2 * var(--inset)));
+  padding:0 var(--inset);
+  gap:0;
+  border-radius:calc(1rem + var(--inset));
+}
+.screening-heading, .screening-actions {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.75rem;
+  height:3.75rem;
+  padding-inline:.625rem;
+  font-size:var(--text-body-sm);
+}
+.screening-heading h2 {
+  font-size:var(--text-body);
+  padding:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.screening-heading button {
+  width:2.375rem;
+  height:2.375rem;
+  padding:0;
+  margin-right:-.5rem;
+  flex:none;
+}
+.screening-frame {
+  position:relative;
+  width:100%;
+  aspect-ratio:16/9;
+  overflow:hidden;
+  border-radius:1rem;
+  background:var(--muted);
+}
+.screening-frame video { display:block; width:100%; height:100% }
+.screening-frame [role="alert"] {
+  display:grid;
+  height:100%;
+  align-content:center;
+  justify-items:center;
+  padding:1rem;
+  gap:.75rem;
+  font-size:var(--text-body-sm);
+  text-align:center;
+}
+.screening-frame a { text-decoration:underline; text-underline-offset:.25em }
+.screening-actions a, .screening-chapters {
+  display:flex;
+  align-items:center;
+  gap:.375rem;
+  min-height:44px;
+}
+.screening-actions a { font-weight:600; flex:none }
+.screening-chapters { position:relative; min-width:0; color:var(--muted-foreground) }
+.screening-chapters span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.screening-chapters svg { flex:none }
+.screening-chapters.swan-choice { background:transparent; border:0; box-shadow:none; padding:0; color:var(--muted-foreground); font:inherit }
+.screening-chapters:focus-within { outline:2px solid var(--brand); outline-offset:1px; border-radius:.375rem }
+.screening-chapters.swan-choice:hover, .screening-actions a:hover { color:var(--brand) }
+@media (max-height:520px), (max-width:480px) {
+  .home-screening { width:min(calc(100vw - 1.25rem),calc((100dvh - 8rem) * 16 / 9 + 2 * var(--inset))) }
+  .screening-heading, .screening-actions { height:3rem; padding-inline:.5rem }
+  .screening-heading button { margin-right:-.25rem }
+  .screening-actions { font-size:var(--text-ui) }
+}
+.home-swan {
+  position:relative;
+  flex:none;
+  width:min(54vw,32svh,320px);
+  margin-bottom:clamp(15px,2.8svh,30px);
+  pointer-events:none;
+  user-select:none;
+}
+.home-swan .swan-flight {
+  position:absolute;
+  left:-31.25%; top:-53.125%;
+  width:162.5%; height:164.0625%; max-width:none;
+}
+@media (max-width:639px) {
+  .home-swan { width:min(54vw,26svh,224px) }
+}
+@media (max-height:760px) {
+  .home-stage { padding-block:84px 34px }
+  .home-swan { width:min(48vw,24svh,170px); margin-bottom:14px }
+  .home-stage p { margin-top:16px }
+  .home-slide { margin-top:28px }
+}
+@media (max-height:520px) {
+  .home-stage { padding-block:74px 20px }
+  .home-swan { width:min(22svh,112px); margin-bottom:8px }
+  .home-stage p { margin-top:8px }
+  .home-slide { margin-top:16px }
+}
+
+/* Keep the two parts of the headline together when the title breaks on phones. */
+.home-hero h1 { max-width:100% }
+.home-hero h1 .enter > span { white-space:nowrap }
+@media (min-width:640px) {
+  html:is(:lang(en),:lang(tr)) .home-hero h1 { font-size:clamp(36px,6.65vw,98px) }
+}
+@media (max-width:639px) {
+  .home-hero h1 .enter > span { display:block }
+  .home-hero h1 { font-size:min(46px,11.8vw) }
+  html:is(:lang(en),:lang(tr),:lang(ko),:lang(ja)) .home-hero h1 { font-size:min(46px,10.4vw) }
+  .home-hero p { max-width:23em }
+}
+@media (max-width:379px) {
+  .home-slide [role="slider"] { font-size:var(--text-lead) }
+}
+/* On short landscape screens keep the swan, slider and film within the first view. */
+@media (orientation:landscape) and (max-height:450px) and (min-width:540px) {
+  .home-stage { padding-block:70px 14px }
+  .home-swan { width:clamp(58px,19svh,82px); margin-bottom:4px }
+  .home-hero h1, html:lang(en) .home-hero h1, html:lang(tr) .home-hero h1,
+  html:is(:lang(zh),:lang(ja),:lang(ko)) .home-hero h1 .enter { font-size:min(6.2vw,10svh) }
+  .home-hero h1 .enter > span { display:inline-block }
+  .home-stage p { max-width:none; margin-top:4px; font-size:var(--text-body) }
+  .home-slide { margin-top:12px }
+}
+@media (orientation:landscape) and (max-height:348px) and (min-width:540px) {
+  .home-stage p { display:none }
+}
+
+/* Reserve the editorial strip while its bundle loads off the critical path. */
+.home-edit-slot { position:relative }
+.home-edit-pending {
+  padding:clamp(35px,5.5vw,78px) clamp(18px,4vw,55px);
+  pointer-events:none;
+}
+.home-edit-pending .ed-top {
+  display:flex; align-items:center; justify-content:space-between; gap:22px 30px;
+  flex-wrap:wrap; margin-bottom:30px;
+}
+.home-edit-pending .ed-top>div { min-width:0; max-width:780px; flex:1 1 390px }
+.home-edit-pending .sw-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:30px 18px }
+.home-edit-pending .sw-card { position:relative; min-width:0 }
+.home-edit-pending .sw-cover { overflow:hidden; aspect-ratio:1.6; border-radius:17px }
+.home-edit-pending .sw-caption {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 3px 0;
+}
+.home-edit-pending .sw-caption>div { flex:1; min-width:0 }
+.home-edit-skel { display:block; border-radius:7px }
+.home-edit-label { width:76px; height:12px; margin-bottom:11px }
+.home-edit-heading { width:min(82%,420px); height:42px }
+.home-edit-all { width:80px; height:38px; border-radius:999px }
+.home-edit-cover, .home-edit-skel {
+  background:linear-gradient(100deg,color-mix(in srgb,var(--foreground) 5%,var(--background)) 20%,color-mix(in srgb,var(--foreground) 10%,var(--background)) 38%,color-mix(in srgb,var(--foreground) 5%,var(--background)) 56%);
+  background-size:220% 100%;
+  animation:home-edit-shimmer 1.8s linear infinite;
+}
+.home-edit-title { width:72%; height:18px; margin:2px 0 7px }
+.home-edit-meta { width:48%; height:12px }
+.home-edit-save { width:28px; height:28px; border-radius:50% }
+@keyframes home-edit-shimmer { from { background-position:100% 0 } to { background-position:-120% 0 } }
+@media (max-width:740px) {
+  .home-edit-pending .sw-grid { grid-template-columns:minmax(0,1fr); gap:22px }
+  .home-edit-pending .sw-card { max-width:490px; width:100%; margin-inline:auto }
+  .home-edit-pending .ed-top { max-width:490px; margin:0 auto 15px; gap:6px }
+  .home-edit-pending .home-edit-heading { height:31px }
+  .home-edit-pending .sw-caption { padding-top:9px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .home-edit-cover, .home-edit-skel { animation:none; background:color-mix(in srgb,var(--foreground) 6%,var(--background)) }
+}
+
+/* The headline is the largest-content paint. Keep its entrance immediate so a
+   completed blur animation never holds back LCP; the swan, copy and glass
+   control still carry the staged entrance. */
+html:not([data-entered]) .home-hero h1 .enter { animation:none }

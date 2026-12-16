@@ -1,0 +1,24 @@
+{
+  "name": "@swan-ui/ai-cli",
+  "version": "0.1.0",
+  "description": "Local-first CLI for Swan UI AI handoff, component search and attribution-preserving source export",
+  "type": "module",
+  "bin": {
+    "swan-ai": "./bin/swan-ai.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/core.test.mjs test/apply.test.mjs test/cli-copy.test.mjs",
+    "pack:check": "npm pack --dry-run"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "private": true
+}

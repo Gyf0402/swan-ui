@@ -1,0 +1,165 @@
+{
+  "name": "swan-ui-ai",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "1.0.0",
+  "publisher": "swan-ui",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.88.0"
+  },
+  "categories": [
+    "Other",
+    "Snippets"
+  ],
+  "keywords": [
+    "swan-ui",
+    "liquid-glass",
+    "ui-components",
+    "ai-handoff",
+    "codex",
+    "claude",
+    "cursor"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onCommand:swanUi.search",
+    "onCommand:swanUi.doctor",
+    "onCommand:swanUi.openLibrary",
+    "onCommand:swanUi.exportLibrary",
+    "onCommand:swanUi.importLibrary",
+    "onCommand:swanUi.clearLibrary",
+    "onCommand:swanUi.copyPrompt",
+    "onCommand:swanUi.insertGuide"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "swanUi.search",
+        "title": "%command.search%",
+        "category": "Swan UI",
+        "icon": "$(search)"
+      },
+      {
+        "command": "swanUi.copyPrompt",
+        "title": "%command.copyPrompt%",
+        "category": "Swan UI",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "swanUi.insertGuide",
+        "title": "%command.insertGuide%",
+        "category": "Swan UI",
+        "icon": "$(markdown)"
+      },
+      {
+        "command": "swanUi.openLibrary",
+        "title": "%command.openLibrary%",
+        "category": "Swan UI",
+        "icon": "$(library)"
+      },
+      {
+        "command": "swanUi.doctor",
+        "title": "%command.doctor%",
+        "category": "Swan UI",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "swanUi.exportLibrary",
+        "title": "%command.exportLibrary%",
+        "category": "Swan UI",
+        "icon": "$(export)"
+      },
+      {
+        "command": "swanUi.importLibrary",
+        "title": "%command.importLibrary%",
+        "category": "Swan UI",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "swanUi.clearLibrary",
+        "title": "%command.clearLibrary%",
+        "category": "Swan UI",
+        "icon": "$(trash)"
+      }
+    ],
+    "configuration": {
+      "title": "%config.title%",
+      "properties": {
+        "swanUi.apiUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "markdownDescription": "%config.apiUrl%"
+        },
+        "swanUi.defaultTarget": {
+          "type": "string",
+          "default": "codex",
+          "enum": [
+            "codex",
+            "claude",
+            "cursor",
+            "replit",
+            "lovable",
+            "bolt",
+            "v0"
+          ],
+          "enumDescriptions": [
+            "%target.codex%",
+            "%target.claude%",
+            "%target.cursor%",
+            "%target.replit%",
+            "%target.lovable%",
+            "%target.bolt%",
+            "%target.v0%"
+          ],
+          "scope": "window",
+          "description": "%config.defaultTarget%"
+        },
+        "swanUi.locale": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "zh",
+            "en",
+            "ko",
+            "ja",
+            "tr"
+          ],
+          "enumDescriptions": [
+            "%locale.auto%",
+            "%locale.zh%",
+            "%locale.en%",
+            "%locale.ko%",
+            "%locale.ja%",
+            "%locale.tr%"
+          ],
+          "scope": "window",
+          "description": "%config.locale%"
+        },
+        "swanUi.requestTimeout": {
+          "type": "number",
+          "default": 8000,
+          "minimum": 1500,
+          "maximum": 30000,
+          "scope": "window",
+          "description": "%config.requestTimeout%"
+        },
+        "swanUi.maxResults": {
+          "type": "number",
+          "default": 12,
+          "minimum": 1,
+          "maximum": 30,
+          "scope": "window",
+          "description": "%config.maxResults%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "build:vsix": "python build-vsix.py",
+    "verify:vsix": "python verify-vsix.py"
+  }
+}

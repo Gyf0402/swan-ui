@@ -1,0 +1,168 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Locale } from '../i18n'
+import { api, ApiIssue } from './model'
+import { Icon } from './controls'
+import { labWords } from './lab-words'
+import './lab-frame.css'
+
+type Failure='syntax'|'runtime'|'budget'|'empty'|'module'|'unsafe'|'dynamic'|'large'|'failed'|'remote'
+export type SourceIssue={kind:Failure;file?:string;line?:number;column?:number;message?:string}
+type Bundle={issue:SourceIssue}|{prefix:string;suffix:string;token:string;runtimeId:string;runtime?:string}
+type Frame={token:string;html:string;generation:number}
+type Props={
+  title:string; locale:Locale; account?:string; item?:string; code:string
+  start?:boolean; cover?:string|null; capture?:(png:string,automatic:boolean)=>void
+  propose?:boolean; onRun?:(running:boolean)=>void
+  locate?:(issue:SourceIssue)=>void; disabled?:boolean
+}
+const kinds=new Set(['syntax','runtime','budget','empty','module','unsafe','dynamic','large','failed','remote'])
+
+export function LiveFrame({locale,title,cover,code,account,item,start=true,capture,propose,onRun,locate,disabled}:Props){
+  const text=labWords(locale)
+  const [run,toggle]=useState(start)
+  const [epoch,retry]=useState(0)
+  const [frame,display]=useState<Frame>()
+  const [stage,phase]=useState<'idle'|'loading'|'ready'|'error'>('idle')
+  const [failure,fail]=useState<SourceIssue>()
+  const [hint,tell]=useState('')
+  const [snapping,hold]=useState(false)
+  const changed=useRef(0)
+  const ref=useRef<HTMLIFrameElement>(null)
+  const kit=useRef<{id:string;content:string}|undefined>(undefined)
+  const snap=useRef<number|undefined>(undefined)
+  const automatic=useRef(false)
+  const captureCode=useRef('')
+  const currentCode=useRef(code)
+  useLayoutEffect(()=>{currentCode.current=code},[code])
+  const onCover=useRef(capture)
+  useLayoutEffect(()=>{onCover.current=capture},[capture])
+  const editing=!!locate
+  const busy=stage==='loading'
+  const ready=stage==='ready'&&!!frame
+  const mount=useRef(0)
+  function switchRun(next:boolean){toggle(next);onRun?.(next)}
+  const restart=()=>{switchRun(true);retry(v=>v+1)}
+
+  useEffect(()=>{
+    if(!editing)return
+    const key=(e:KeyboardEvent)=>{
+      if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='Enter'&&!disabled&&!e.isComposing&&!e.defaultPrevented&&!document.querySelector('dialog[open]')){
+        e.preventDefault();restart()
+      }
+    }
+    window.addEventListener('keydown',key)
+    return ()=>window.removeEventListener('keydown',key)
+  },[editing,disabled,onRun])
+
+  useEffect(()=>{
+    const ctrl=new AbortController()
+    captureCode.current=''
+    fail(undefined);tell('');hold(false)
+    if(!run||!code.trim()){
+      display(undefined);phase('idle')
+      return
+    }
+    phase('loading')
+    const generation=++changed.current
+    const later=window.setTimeout(()=>{
+      void api<Bundle>(item?'/api/community?item='+encodeURIComponent(item)+'&preview=1':'/api/studio/preview',
+        item?undefined:{code,format:'code',known:kit.current?.id},account,ctrl.signal).then(result=>{
+        if(ctrl.signal.aborted||generation!==changed.current)return
+        if('issue' in result){
+          display(undefined);phase('error');fail(result.issue);return
+        }
+        if(result.runtime)kit.current={id:result.runtimeId,content:result.runtime}
+        if(!kit.current||kit.current.id!==result.runtimeId||!result.prefix||!result.suffix)throw Error()
+        mount.current=0
+        display({token:result.token,html:result.prefix+kit.current.content+result.suffix,generation})
+      }).catch(error=>{
+        if(ctrl.signal.aborted||generation!==changed.current)return
+        display(undefined);phase('error')
+        fail({kind:'failed',message:error instanceof ApiIssue&&locale==='zh'?error.message:''})
+      })
+    },editing?420:0)
+    return ()=>{window.clearTimeout(later);window.clearTimeout(snap.current);snap.current=undefined;ctrl.abort()}
+  },[code,item,account,epoch,run,editing,locale])
+
+  useLayoutEffect(()=>{
+    if(!frame||!run)return
+    const timeout=window.setTimeout(()=>{
+      if(frame.generation!==changed.current)return
+      fail({kind:'budget'});phase('error');display(undefined)
+    },12000)
+    function receive(event:MessageEvent){
+      const info=event.data
+      if(frame?.generation!==changed.current||event.origin!=='null'||event.source!==ref.current?.contentWindow||!info||
+        info.channel!=='swan-studio'||info.token!==frame?.token)return
+      if(info.type==='ready'){
+        window.clearTimeout(timeout);phase('ready')
+      }
+      if(info.type==='issue'){
+        const issue:SourceIssue={
+          kind:kinds.has(info.kind)?info.kind:'runtime',
+          message:typeof info.message==='string'?info.message.slice(0,240):'',
+          file:typeof info.file==='string'?info.file.slice(0,150):'',
+          line:Number.isSafeInteger(info.line)&&info.line>0?Math.min(info.line,96000):1,
+        }
+        fail(issue);phase('error');display(undefined)
+      }
+      if(info.type==='cover'&&onCover.current&&snap.current!==undefined){
+        window.clearTimeout(snap.current);snap.current=undefined;hold(false)
+        if(captureCode.current===currentCode.current&&typeof info.png==='string'&&info.png.length<3500000&&
+          /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(info.png)){
+          onCover.current(info.png,automatic.current);tell(automatic.current?'':text.captured)
+        }else tell(text.captureFailed)
+      }
+    }
+    window.addEventListener('message',receive)
+    return ()=>{window.clearTimeout(timeout);window.removeEventListener('message',receive)}
+  },[frame,run,text.captured,text.captureFailed])
+
+  function take(auto=false){
+    if(!ready||frame.generation!==changed.current||!ref.current||snap.current!==undefined)return
+    automatic.current=auto;captureCode.current=code;hold(true);tell('')
+    snap.current=window.setTimeout(()=>{snap.current=undefined;hold(false);tell(text.captureFailed)},4900)
+    ref.current.contentWindow?.postMessage({channel:'swan-capture',token:frame.token},'*')
+  }
+  useEffect(()=>{
+    if(!propose||!ready||disabled||!run)return
+    const timer=window.setTimeout(()=>take(true),550)
+    return ()=>window.clearTimeout(timer)
+  },[propose,ready,frame,run,disabled])
+  return <section className="wl-live" aria-label={text.live} data-edit={editing||undefined}>
+    <div className="wl-toolbar">
+      <span role="status" className="wl-state" data-stage={run?stage:'idle'}>
+        <Icon name={failure?'feedback':'albums'} size={16}/>{!run?text.paused:failure?text[failure.kind]:busy?text.compile:text.live}
+      </span>
+      <div>
+        {capture&&ready&&<button type="button" className="wl-capture" aria-label={text.capture} data-swan-hint={text.capture}
+          disabled={disabled||snapping} onClick={()=>take()}>
+          <Icon name="works" size={15}/><span>{text.capture}</span>
+        </button>}
+        {run&&<button type="button" className="wl-icon" aria-label={text.restart} data-swan-hint={text.restart} disabled={disabled} onClick={restart}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6"/></svg>
+        </button>}
+        <button type="button" className="wl-toggle" onClick={()=>switchRun(!run)} aria-label={run?(editing?text.pause:text.stop):text.run}
+          disabled={disabled} data-swan-hint={run?(editing?text.pause:text.stop):text.run}>
+          <Icon name={run?'pause':'play'} size={16}/><span>{run?(editing?text.pause:text.stop):text.run}</span>
+        </button>
+      </div>
+    </div>
+    <div className="wl-viewport" aria-busy={busy}>
+      {!frame&&cover&&<img src={cover} alt={title} className="uc-art" loading="lazy"/>}
+      {frame&&run&&<iframe ref={ref} key={frame.token} title={title||text.live} referrerPolicy="no-referrer"
+        sandbox="allow-scripts" srcDoc={frame.html} onLoad={()=>{
+          // Navigating the preview loses our restricted document.
+          if(++mount.current>1){display(undefined);fail({kind:'unsafe'});phase('error')}
+        }}/>}
+      {run&&failure?<div role="alert" className="wl-diagnostic">
+        <b>{text[failure.kind]}</b>
+        {failure.message&&<p dir="auto">{failure.message}</p>}
+        {failure.file&&<code>{failure.file} · {text.location} {failure.line||1}</code>}
+        {locate&&failure.file&&<button type="button" onClick={()=>locate(failure)}>{text.jump} <Icon name="forward" size={15}/></button>}
+      </div>:!run&&!cover?<div className="wl-restart">{text.paused}</div>
+      :busy&&!frame?<div className="wl-restart">{text.compile}</div>:null}
+    </div>
+    {hint&&<div className="wl-message" role="status">{hint}</div>}
+  </section>
+}

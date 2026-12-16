@@ -1,0 +1,35 @@
+.oe-report{padding:var(--ops-inset);container:oe / inline-size}
+.oe-report>header,.oe-report h2,.oe-summary>div,.oe-bars>div>div{display:flex;align-items:center;gap:12px}
+.oe-report>header{flex-wrap:wrap}
+.oe-report>header>div:first-child{margin-right:auto}
+.oe-report h2 span,.oe-bars small,.oe-report footer{font-size:12px;font-weight:440;letter-spacing:0;color:var(--ops-muted)}
+.oe-report header button:last-child svg{transform:rotate(180deg)}
+.oe-body{display:grid;align-items:center;grid-template-columns:minmax(200px,25%) minmax(0,1fr);gap:clamp(24px,5cqi,90px);padding-block:24px}
+.oe-summary{background:var(--ops-bg);border:1px solid var(--ops-border);border-radius:14px;padding:20px}
+.oe-summary>div{font-size:13px;color:var(--ops-muted);gap:7px}
+.oe-summary>strong{font-size:clamp(28px,3.4cqi,40px);line-height:1.2;display:block;letter-spacing:-.045em;margin:4px 0 17px}
+.oe-summary>div+div{margin-top:8px}
+.oe-summary b,.oe-bars b{color:var(--ops-ink);font-weight:550}
+.oe-summary b{margin-left:auto}
+.oe-summary i{width:8px;aspect-ratio:1;border-radius:50%;flex:none}
+.oe-report [data-color="0"]{background:var(--ops-line)}
+.oe-report [data-color="1"]{background:var(--ops-sky)}
+.oe-report [data-color="2"]{background:var(--ops-ocean)}
+.oe-report [data-color="3"]{background:var(--ops-previous)}
+.oe-bars>div{display:grid;grid-template-columns:80px minmax(0,1fr) 67px 58px;gap:11px;align-items:center;min-height:36px;font-size:13px}
+.oe-bars>div>div{gap:0;height:12px;border-radius:6px;overflow:clip;background:var(--ops-bg)}
+.oe-bars>div i{display:block;height:inherit}
+.oe-bars>div i+i{box-shadow:inset 1px 0 var(--ops-surface)}
+.oe-bars span{text-align:right}
+.oe-bars span:last-child{color:var(--ops-muted)}
+.oe-bars small{display:block;text-align:right;margin-top:9px}
+.oe-report footer{padding-top:16px;border-top:1px solid var(--ops-border);line-height:1.7}
+.oe-empty{text-align:center;padding:40px}
+@container oe (max-width:690px){
+ .oe-body{grid-template-columns:minmax(0,1fr);gap:16px;padding-block:17px}
+ .oe-report>header>div:first-child{flex:1 0 100%}
+ .oe-bars>div{grid-template-columns:66px minmax(0,1fr) 49px 48px;gap:5px;font-size:12px}
+ .oe-summary{padding:15px}
+ .oe-summary>strong{font-size:29px}
+}
+@media(prefers-reduced-motion:no-preference){.oe-bars i{transition:width .4s cubic-bezier(.2,.85,.2,1)}}

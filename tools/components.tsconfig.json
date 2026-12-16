@@ -1,0 +1,16 @@
+{
+  "extends": "../liquid-glass/tsconfig.json",
+  "include": ["../components/*/src/**/*.tsx", "../components/*/src/**/*.ts", "./component-styles.d.ts"],
+  "compilerOptions": {
+    "types": [],
+    "allowJs": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "react": ["../liquid-glass/node_modules/@types/react/index.d.ts"],
+      "react/*": ["../liquid-glass/node_modules/@types/react/*"],
+      "react-dom": ["../liquid-glass/node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/*": ["../liquid-glass/node_modules/@types/react-dom/*"],
+      "*": ["../prototype/node_modules/*"]
+    }
+  }
+}

@@ -1,0 +1,146 @@
+@custom-variant dark (&:where(.dark, .dark *));
+@keyframes shimmer2 { from { background-position: 0 0 } to { background-position: -200% 0 } }
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: white;
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--ring);
+  --color-chart-1: #2563eb;
+  --color-chart-2: #06b6d4;
+  --color-chart-3: #10b981;
+  --color-chart-4: #eab308;
+  --color-chart-5: #f97316;
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-rank-1: #e2ad36;
+  --color-rank-2: #96a2b7;
+  --color-rank-3: #c7844d;
+}
+@layer base {
+  :root {
+    --background: #fff;
+    --foreground: #18181b;
+    --card: #fff;
+    --primary: #18181b;
+    --primary-foreground: #fafafa;
+    --secondary: #f0f0f2;
+    --muted: #f4f4f5;
+    --muted-foreground: #71717a;
+    --destructive: #dc2626;
+    --border: #e4e4e7;
+    --ring: #a1a1aa;
+    --sidebar: #fafafa;
+    --sidebar-foreground: #18181b;
+    --sidebar-primary: #18181b;
+    --sidebar-primary-foreground: #fafafa;
+    --sidebar-accent: #f0f0f2;
+    --sidebar-accent-foreground: #18181b;
+    --sidebar-border: #e4e4e7;
+    --sidebar-ring: #a1a1aa;
+    --radius: .625rem;
+    font-family: system-ui, sans-serif;
+    color: var(--foreground);
+  }
+  *, ::before, ::after { border-color: var(--border) }
+  button, [role=button] { cursor: pointer }
+  button:disabled { cursor: default }
+  body { margin: 0 }
+  html[data-tile] { overflow: hidden; scrollbar-width: none }
+  #stage { min-height: 100dvh; display: flex; justify-content: safe center; align-items: safe center; flex-wrap: wrap; gap: 12px }
+  #stage[data-wide] { display: block; background: var(--background); isolation:isolate }
+  #stage[data-surface=night] { background:#161824; color:#e6e8ee }
+  #stage[data-surface=soft] { background:#e4e7ee }
+  #stage:is([data-surface=soft],[data-surface=night]):not([data-wide]) > :only-child:not(svg,canvas,video) { max-width:86vw }
+  #stage[data-fill] { position:relative; height:100dvh; isolation:isolate }
+  #stage[data-fill] > :is(div,section,main,video,canvas):only-child { min-height:100%; min-width:100% }
+  #stage[data-art] > :is(div,article,section,canvas,svg):only-child { width:min(84vw,108dvh); max-height:94dvh; color:var(--foreground) }
+  #stage[data-art] { --text:var(--foreground); --line:#31313a; --paper:#f8f9fb }
+  #stage[data-type] { font-size:clamp(20px,4vw,44px); letter-spacing:-.025em; font-weight:600 }
+  #stage:has(> :only-child[style*="z-index: -"]) { isolation:isolate }
+  #stage[data-family=loading] > :where(span,div,svg):not(.sr-only) {
+    width: clamp(48px,12vmin,86px);
+    height: clamp(48px,12vmin,86px);
+    color: var(--foreground)
+  }
+  #stage[data-family=waveform] > div { width:min(80vw,660px); height:116px }
+  #stage[data-family=skeleton] {
+    --muted:#d8dce5; --secondary:#e3e8f2; --accent:#dbe1eb;
+    --color-muted:#d8dce5; --color-secondary:#e3e8f2; --color-accent:#dbe1eb;
+    background-color:#fff; padding:clamp(16px,5vw,40px)
+  }
+  #stage[data-family=skeleton] [data-slot=skeleton] { background-color:var(--muted) }
+  #stage[data-family=glass] {
+    color:#f9fbff; padding:32px;
+    background:radial-gradient(ellipse 82% 60% at 20% 100%,#deb9d8,transparent 76%),
+      radial-gradient(ellipse 65% 85% at 86% 3%,#52dfda88,transparent 84%),
+      linear-gradient(137deg,#10192c 21%,#2c59ab 55%,#996cb2 93%);
+    --foreground:#f9fbff; --muted-foreground:#d5dcea
+  }
+  #stage[data-wide] > :only-child { width: 100% }
+  #stage[data-wide] > :is(video,canvas):only-child { height: 100dvh !important; object-fit: cover }
+  html[data-tile] #stage > [class~="min-h-[400px]"] { min-height: 100dvh !important }
+  #stage > * { min-width: 0 }
+  /* Some registry canvases rely on a host stylesheet. Give ResizeObserver
+     an independent CSS size so its own backing-store resize cannot collapse it. */
+  #stage > div:has(> .mizu-canvas-drag) {
+    width: min(86vw, 640px);
+    padding: clamp(16px, 4vw, 32px);
+    border-radius: 24px;
+    background: #181818;
+    --mizu-paper: #f4f0e8;
+    --mizu-line-bright: #7b756f;
+    --mizu-accent: #ff663c;
+  }
+  #stage .mizu-canvas-drag {
+    width: 100%; height: clamp(104px, 34dvh, 224px);
+    display: block; touch-action: none; cursor: ew-resize;
+  }
+  #stage .mizu-slider-input { display:block; accent-color: var(--mizu-accent,#ff663c); cursor:pointer }
+  #stage img { max-width: 100% }
+  /* Finish the published opening gesture before capturing a card. */
+  html[data-tile] .vda-enter { animation-delay: -2s !important }
+  /* The registry omits hour-dial-stats.css. Keep the author's SVG, time
+     scale and keyboard/drag behavior. These styles apply to sample data only. */
+  .swan-hour { width:min(90vw,98dvh,440px); --hd-face-1:#fff;--hd-face-2:#eceff3;font-size:12px;color:#202634 }
+  .swan-hour .hd__days,.swan-hour .hd__legend {display:flex;justify-content:center;gap:7px;flex-wrap:wrap}
+  .swan-hour .hd__day {padding:6px 7px;border-radius:9px}
+  .swan-hour .hd__day[aria-checked=true] {background:#202634;color:white}
+  .swan-hour .hd__dial {position:relative;max-width:min(91vw,68dvh);margin:auto;touch-action:none}
+  .swan-hour .hd__svg {width:100%;height:auto}
+  .swan-hour .hd__night {fill:none;stroke:#808ea9;stroke-width:3}
+  .swan-hour .hd__wash {fill:#e1eafd}
+  .swan-hour .hd__tick {stroke:#68738b}
+  .swan-hour .hd__hour {font-size:13px;fill:#202634;text-anchor:middle}
+  .swan-hour .hd__bar {fill:#4b77d6;stroke:#4b77d6;stroke-width:4;stroke-linecap:round}
+  .swan-hour .hd__sun {fill:#e3a337}
+  .swan-hour .hd__hand {fill:#ff5c3c;stroke:#ff5c3c;stroke-width:2}
+  .swan-hour .hd__hub {fill:#fff}
+  .swan-hour .hd__read {display:grid;place-items:center;position:absolute;inset:0;margin:auto;height:max-content;pointer-events:none}
+  .swan-hour .hd__time {font-variant-numeric:tabular-nums;font-size:1.25em}
+  .swan-hour .hd__val {font-weight:700;font-size:1.6em}
+  .swan-hour .hd__peak {text-align:center;margin-top:5px}
+  .swan-hour .hd__sr {position:absolute;clip-path:inset(50%);overflow:hidden;height:1px;width:1px}
+  ::-webkit-scrollbar { width: 6px; height: 6px }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px }
+}

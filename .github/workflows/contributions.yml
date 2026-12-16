@@ -1,0 +1,99 @@
+name: Swan UI checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: swan-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  collaboration:
+    name: PR coordination
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      # Only this job reads PR metadata. Use files from the reviewed base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node --test tools/pull-request.test.mjs
+      - if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/pull-request.mjs
+
+  contribution:
+    name: Content and components
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node tools/repo-check.mjs
+      - run: node tools/community.mjs check
+      - run: node liquid-glass/scripts/upstream.mjs verify
+      - run: node --test tools/repo-check.test.mjs tools/pull-request.test.mjs
+      - run: |
+          python3 -B -X utf8 deploy/pack.py
+          sha256sum --check swan-ui-deploy.zip.sha256
+          python3 -B -X utf8 deploy/release-gate-checks.py archive --zip swan-ui-deploy.zip --checksum swan-ui-deploy.zip.sha256
+
+  website:
+    name: Site build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    env:
+      CI: "true"
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@10.8.1 --ignore-scripts --no-audit --no-fund
+          pnpm --dir liquid-glass install --frozen-lockfile --ignore-scripts
+          npm --prefix prototype ci --ignore-scripts --no-fund --no-audit
+      - name: Compile contributor examples and run unit tests
+        run: |
+          node tools/community.mjs compile
+          pnpm --dir liquid-glass exec tsc --noEmit -p ../tools/components.tsconfig.json
+          node --test tools/*.test.mjs
+          node --test liquid-glass/tests/*.test.mjs
+          npm --prefix integrations/swan-ai-cli test
+          npm --prefix integrations/swan-ai-vscode test
+          npm --prefix prototype test
+      - name: Build and check the public site in memory
+        env:
+          SWAN_PUBLIC_ORIGIN: https://swan.example.com
+        run: |
+          pnpm --dir liquid-glass build
+          pnpm --dir liquid-glass exec tsc --noEmit
+          node liquid-glass/scripts/file-build.mjs
+          NODE_ENV=production node prototype/src/launch-check.mjs
+          python3 -B -X utf8 deploy/release-gate-checks.py static --dir liquid-glass/.output/public --origin "$SWAN_PUBLIC_ORIGIN"

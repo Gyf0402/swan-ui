@@ -1,0 +1,464 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowUp02Icon, CheckmarkCircle02Icon, CopyIcon, RefreshIcon } from '@hugeicons/core-free-icons'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { SwanSelect } from '../controls/choice'
+import { localizedPath, type Locale } from '../i18n'
+import type { Management } from '../ops/management'
+import { Icon } from './controls'
+import { api, ApiIssue, useData } from './model'
+import { Action, fields, shortDate, State, useTask, type Area } from './portal'
+import { Avatar, Dialog } from './preview'
+import { copyFor } from './lex'
+import { words } from './words'
+import { categories, feedbackWords } from './feedback-words'
+import './feedback.css'
+
+type Link={id:string;title:string;path:string}
+type Request={
+  id:string;number?:string;kind:typeof categories[number];title:string;status:'open'|'active'|'replied'|'closed'
+  accepted:boolean;waiting:number|null;created:number;updated:number;revision:number;excerpt:string
+  handler?:string;mine?:boolean;self?:boolean
+}
+type Discussion=Request&{url:string;resource:Link|null;messages:{id:number;staff:number;message:string;sent:number}[]}
+type Results={page:number;total:number;perPage:number;items:Request[];selected:Discussion|null}
+const scopes={waiting:'等待处理',issues:'普通反馈',recommend:'资源推荐',mine:'由我处理',unassigned:'未分配',replied:'已回复',closed:'已结束',all:'全部对话'}
+type Scope=keyof typeof scopes
+type MemberScope='waiting'|'all'|'replied'|'closed'
+const icons={preview:'albums',link:'pin',content:'edit',idea:'star',account:'profile',recommend:'works',other:'feedback'} as const
+const reference=(row:Request)=>row.number||row.id.slice(-8).toUpperCase()
+const overdue=(row:Request)=>row.waiting!=null&&Date.now()-row.waiting>(row.kind==='recommend'?48:24)*3600000
+const feedbackNotice:Record<Locale,string>={
+  zh:'每项反馈都有编号和状态。本站会按实际情况处理，不承诺固定时限。',
+  en:'Each thread has a reference number and status. We handle reports as circumstances allow and do not promise a fixed response deadline.',
+  ko:'각 의견에는 참조 번호와 상태가 있습니다. 상황에 맞춰 처리하며 고정된 처리 기한은 약속하지 않습니다.',
+  ja:'各フィードバックには受付番号と状態があります。状況に応じて対応し、固定の回答期限は約束しません。',
+  tr:'Her bildirimin bir referans numarası ve durumu vardır. Koşullara göre ele alırız ve sabit bir yanıt süresi taahhüt etmeyiz.',
+}
+function useHash(){
+  const [hash,set]=useState(()=>location.hash)
+  useEffect(()=>{
+    const read=()=>set(location.hash)
+    window.addEventListener('hashchange',read)
+    return ()=>window.removeEventListener('hashchange',read)
+  },[])
+  return hash
+}
+function NewRequest({desk,locale,hash}:Area&{hash:string}){
+  const t=feedbackWords(locale),c=copyFor(locale),w=words(locale)
+  const {run,message,busy}=useTask(locale)
+  const [kind,change]=useState<Request['kind']>(hash==='#suggest'?'recommend':hash.includes('=')?'preview':'idea')
+  const [attached,attach]=useState(true)
+  const [length,setLength]=useState(0)
+  const resource=hash.split('=')[1]||''
+  const suggest=kind==='recommend'
+  const ref=useData<{resource:Link|null}>(resource?'/api/feedback?resource='+resource:'')
+  const related=attached&&!suggest&&resource
+  function send(event:FormEvent<HTMLFormElement>){
+    const values=fields(event)
+    void run(async()=>{
+      const result=await api<{id:string}>('/api/feedback',{...values,kind,action:'create',resource:related&&ref.data?.resource?.id||''},desk.user.id)
+      location.replace('#feedback='+result.id)
+    })
+  }
+  return <div className="fb-compose">
+    <form className="sp-panel sp-form fb-form" onSubmit={send}>
+      <a href="#feedback" className="sp-link"><Icon name="back" size={15}/>{t.thread}</a>
+      <label>{t.type}
+        <SwanSelect leading={<Icon name={icons[kind]}/>} aria-label={t.type} value={kind} onValueChange={value=>change(value as Request['kind'])}>
+          {categories.map(k=><option key={k} value={k}>{t[k]}</option>)}
+        </SwanSelect>
+      </label>
+      {related&&(ref.data?.resource?<div className="fb-ref">
+        <Icon name="works"/><bdi>{ref.data.resource.title}</bdi>
+        <button type="button" className="sn-button sn-icon sn-quiet" aria-label={w.cancel} onClick={()=>attach(false)}><Icon name="close"/></button>
+      </div>:ref.data||ref.failed?<p>{t.missing}</p>:<State locale={locale}/>)}
+      <label>{suggest?t.title:t.subject}<input required name="title" maxLength={72} dir="auto" autoComplete="off"/></label>
+      {suggest&&<label>{t.source}<input type="url" name="url" maxLength={650} placeholder="https://" required autoComplete="off"/></label>}
+      <label><span className="fb-label">{suggest?t.note:t.message}<small aria-hidden>{length} / 1200</small></span>
+        <textarea name="message" required rows={5} maxLength={1200} placeholder={suggest?t.why:kind==='idea'?t.ideaHint:t.steps} dir="auto" onChange={event=>setLength(event.currentTarget.value.length)}/></label>
+      <p className="fb-safe"><Icon name="lock" size={15}/>{t.safe}</p>{message}
+      <footer><Action plain disabled={busy} click={()=>location.hash='feedback'}>{w.cancel}</Action>
+        <Action disabled={busy||!!related&&!ref.data&&!ref.failed}>{suggest?t.suggest:t.send}</Action></footer>
+    </form>
+    <aside>
+      <h3><Icon name={suggest?'pin':'feedback'} size={18}/>{suggest?c.suggest:t.new}</h3>
+      {suggest&&<p>{t.review}</p>}<p>{t.private}</p><p>{feedbackNotice[locale]}</p>
+      <a className="sp-link" href="#rights">{c.rights}<Icon name="forward" size={13}/></a>
+    </aside>
+  </div>
+}
+export function MemberFeedback(props:Area){
+  const hash=useHash(),{locale,desk}=props
+  const [drafts]=useState(()=>new Map<string,string>())
+  if(hash==='#suggest'||hash.startsWith('#feedback-new'))return <NewRequest key={hash} hash={hash} {...props}/>
+  return <FeedbackDesk locale={locale} drafts={drafts} account={desk.user.id} member={{name:desk.user.name,photo:desk.access.avatar}}
+    initial={hash.match(/^#feedback=([a-f\d]{20})$/)?.[1]}/>
+}
+export function StaffFeedback(staff:Management){
+  const [drafts]=useState(()=>new Map<string,string>())
+  const hash=useHash().split('/')[2]
+  const filter=Object.hasOwn(scopes,hash)?hash as Scope:'waiting'
+  return <FeedbackDesk locale="zh" drafts={drafts} account={staff.account} staff={staff} start={filter} key={filter}/>
+}
+
+type DeskProps={
+  locale:Locale;account:string;member?:{name:string;photo?:string};initial?:string
+  staff?:Management;start?:Scope;drafts:Map<string,string>
+}
+
+// Measure the actual navigation and heading above this inbox. Their heights
+// differ between the studio, the operator view and translated phone layouts.
+function useInboxHeight(){
+  const frame=useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    const node=frame.current!
+    const measure=()=>{
+      let top=0
+      for(let el:HTMLElement|null=node;el;el=el.offsetParent as HTMLElement|null)top+=el.offsetTop
+      node.style.setProperty('--fb-top',top+'px')
+    }
+    measure()
+    const observer=new ResizeObserver(measure)
+    observer.observe(node)
+    window.addEventListener('resize',measure)
+    return ()=>{observer.disconnect();window.removeEventListener('resize',measure)}
+  },[])
+  return frame
+}
+
+function Status({row,t}:{row:Request;t:ReturnType<typeof feedbackWords>}){
+  return <span className="fb-status" data-state={row.accepted?'accepted':row.status}>
+    {row.accepted?t.accepted:t[row.status]}
+  </span>
+}
+
+function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskProps){
+  const t=feedbackWords(locale),c=copyFor(locale),w=words(locale)
+  const [query,setQuery]=useState('')
+  const [search,setSearch]=useState('')
+  const [page,go]=useState(1)
+  const [scope,filter]=useState<MemberScope>('all')
+  const [picked,choose]=useState('')
+  const item=staff?picked:initial||''
+  const target=useRef<HTMLDivElement>(null)
+  const list=useRef<HTMLDivElement>(null)
+  const frame=useInboxHeight()
+  const base=staff?'/api/admin/feedback':'/api/feedback'
+  const params=new URLSearchParams({scope:start||scope,page:String(page),q:query})
+  const listKey=params.toString()
+  if(item)params.set('item',item)
+  const {data,failed,retry}=useData<Results>(base+'?'+params,staff?.refresh)
+  // Keep list scroll and keyboard focus while a different thread loads.
+  const [cached,remember]=useState<{key:string;rows:Omit<Results,'selected'>}>()
+  useLayoutEffect(()=>{
+    if(data)remember({key:listKey,rows:{page:data.page,total:data.total,perPage:data.perPage,items:data.items}})
+  },[listKey,data])
+  const rows=data||(!failed&&cached?.key===listKey?cached.rows:null)
+  const selected=data?.selected
+  const pages=rows?Math.ceil(rows.total/rows.perPage):0
+  const title=staff?'反馈收件箱':t.thread
+  function select(id=''){
+    if(staff)choose(id)
+    else if(id!==item)location.hash=id?'feedback='+id:'feedback'
+  }
+  function setScope(value:MemberScope){
+    go(1);filter(value);select()
+  }
+  useEffect(()=>{
+    const value=search.trim().replace(/^#(?=[a-f0-9]{8,20}$)/i,'')
+    if(query===value)return
+    const timer=setTimeout(()=>{
+      setQuery(value);go(1)
+      if(staff)choose('')
+      else if(initial)location.hash='feedback'
+    },220)
+    return ()=>clearTimeout(timer)
+  },[search,query,staff!=null,initial])
+  useEffect(()=>{
+    if(list.current)list.current.scrollTop=0
+  },[listKey])
+  const previous=useRef('')
+  useLayoutEffect(()=>{
+    const pane=target.current
+    if(item&&selected?.id===item){
+      previous.current=item
+      if(pane&&pane.offsetWidth){
+        pane.focus({preventScroll:true})
+        if(!list.current?.offsetWidth)pane.scrollIntoView({block:'nearest',behavior:'instant'})
+      }
+    }else if(!item&&previous.current&&rows){
+      if(!pane?.offsetWidth)list.current?.querySelector<HTMLButtonElement>('[data-id="'+previous.current+'"]')?.focus()
+      previous.current=''
+    }
+  },[item,selected?.id,!!rows])
+  function reset(){
+    setSearch('');setQuery('');setScope('all')
+    if(staff)location.hash='manage/feedback/all'
+  }
+  function refreshThread(row:Discussion){
+    if(staff){choose('');staff.changed()}
+    else {
+      // A follow-up can move the thread out of Replied or Closed.
+      if(scope!=='all')filter('all')
+      select(row.id)
+    }
+    retry()
+  }
+  const empty=rows?.total===0
+  const filtered=!!query||(staff?start!=='all':scope!=='all')
+  return <div className="fb-desk" data-staff={!!staff} data-detail={!!item} ref={frame}>
+    {staff?<div className="fb-head">
+      <h2>{title}<span>{rows?.total??'…'}</span></h2>
+      <div>
+        <SwanSelect aria-label="反馈筛选" value={start} onValueChange={v=>location.hash='manage/feedback/'+v}>
+          {Object.entries(scopes).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+        </SwanSelect>
+        <button type="button" className="sn-button sn-icon" onClick={retry} aria-label="刷新反馈" data-swan-hint="刷新反馈">
+          <HugeiconsIcon icon={RefreshIcon} size={16} aria-hidden/>
+        </button>
+      </div>
+    </div>:<div className="fb-head fb-member">
+      <p><Icon name="lock" size={15}/><span>{t.private}</span></p>
+      <div>
+        <GlassButton asChild size="sm"><a href="#suggest"><Icon name="pin" size={15}/>{c.suggest}</a></GlassButton>
+        <GlassButton asChild className="uc-primary" material="tinted" size="sm"><a href="#feedback-new"><Icon name="new" size={15}/>{t.new}</a></GlassButton>
+      </div>
+    </div>}
+    <section className="fb-layout" aria-label={title}>
+      <div className="fb-sidebar">
+        <div className="fb-tools">
+          <div className="fb-search" role="search">
+            <GlassInput value={search} onValueChange={setSearch} className="w-full" start={<Icon name="search"/>}
+              aria-label={staff?'搜索反馈':t.search} placeholder={t.search} clearLabel={t.clear} autoComplete="off" maxLength={80}
+              optics={{shadow:.5,shadowOffset:.68,shadowSoftness:2.5}} onKeyDown={e=>{if(e.key==='Escape')setSearch('')}}/>
+          </div>
+          {staff?<div className="fb-queue">
+            <span>{pages>1?'本页 · ':''}未分配 <b>{rows?.items.filter(r=>r.waiting&&!r.handler).length??'–'}</b></span>
+            <span>由我处理 <b>{rows?.items.filter(r=>r.mine&&r.waiting).length??'–'}</b></span>
+            <span>超时 <b>{rows?.items.filter(overdue).length??'–'}</b></span>
+          </div>:<GlassTabs size="sm" className="fb-filters" aria-label={t.filter} value={scope} onValueChange={setScope}
+            options={[{value:'all',label:w.all},{value:'waiting',label:t.waiting},{value:'replied',label:t.replied},{value:'closed',label:t.closed}]}/>}
+        </div>
+        <div className="fb-list" ref={list} aria-busy={!rows&&!failed}>
+          {!rows?<State locale={locale} failed={failed} retry={retry}/>:
+            empty?<div className="fb-blank" role="status">{filtered?t.none:t.empty}</div>:
+            rows.items.map(row=>{
+              const active=(item||selected?.id)===row.id
+              const draft=!active&&drafts.get(account+':'+row.id)
+              return <button type="button" key={row.id} data-id={row.id} aria-current={active?'true':undefined} onClick={()=>select(row.id)}>
+                <span className="fb-meta">
+                  <Status row={row} t={t}/>
+                  {staff&&overdue(row)&&<em>超时</em>}
+                  <time dateTime={new Date(row.updated).toISOString()}>{shortDate(row.updated,locale)}</time>
+                </span>
+                <bdi>{row.title}</bdi>
+                <small>{draft?<strong>{t.draft} · </strong>:row.status==='replied'&&<strong>{t.team} · </strong>}
+                  <bdi>{draft||row.excerpt}</bdi></small>
+                <span className="fb-kind"><Icon name={icons[row.kind]} size={14}/>{t[row.kind]}
+                  {row.handler&&<bdi>{row.mine?'我':row.handler}</bdi>}<span>#{reference(row)}</span></span>
+              </button>
+            })}
+        </div>
+        {rows&&pages>1&&<div className="fb-pager">
+          <button className="sn-button sn-icon sn-quiet" disabled={rows.page<2} aria-label={t.previous} onClick={()=>{go(rows.page-1);select()}}><Icon name="back"/></button>
+          {rows.page} / {pages}
+          <button className="sn-button sn-icon sn-quiet" disabled={rows.page>=pages} aria-label={t.next} onClick={()=>{go(rows.page+1);select()}}><Icon name="forward"/></button>
+        </div>}
+      </div>
+      <div className="fb-pane" ref={target} tabIndex={-1}>
+        {item&&<button type="button" className="fb-text fb-back" data-failed={failed} onClick={()=>select()}><Icon name="back" size={15}/>{title}</button>}
+        {selected?<Conversation key={account+':'+selected.id} drafts={drafts} row={selected} staff={staff} member={member}
+          locale={locale} account={account} reload={retry} after={()=>refreshThread(selected)}/>:
+          !data?<State locale={locale} failed={failed} retry={retry}/>:
+          <div className="fb-empty">
+            <span><Icon name={query?'search':staff?'check':'feedback'} size={25}/></span>
+            <h3>{filtered?staff&&!query?'当前列表已清空':t.none:t.empty}</h3>
+            <p>{filtered?t.tryAgain:staff?'收到新反馈后，对话会出现在这里。':t.welcome}</p>
+            {filtered?<button className="fb-text" onClick={reset}>{staff?'查看全部':w.reset}</button>:
+              !staff&&<a className="fb-text" href="#feedback-new">{t.new} <Icon name="forward" size={13}/></a>}
+          </div>}
+      </div>
+    </section>
+  </div>
+}
+
+function Reference({locale,row}:{locale:Locale;row:Request}){
+  const t=feedbackWords(locale),w=words(locale)
+  const [label,show]=useState('')
+  useEffect(()=>{
+    if(!label)return
+    const timer=setTimeout(()=>show(''),1900)
+    return ()=>clearTimeout(timer)
+  },[label])
+  async function copy(){
+    try{await navigator.clipboard.writeText(reference(row));show(w.copied)}
+    catch{show(w.failed)}
+  }
+  return <button type="button" className="fb-reference" aria-label={t.copyNumber+' #'+reference(row)}
+    data-swan-hint={t.copyNumber} onClick={()=>void copy()}>
+    #{reference(row)}<HugeiconsIcon icon={CopyIcon} size={13} aria-hidden/>
+    {label&&<span role="status">{label}</span>}
+  </button>
+}
+
+function StaffContext({row}:{row:Discussion}){
+  const minutes=Math.max(0,Math.floor((Date.now()-(row.waiting??0))/60000))
+  const elapsed=minutes<1?'不到 1 分钟':minutes<60?minutes+' 分钟':Math.floor(minutes/60)+' 小时'
+  return <dl className="fb-context">
+    <div><dt>提交时间</dt><dd>{shortDate(row.created,'zh')}</dd></div>
+    <div><dt>{row.waiting?'等待时长':'最后更新'}</dt>
+      <dd data-late={overdue(row)}>{row.waiting?elapsed:shortDate(row.updated,'zh')}</dd></div>
+    <div><dt>处理人</dt><dd><bdi>{row.mine?'我':row.handler||'未分配'}</bdi></dd></div>
+    <div><dt>对话记录</dt><dd>{row.messages.length} 条</dd></div>
+  </dl>
+}
+
+type PaneProps=DeskProps&{row:Discussion;after:()=>void;reload:()=>void}
+function MessageLog({staff,locale,row,member}:Pick<PaneProps,'staff'|'locale'|'row'|'member'>){
+  const t=feedbackWords(locale)
+  const log=useRef<HTMLDivElement>(null)
+  const date=new Intl.DateTimeFormat(locale,{month:'long',day:'numeric',year:'numeric'})
+  const clock=new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+  useLayoutEffect(()=>{
+    const el=log.current
+    if(!el)return
+    // Show the latest reply in full, or start at its first line when it is
+    // taller than the viewport. A growing editor must not hide its last line.
+    const reveal=()=>{
+      const first=el.firstElementChild as HTMLElement|null
+      const latest=el.lastElementChild as HTMLElement|null
+      if(first&&latest)el.scrollTop=latest.offsetTop-first.offsetTop
+    }
+    let pinned=true
+    const onScroll=()=>{pinned=el.scrollHeight-el.scrollTop-el.clientHeight<4}
+    const resize=new ResizeObserver(()=>{if(pinned)reveal()})
+    reveal()
+    el.addEventListener('scroll',onScroll)
+    resize.observe(el)
+    return ()=>{resize.disconnect();el.removeEventListener('scroll',onScroll)}
+  },[row.id,row.messages.length])
+  return <div className="fb-stream" ref={log} role="log" aria-label={row.title} tabIndex={0}>
+    {row.messages.map((m,i)=>{
+      const day=date.format(m.sent)
+      const divider=i===0||day!==date.format(row.messages[i-1].sent)
+      return <div key={m.id} className="fb-entry" data-own={!!staff===!!m.staff}>
+        {divider&&<div className="fb-day">{day}</div>}
+        <div className="fb-message">
+          <span className="fb-avatar" aria-hidden>
+            {m.staff?<img className="fb-swan" src="/swan.svg" width="22" height="22" alt=""/>:
+              member?<Avatar {...member} size={34}/>:<Icon name="profile" size={18}/>}
+          </span>
+          <div>
+            <small><bdi>{m.staff?t.team:staff?'用户':t.user}</bdi>
+              <time dateTime={new Date(m.sent).toISOString()} title={day}>{clock.format(m.sent)}</time>
+            </small>
+            <p dir="auto">{m.message}</p>
+          </div>
+        </div>
+      </div>
+    })}
+  </div>
+}
+
+const prompts=[
+  ['使用环境','方便告诉我们你使用的设备型号、系统和浏览器版本吗？'],
+  ['复现步骤','能否补充一下出现问题前的操作步骤，以及你期望看到的结果？'],
+  ['相关链接','请提供相关页面的公开链接，方便我们核对。'],
+]
+
+function Conversation({staff,member,locale,row,account,after,reload,drafts}:PaneProps){
+  const t=feedbackWords(locale),w=words(locale)
+  // Drafts live only in the mounted inbox. Never send one with an assignment.
+  const key=account+':'+row.id
+  const [note,setNote]=useState(()=>drafts.get(key)||'')
+  const input=useRef<HTMLTextAreaElement>(null)
+  function write(value:string){
+    setNote(value)
+    if(value.trim())drafts.set(key,value)
+    else drafts.delete(key)
+  }
+  const [busy,setBusy]=useState(false)
+  const [confirm,ask]=useState(false)
+  const [error,warn]=useState('')
+  const ended=row.status==='closed'
+  const other=!!row.handler&&!row.mine
+  const until=row.updated+14*86400000
+  const allowed=staff?!ended&&!row.self&&!other:!ended||Date.now()<=until
+  const canAccept=staff&&row.kind==='recommend'&&!row.accepted
+  const url=staff?'/api/admin/feedback':'/api/feedback'
+  const apply=async(action:string)=>{
+    if(busy)return
+    setBusy(true);warn('');ask(false)
+    try{
+      const assignment=action==='claim'||action==='release'
+      await api(url,{id:row.id,action,revision:row.revision,...!assignment&&{message:note.trim()}},account)
+      staff?.notify(({claim:'已接手',release:'已退回',accept:'已加入候选池',reply:'回复已发送',resolve:'已回复并结束'} as Record<string,string>)[action])
+      if(assignment)reload()
+      else {write('');after()}
+    }catch(e){
+      const issue=e instanceof ApiIssue?e:null
+      warn(locale==='zh'&&issue?issue.message:issue?.status===409?t.changed:w.failed)
+      if(issue?.status===403&&staff)window.dispatchEvent(new Event('swan-role-check'))
+    }finally{setBusy(false)}
+  }
+  const reply=()=>{if(note.trim())void apply(staff?'reply':'follow')}
+  return <>
+    <div className="fb-detail">
+      <div className="fb-meta">
+        <Status row={row} t={t}/>
+        <span><Icon name={icons[row.kind]} size={14}/>{t[row.kind]}</span>
+        <Reference row={row} locale={locale}/>
+        {staff?!row.self&&!ended&&(!row.handler&&row.status!=='replied'?
+          <GlassButton size="sm" disabled={busy} onClick={()=>void apply('claim')}>接手处理</GlassButton>:
+          row.handler&&<span>{row.mine?'我':row.handler} 处理 {(row.mine||staff.owner)&&<button className="fb-text" disabled={busy} onClick={()=>void apply('release')}>退回</button>}</span>):
+          !ended&&<button type="button" className="fb-text fb-end" disabled={busy||!!note.trim()} onClick={()=>ask(true)}>
+            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} aria-hidden/>{t.close}
+          </button>}
+      </div>
+      <h3 dir="auto">{row.title}</h3>
+      {row.resource&&<a className="fb-text" href={localizedPath(row.resource.path,locale)} target="_blank" rel="noreferrer">
+        <Icon name="works" size={15}/><bdi>{row.resource.title}</bdi><Icon name="out" size={14}/></a>}
+      {row.url&&<a className="fb-text" href={row.url} target="_blank" rel="noreferrer noopener nofollow ugc">
+        <Icon name="pin" size={15}/><bdi>{row.url}</bdi><Icon name="out" size={13}/></a>}
+      {staff&&<StaffContext row={row}/>}
+    </div>
+    <MessageLog locale={locale} member={member} staff={staff} row={row}/>
+    {error&&<p role="alert" className="fb-error">{error} <button className="fb-text" onClick={()=>{warn('');reload()}}>{t.refresh}</button></p>}
+    {allowed?<div className="fb-send">
+      {canAccept?<div className="fb-info">仅名称和链接进入候选池。<a className="fb-text" href="#manage/channels" target="_blank" rel="noopener">先登记新域名 ↗</a></div>:
+        staff?<div className="fb-prompts">
+          <span><Icon name="feedback" size={15}/>快捷回复</span>
+          {prompts.map(([label,value])=><button key={label} type="button" data-swan-hint={value} disabled={busy||!!note.trim()}
+            onClick={()=>{write(value);input.current?.focus()}}>{label}</button>)}
+        </div>:
+        ended&&<div className="fb-info">{t.resumeUntil} {shortDate(until,locale)}</div>}
+      <div className="fb-editor">
+        <textarea ref={input} disabled={busy} aria-keyshortcuts="Control+Enter Meta+Enter" aria-label={staff?'回复内容':t.more}
+          placeholder={staff?'写下处理进展或解决办法…':t.write} dir="auto" rows={2} maxLength={1200} value={note}
+          onChange={e=>write(e.target.value)} onKeyDown={event=>{
+            if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.nativeEvent.isComposing){
+              event.preventDefault()
+              if(!event.repeat)reply()
+            }
+          }}/>
+        <div className="fb-send-tools">
+          <small className="fb-length" data-full={note.length===1200}>{note.length} / 1200</small>
+          <kbd>{/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} + Enter</kbd>
+          {staff&&<>{canAccept&&<Action disabled={busy||!note.trim()} plain click={()=>void apply('accept')}>采纳并回复</Action>}
+            <Action disabled={busy||!note.trim()} plain click={()=>void apply('resolve')}>回复并结束</Action></>}
+          <GlassButton size="sm" material="tinted" className="uc-primary" icon={<HugeiconsIcon icon={ArrowUp02Icon} aria-hidden size={15}/>}
+            disabled={busy||!note.trim()} onClick={reply}>{staff?'发送回复':ended?t.reopen:t.more}</GlassButton>
+        </div>
+      </div>
+    </div>:<p className="fb-info">{staff?(row.self?'请由其他运营人员处理你提交的反馈。':ended?t.closed:'同事正在处理，请先协调交接。'):t.older}
+      {staff&&row.accepted&&<> · <a className="fb-text" href="#manage/curate">前往候选池 →</a></>}
+      {!staff&&<a className="fb-text" href="#feedback-new">{t.new}<Icon name="forward" size={13}/></a>}</p>}
+    {confirm&&!ended&&<Dialog title={t.confirm} onClose={()=>ask(false)}>
+      <p>{t.retained}</p>
+      <footer><Action plain click={()=>ask(false)}>{w.cancel}</Action>
+        <Action click={()=>void apply('close')}>{t.close}</Action></footer>
+    </Dialog>}
+  </>
+}

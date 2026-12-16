@@ -1,0 +1,43 @@
+.sw-detail:is(.ms-view,.sw-snapshot) .sw-content { width: min(100%, 1380px); padding-top: 18px }
+.sw-detail:is(.ms-view,.sw-snapshot) .sw-content > header { margin: 14px 0 18px }
+.sw-detail:is(.ms-view,.sw-snapshot) .sw-heading { gap: 12px; flex-flow: row wrap; align-items: center }
+.sw-detail:is(.ms-view,.sw-snapshot) h1 { min-width: 0; font-size: clamp(22px, 2.5vw, 33px); overflow-wrap: anywhere }
+.sw-detail:is(.ms-view,.sw-snapshot) .sw-author { margin-top: 6px }
+.sw-item-label { min-width:0; flex:1 1 350px; overflow-wrap:anywhere }
+.sw-item-label .sw-author { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; line-height:1.5 }
+.sw-item-label .sw-author a { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; color:var(--foreground); font-weight:540; text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--border) }
+.sw-item-label .sw-author a:hover { color:var(--brand); text-decoration-color:currentColor }
+.sw-item-label + .sw-actions { justify-content:flex-start }
+.sw-fit .sw-tools { padding: 8px 12px; gap: 8px; flex-wrap: wrap }
+.sw-fit .sw-tools > * { max-width: 100% }
+.sw-resize { display: flex; gap: 3px; margin-left: auto; align-items: center; flex: none }
+.sw-resize button {
+  width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px;
+  color: var(--muted-foreground); font: 550 12px var(--font-sans); font-variant-numeric: tabular-nums;
+}
+.sw-resize button:is(:hover,[aria-pressed=true]) { background: var(--muted); color: var(--foreground) }
+.sw-resize svg { width: 19px; height: 19px; stroke-width: 1.45; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round }
+.sw-fit .sw-render:not([data-tile]), .sw-fit .ms-viewport { height: var(--frame-room, 55dvh); width: 100%; overflow: clip; position: relative }
+.sw-fit iframe { transform-origin: 0 0; border: none; max-width: none; max-height: none; display: block }
+.sw-fit[data-full] {
+  position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100dvh;
+  display: flex; flex-direction: column; border-radius: 0; border: 0; background: var(--stage);
+}
+.sw-fit[data-full] .sw-tools { flex: none }
+.sw-fit[data-full] :is(.sw-render,.ms-viewport,.sw-snapshot-code,.ms-code) { flex: 1; min-height: 0; height: auto; overflow: auto }
+.sw-fit[data-full] .sw-tools .swan-choice { max-width: 60% }
+.sw-fit[data-full] :is(.sw-snapshot-code,.ms-code) pre { max-height: none }
+body:has(.sw-fit[data-full]) { overflow: hidden }
+@media (max-width: 690px) {
+  .sw-detail:is(.ms-view,.sw-snapshot) .sw-heading h1 { flex: 1 1 130px; line-height: 1.18 }
+  .sw-detail:is(.ms-view,.sw-snapshot) .sw-actions { gap: 5px }
+  .sw-detail:is(.ms-view,.sw-snapshot) .sw-content { padding-top: 14px }
+  .sw-detail:is(.ms-view,.sw-snapshot) .sw-content > header { margin: 10px 0 13px }
+  .sw-detail .sw-item-label { flex-basis:100% }
+  .sw-item-label .sw-author { font-size:12px; gap:3px 9px }
+  .sw-snapshot .sw-fit:not([data-full]) .sw-render:not([data-tile]) { height:min(var(--frame-room,55dvh),max(260px,111cqw)) }
+  .sw-resize { gap: 0 }
+  .sw-resize button { width: 29px }
+  .sw-fit .sw-tools { padding: 7px; gap: 4px }
+  .sw-fit .sw-tools [role=radio] { padding-inline: 6px; font-size: 12px }
+}

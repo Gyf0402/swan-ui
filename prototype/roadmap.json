@@ -1,0 +1,16 @@
+[
+  {"name":"Liquid Glass 首页与滑动交互","status":"done"},
+  {"name":"组件文档支持五种语言","status":"done"},
+  {"name":"原创背景支持下载 PNG","status":"done"},
+  {"name":"个人工作台与资源管理","status":"done"},
+  {"name":"登录后同步收藏","status":"done"},
+  {"name":"优化工作台的手机布局","status":"done"},
+  {"name":"按项目分组收藏","status":"done"},
+  {"name":"作者主页、作品集与关注","status":"done"},
+  {"name":"用户反馈与资源推荐","status":"done"},
+  {"name":"编辑精选与首页专题","status":"done"},
+  {"name":"平台运营与上线检查","status":"done"},
+  {"name":"邀请码注册与试用名额管理","status":"done"},
+  {"name":"整页试配组件","status":"planned"},
+  {"name":"接入正式支付与订单","status":"planned"}
+]

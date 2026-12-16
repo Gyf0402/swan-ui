@@ -1,0 +1,6 @@
+tests/**
+dist/**
+build-vsix.py
+verify-vsix.py
+.vscodeignore
+.tmp-install-test/**

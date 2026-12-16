@@ -1,0 +1,224 @@
+import { useState } from 'react'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { Icon } from '../space/controls'
+import { Dialog } from '../space/preview'
+import { localizedPath, type Locale } from '../i18n'
+import { useDiscovery, type Feature, type Tone } from '../space/discovery'
+import { ResourceCard } from '../space/tile'
+import { None, Pill, ViewLink, useDesk, type Management } from './management'
+import '../space/feature.css'
+import './features.css'
+
+type Edition=Feature&{revision:number;missing:number;scheduled:number;state:'live'|'draft'|'next'|'ended'}
+type Shelf={now:number;entries:Edition[];picks:{id:string;title:string;path:string;author:string;source:string}[]}
+const shades={sea:'湖蓝',iris:'鸢尾',citrus:'柑橘',ink:'水墨'}
+const labels={live:'展示中',draft:'草稿',next:'已排期',ended:'已结束'}
+const span=24*60*60*1000
+const languages={zh:'中文',en:'English',ja:'日本語',ko:'한국어',tr:'Türkçe'}
+const starters=[
+  {title:'松开手，看看它怎么停',tone:'iris',summary:'拉开弹簧、转动票卡，再轻触星轨。看三种交互如何用惯性和回弹回应手指。',
+    items:['sample-spring-drag','sample-tilt-pass','sample-orbit-study']},
+  {title:'把筛选做得快一点',tone:'sea',summary:'从拖动价格区间到查找指令、对比趋势，试试三种缩短操作路径的设计。',
+    items:['sample-budget-range-slider','sample-quick-command','sample-signal-data-grid']},
+] as const
+
+function Preview({items,title,summary,close}:{items:string[];title:string;summary:string;close:()=>void}){
+  const {data,failed,retry}=useDiscovery()
+  const [device,choose]=useState('desktop')
+  const preview=items.slice(0,3).map(id=>data?.items.find(v=>v.id===id))
+  return <Dialog title="首页展示预览" wide onClose={close}>
+    <div className="fe-view">
+      <div className="fe-devices">
+        <span>仅当前编辑可见 · 尚未提交本次修改</span>
+        <GlassTabs aria-label="预览宽度" value={device} size="sm" onValueChange={choose}
+          options={[{value:'desktop',label:'桌面'},{value:'phone',label:'手机'}]}/>
+      </div>
+      {failed?<button className="pm-link" onClick={retry}>读取作品失败，再试一次</button>:
+        !data?<p aria-busy>正在加载作品…</p>:preview.some(v=>!v)?<p role="alert">部分作品已移出精选，请重新确认顺序。</p>:
+        <div className="fe-layout" data-phone={device==='phone'||undefined}>
+          <div className="ed-label"><Icon name="star" size={16}/>本期专题</div>
+          <h3 dir="auto" className="font-display">{title||'专题名称'}</h3>
+          {summary&&<p dir="auto">{summary}</p>}
+          <div className="sw-grid" inert>
+            {preview.map(item=>item&&<ResourceCard key={item.id} item={item} locale="zh" controls={false}/>)}
+          </div>
+        </div>}
+    </div>
+  </Dialog>
+}
+
+function FeatureShare({entry}:{entry:Edition}){
+  const [open,show]=useState(false)
+  const [locale,choose]=useState<Locale>('zh')
+  const [loaded,ready]=useState('')
+  const [notice,say]=useState('')
+  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+  const path=localizedPath('/community?tab=picks&feature='+entry.id,locale)
+  const link=new URL(path,location.origin).href
+  const src='/api/features/'+entry.id+'/'+locale+'.jpg?v='+entry.revision+'-'+(entry.items.length-entry.missing)
+  const copy=async(full=false)=>{
+    const value=full?[entry.title,entry.summary,link].filter(Boolean).join('\n'):link
+    try{await navigator.clipboard.writeText(value);say(full?'已复制标题、简介与链接':'已复制专题链接')}
+    catch{say('复制失败，请手动选择下方链接。')}
+  }
+  return <>
+    <button type="button" className="pm-link" onClick={()=>{say('');ready('');show(true)}}>分享素材</button>
+    {open&&<Dialog title="专题分享素材" onClose={()=>show(false)} wide>
+      <div className="fe-share">
+        <div role="group" aria-label="分享语言" className="fe-locale">
+          {(Object.keys(languages) as Locale[]).map(lang=><button key={lang} aria-pressed={locale===lang} onClick={()=>{
+            if(lang!==locale){choose(lang);ready('');say('')}
+          }}>{languages[lang]}</button>)}
+        </div>
+        <img key={src} loading="eager" alt={entry.title} width="1200" height="630" src={src}
+          onLoad={()=>ready(src)} onError={()=>{ready('');say('分享图暂不可用，请检查专题是否仍在展示。')}}/>
+        <p>1200 × 630 · JPG · 切换分享页和图中标签语言，标题与简介保留原文。</p>
+        <div className="fe-buttons">
+          <GlassButton size="sm" material="tinted" className="uc-primary" onClick={()=>void copy()}>复制链接</GlassButton>
+          <GlassButton size="sm" onClick={()=>void copy(true)}>复制分享文案</GlassButton>
+          {loaded===src&&<a className="pm-link" download={'swan-'+entry.id+'-'+locale+'.jpg'} href={src}>下载分享图 ↓</a>}
+        </div>
+        <p role="status">{notice||(local?'演示地址仅限本机访问。':'专题撤下或过期后，链接将回到当前精选。')}</p>
+        <a className="fe-url" href={path} rel="noopener" target="_blank">{link}</a>
+      </div>
+    </Dialog>}
+  </>
+}
+function format(t:number){
+  return new Date(t+8*3600000).toISOString().slice(0,16).replace('T',' ')
+}
+function parse(text:string){
+  if(!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(text))return null
+  const n=Date.parse(text.replace(' ','T')+':00+08:00')
+  return Number.isFinite(n)&&format(n)===text?n:null
+}
+
+export function Features(props:Management){
+  const {data,wait,issue,submit,busy,clear}=useDesk<Shelf>(props,'features')
+  const [edit,choose]=useState<Edition|null>()
+  const [confirm,warn]=useState('')
+  const select=(v?:Edition|null)=>{clear();choose(v);warn('')}
+  if(!data)return wait
+  if(edit!==undefined)return <Composer shelf={data} initial={edit} cancel={()=>select()} busy={busy}
+    issue={issue} save={(body,action)=>void submit({...body,id:edit?.id,revision:edit?.revision,action},
+      action==='draft'?'专题草稿已保存':'展示时间已安排',()=>select())}/>
+  return <>
+    <div className="pm-head">
+      <div><h2>首页专题 <small>{data.entries.length}</small></h2>
+        <p>前三件作品展示在首页，完整专题可分享。未排期时展示常规精选。</p></div>
+      <GlassButton size="sm" className="uc-primary" material="tinted" onClick={()=>select(null)} icon={<Icon name="new" size={16}/>}>新建专题</GlassButton>
+    </div>
+    {issue}
+    {!data.entries.length?<div className="pm-panel">
+      <None>暂无专题，请从编辑精选中选出 3 至 9 件作品，安排第一期。</None>
+    </div>:data.entries.map(entry=><section className="pm-panel fe-entry" key={entry.id}>
+      <div className="ed-sample" data-tone={entry.tone}>
+        <Pill tone={entry.state==='live'?'ok':entry.state==='next'?'open':'quiet'}>{labels[entry.state]}</Pill>
+        <h3 dir="auto">{entry.title}</h3>
+        <p dir="auto">{entry.summary}</p>
+      </div>
+      <div className="fe-details">
+        <b>{entry.items.length-entry.missing} 件可见作品</b>
+        <span>{format(entry.starts)} 至 {format(entry.ends)} · 北京时间</span>
+        {!!entry.missing&&<p className="fe-warn">{entry.missing} 件已移出精选或下架。
+          {entry.items.length-entry.missing<3?'当前数量不足，将回退到常规精选。':'已自动跳过。'}</p>}
+        <div className="pm-actions">
+          {entry.state==='live'&&entry.items.length-entry.missing>=3&&<>
+            <ViewLink href={'/community?tab=picks&feature='+entry.id}>查看专题</ViewLink>
+            <FeatureShare entry={entry}/>
+          </>}
+          <button disabled={busy} className="pm-link" onClick={()=>select(entry)}>编辑</button>
+          {confirm===entry.id?<><button disabled={busy} onClick={()=>warn('')}>取消</button>
+            <button disabled={busy} className="fe-warn" onClick={()=>void submit({id:entry.id,revision:entry.revision,
+              action:entry.state==='draft'||entry.state==='ended'?'remove':'pause'},'已更新专题',()=>warn(''))}>
+              {entry.state==='draft'||entry.state==='ended'?'确认删除':'确认撤下'}</button></>:
+            <button onClick={()=>warn(entry.id)}>{entry.state==='draft'||entry.state==='ended'?'删除':'撤下'}</button>}
+        </div>
+      </div>
+    </section>)}
+    <a className="pm-link" href="#manage/picks">调整编辑精选 <Icon name="forward" size={13}/></a>
+  </>
+}
+type ComposerProps={shelf:Shelf;initial:Edition|null;busy:boolean;issue:React.ReactNode;cancel:()=>void;save:(data:object,action:string)=>void}
+function Composer({shelf,initial,busy,issue,cancel,save}:ComposerProps){
+  const [title,write]=useState(initial?.title||'')
+  const [summary,describe]=useState(initial?.summary||'')
+  const [tone,paint]=useState<Tone>(initial?.tone||'sea')
+  const [from,start]=useState(format(initial?.starts||shelf.now))
+  const [to,end]=useState(format(initial?.ends||shelf.now+7*span))
+  const [items,select]=useState(initial?.items||[])
+  const [message,warn]=useState('')
+  const [preview,show]=useState(false)
+  const roster=new Map(shelf.picks.map(item=>[item.id,item]))
+  const open=initial?.state==='next'||initial?.state==='live'
+  const suggestions=initial||title||summary||items.length?[]:starters.filter(option=>option.items.every(id=>roster.has(id)))
+  const submit=(action:'draft'|'schedule')=>{
+    const starts=parse(from),ends=parse(to)
+    if(!title.trim())return warn('请填写专题名称。')
+    if(!starts||!ends||ends<=starts)return warn('请按 2026-12-31 18:00 的格式填写，北京时间结束需晚于开始。')
+    if(items.some(id=>!roster.has(id)))return warn('请移除已下架的资源。')
+    if(action==='schedule'&&items.length<3)return warn('展示前请至少选择三件作品。')
+    warn('');save({title,summary,tone,starts,ends,items},action)
+  }
+  const next=(n:number)=>{
+    const t=n===0?Date.now():Math.floor((Date.now()+8*3600000)/span)*span-8*3600000+span
+    start(format(t));end(format(t+7*span))
+  }
+  const shift=(i:number,j:number)=>{
+    const updated=items.slice()
+    updated.splice(j,0,updated.splice(i,1)[0]);select(updated)
+  }
+  return <>
+    <div className="pm-head"><div><h2>{initial?'编辑专题':'新建专题'}</h2><p>时间使用北京时间，示例为 2026-12-31 18:00</p></div>
+      <button className="pm-link" onClick={cancel} disabled={busy}><Icon name="back"/> 返回列表</button></div>
+    {!!suggestions.length&&<div className="fe-starters"><small>用现有精选起稿</small>
+      {suggestions.map(option=><button key={option.title} onClick={()=>{
+        write(option.title);describe(option.summary);paint(option.tone);select([...option.items]);warn('')
+      }}>{option.title}<Icon name="forward" size={14}/></button>)}</div>}
+    {preview&&<Preview title={title} summary={summary} items={items} close={()=>show(false)}/>}
+    <div className="fe-compose">
+      <div className="pm-panel sp-form">
+        <div className="ed-sample" data-tone={tone}><small>本期专题 · 样式预览</small>
+          <h3 dir="auto">{title||'专题名称'}</h3><p dir="auto">{summary||'一句话告诉读者，为什么值得一看。'}</p></div>
+        <div className="fe-swatches">
+          {(Object.keys(shades) as Tone[]).map(v=><button aria-pressed={tone===v} key={v} onClick={()=>paint(v)}>
+            <i className="ed-sample" data-tone={v}/>{shades[v]}</button>)}
+        </div>
+        <label>专题名称<input value={title} maxLength={54} onChange={e=>write(e.target.value)} name="title"/></label>
+        <label>导语<textarea rows={3} name="summary" maxLength={160} value={summary} onChange={e=>describe(e.target.value)}/></label>
+        <div className="fe-dates">
+          <label>开始时间<input name="from" value={from} maxLength={16} onChange={e=>start(e.target.value)}/></label>
+          <label>结束时间<input name="to" value={to} maxLength={16} onChange={e=>end(e.target.value)}/></label>
+        </div>
+        <div className="pm-actions">
+          <button className="pm-link" onClick={()=>next(0)}>从现在起 7 天</button>
+          <button className="pm-link" onClick={()=>next(1)}>明天零点起 7 天</button>
+        </div>
+      </div>
+      <div className="pm-panel fe-roster">
+        <h3>展示顺序 · {items.length} / 9</h3>
+        <p>前 3 件会进入首页预览。使用箭头调整顺序。</p>
+        {!items.length&&<None>从下方选择作品</None>}
+        {items.map((id,i)=><div className="fe-line" key={id}>
+          <b>{i+1}</b><span>{roster.get(id)?.title||'资源已不可用'}</span>
+          <button aria-label="上移" disabled={!i} onClick={()=>shift(i,i-1)}><Icon name="down" size={15}/></button>
+          <button aria-label="下移" disabled={i===items.length-1} onClick={()=>shift(i,i+1)}><Icon name="down" size={15}/></button>
+          <button aria-label="移除" onClick={()=>select(items.filter(key=>key!==id))}><Icon name="close" size={16}/></button>
+        </div>)}
+        <div className="fe-choices">
+          <div><b>从编辑精选添加</b><ViewLink href="/admin#manage/picks">维护精选</ViewLink></div>
+          {shelf.picks.filter(p=>!items.includes(p.id)).map(p=><div className="fe-line" key={p.id}>
+            <span><ViewLink href={p.path}>{p.title}</ViewLink><small>{p.source==='glass'?'Liquid Glass UI':p.author}</small></span>
+            <button aria-label={'添加 '+p.title} disabled={items.length>=9} onClick={()=>select([...items,p.id])}><Icon name="new"/></button>
+          </div>)}
+        </div>
+      </div>
+    </div>
+    <div className="fe-submit">{issue}{message&&<p role="alert">{message}</p>}
+      <GlassButton size="sm" disabled={busy||items.length<3} onClick={()=>show(true)}>预览首页</GlassButton>
+      {!open&&<GlassButton size="sm" disabled={busy} onClick={()=>submit('draft')}>保存草稿</GlassButton>}
+      <GlassButton size="sm" material="tinted" className="uc-primary" disabled={busy} onClick={()=>submit('schedule')}>
+        {open?'更新排期':parse(from)!>shelf.now?'定时发布':'发布专题'}</GlassButton>
+    </div>
+  </>
+}

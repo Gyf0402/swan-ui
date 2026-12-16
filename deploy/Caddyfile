@@ -1,0 +1,17 @@
+{$SWAN_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size {$SWAN_UPLOAD_LIMIT:4MiB}
+	}
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	respond /legacy.html 404
+	reverse_proxy app:4186 {
+		header_up Host {host}
+		header_up X-Swan-Client-IP {remote_host}
+	}
+}

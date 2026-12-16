@@ -1,0 +1,266 @@
+'use client'
+
+import { Cancel01Icon, ViewIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { useEffect, useId, useRef, useState } from 'react'
+
+import { GlassButton } from '@/components/liquid-glass/glass-button'
+import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { localizedPath,type Locale } from './i18n'
+import { Recover } from './space/security'
+import { recoveryWords } from './space/recovery'
+import { copyFor } from './space/lex'
+import { termsVersion } from './space/policy-version'
+import { usePublication } from './publication'
+import { useWalkthrough } from './walkthrough'
+import { words } from './space/words'
+
+const copy = {
+  zh: {
+    invite: '邀请码', invited: '当前仅限邀请注册，请填写站长提供的邀请码。', code: '邀请码无效、已过期或名额已用完。请联系邀请人。',
+    disabled: '账号已停用，请联系站点管理员。', closed: '本站暂时关闭了新用户注册。',
+    signInTitle: '登录天鹅 UI', createTitle: '创建天鹅 UI 账号',
+    signInNote: '登录后，在工作台查看收藏和最近浏览。', createNote: '创建账号，保存喜欢的组件和网站案例。',
+    username: '用户名', password: '密码', characters: '个字符', show: '显示密码', hide: '隐藏密码', close: '关闭',
+    login: '登录', register: '注册并登录', loggingIn: '正在登录…', registering: '正在创建…',
+    newHere: '还没有账号？', hasAccount: '已有账号？', create: '注册账号',
+    badName: '用户名需为 2–32 个字符，可用汉字、字母、数字和 _ . @ -。',
+    badPassword: '密码需为 8–128 个字符，且不能全为空格。',
+    taken: '这个用户名已注册，请登录或更换用户名。', invalid: '用户名或密码不正确。',
+    forbidden: '请从天鹅 UI 网站登录。', unavailable: '暂时无法连接服务，请稍后再试。',
+  },
+  en: {
+    invite: 'Invitation code', invited: 'Registration is by invitation. Enter the code you received.', code: 'This code is invalid, expired or full. Please contact your host.',
+    disabled: 'This account is disabled. Contact the site administrator.', closed: 'Registration is temporarily closed.',
+    signInTitle: 'Sign in to Swan UI', createTitle: 'Create a Swan UI account',
+    signInNote: 'See your saved items and recent visits in your workspace.', createNote: 'Create an account to save components and websites.',
+    username: 'Username', password: 'Password', characters: 'characters', show: 'Show password', hide: 'Hide password', close: 'Close',
+    login: 'Sign in', register: 'Create account', loggingIn: 'Signing in…', registering: 'Creating account…',
+    newHere: 'New to Swan UI?', hasAccount: 'Already have an account?', create: 'Create account',
+    badName: 'Use 2–32 characters. Letters, numbers, and _ . @ - are allowed.',
+    badPassword: 'Use 8–128 characters, including at least one non-space character.',
+    taken: 'This username is taken. Sign in or choose a different name.', invalid: 'Incorrect username or password.',
+    forbidden: 'Sign in from the Swan UI website.', unavailable: 'The service is unavailable. Please try again later.',
+  },
+  ja: {
+    invite: '招待コード', invited: '現在は招待制です。受け取った招待コードを入力してください。', code: 'コードが無効、期限切れ、または定員に達しています。招待者にご確認ください。',
+    disabled: 'このアカウントは停止されています。管理者にお問い合わせください。', closed: '新規登録は一時停止中です。',
+    signInTitle: 'Swan UI にログイン', createTitle: 'Swan UI のアカウント作成',
+    signInNote: 'マイページでお気に入りと閲覧履歴を確認できます。', createNote: 'アカウントを作成して、コンポーネントやサイト事例を保存できます。',
+    username: 'ユーザー名', password: 'パスワード', characters: '文字', show: 'パスワードを表示', hide: 'パスワードを隠す', close: '閉じる',
+    login: 'ログイン', register: '登録してログイン', loggingIn: 'ログイン中…', registering: '登録中…',
+    newHere: '初めての方は', hasAccount: '登録済みの方は', create: '新規登録',
+    badName: 'ユーザー名は文字、数字、_ . @ - を使って 2〜32 文字で入力してください。',
+    badPassword: 'パスワードは空白以外の文字を含む 8〜128 文字で入力してください。',
+    taken: '登録済みの名前です。ログインするか別の名前を選んでください。', invalid: 'ユーザー名またはパスワードが違います。',
+    forbidden: 'Swan UI のサイトからログインしてください。', unavailable: 'サービスに接続できません。しばらくしてから再試行してください。',
+  },
+  ko: {
+    invite: '초대 코드', invited: '현재 초대받은 분만 가입할 수 있어요. 초대 코드를 입력해 주세요.', code: '코드가 유효하지 않거나 기간 또는 인원 제한을 초과했어요. 초대한 분에게 문의해 주세요.',
+    disabled: '계정이 비활성화되었습니다. 관리자에게 문의하세요.', closed: '현재 회원가입이 중단되었습니다.',
+    signInTitle: 'Swan UI 로그인', createTitle: 'Swan UI 계정 만들기',
+    signInNote: '작업 공간에서 저장한 항목과 최근 본 항목을 확인하세요.', createNote: '계정을 만들어 마음에 드는 컴포넌트와 웹사이트를 저장하세요.',
+    username: '사용자 이름', password: '비밀번호', characters: '자', show: '비밀번호 표시', hide: '비밀번호 숨기기', close: '닫기',
+    login: '로그인', register: '가입 후 로그인', loggingIn: '로그인 중…', registering: '계정 생성 중…',
+    newHere: '계정이 없으신가요?', hasAccount: '이미 계정이 있으신가요?', create: '회원가입',
+    badName: '이름은 문자, 숫자, _ . @ - 를 사용해 2~32자로 입력하세요.',
+    badPassword: '공백이 아닌 문자를 포함해 8~128자로 입력하세요.',
+    taken: '이미 사용 중인 이름입니다. 로그인하거나 다른 이름을 사용하세요.', invalid: '사용자 이름 또는 비밀번호가 올바르지 않습니다.',
+    forbidden: 'Swan UI 사이트에서 로그인하세요.', unavailable: '서비스에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
+  },
+  tr: {
+    invite: 'Davet kodu', invited: 'Şu anda yalnızca davetle kayıt olabilirsiniz. Size gönderilen kodu girin.', code: 'Kod geçersiz, süresi dolmuş veya kontenjanı dolu. Davet eden kişiyle görüşün.',
+    disabled: 'Bu hesap devre dışı. Site yöneticisiyle iletişime geçin.', closed: 'Yeni kayıtlar geçici olarak kapalı.',
+    signInTitle: 'Swan UI’ye giriş yap', createTitle: 'Swan UI hesabı oluştur',
+    signInNote: 'Kaydettiklerini ve son görüntülediklerini panelinde gör.', createNote: 'Beğendiğin bileşenleri ve siteleri kaydetmek için hesap oluştur.',
+    username: 'Kullanıcı adı', password: 'Parola', characters: 'karakter', show: 'Parolayı göster', hide: 'Parolayı gizle', close: 'Kapat',
+    login: 'Giriş yap', register: 'Kaydol ve giriş yap', loggingIn: 'Giriş yapılıyor…', registering: 'Hesap oluşturuluyor…',
+    newHere: 'Hesabın yok mu?', hasAccount: 'Zaten hesabın var mı?', create: 'Kaydol',
+    badName: 'Kullanıcı adın 2–32 karakter olmalı. Harf, rakam ve _ . @ - kullanabilirsin.',
+    badPassword: 'Parolan 8–128 karakter olmalı ve yalnızca boşluklardan oluşmamalı.',
+    taken: 'Bu ad zaten kayıtlı. Giriş yap veya başka bir ad seç.', invalid: 'Kullanıcı adı veya parola yanlış.',
+    forbidden: 'Swan UI sitesinden giriş yap.', unavailable: 'Hizmete ulaşılamıyor. Lütfen daha sonra tekrar dene.',
+  },
+}
+
+type Issue = 'badName' | 'badPassword' | 'invalid' | 'taken' | 'forbidden' | 'unavailable' | 'disabled' | 'closed' | 'code'
+
+function responseIssue(status: number, error?: string): Issue {
+  if (status === 403 && error?.includes('邀请码')) return 'code'
+  if (status === 403 && error?.includes('注册')) return 'closed'
+  if (status === 403 && error?.includes('停用')) return 'disabled'
+  if (status === 401) return 'invalid'
+  if (status === 409) return 'taken'
+  if (status === 403) return 'forbidden'
+  if (status === 400 && error?.startsWith('用户名')) return 'badName'
+  if (status === 400 && error?.startsWith('密码')) return 'badPassword'
+  return 'unavailable'
+}
+
+export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose: () => void; onSuccess?: (data: import('./account').Profile) => void }) {
+  const t = copy[locale]
+  const labels=copyFor(locale)
+  const demo=useWalkthrough()
+  const [recover,help]=useState(false)
+  const { registration, inviteOnly } = usePublication()
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [register, setRegister] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [issue, setIssue] = useState<Issue | null>(null)
+  const username = useRef<HTMLInputElement>(null)
+  const secret = useRef<HTMLInputElement>(null)
+  const invitation = useRef<HTMLInputElement>(null)
+  const request = useRef<AbortController | null>(null)
+  const badName = issue === 'badName' || issue === 'taken'
+  const badPassword = issue === 'badPassword' || issue === 'invalid'
+
+  useEffect(() => {
+    setOpen(true)
+    return () => request.current?.abort()
+  }, [])
+
+  function switchMode() {
+    if (request.current) return
+    setVisible(false)
+    setIssue(null)
+    setRegister(!register)
+    username.current?.focus()
+  }
+
+  function report(problem: Issue) {
+    setIssue(problem)
+    if (problem === 'badName' || problem === 'taken') username.current?.focus()
+    if (problem === 'badPassword' || problem === 'invalid') secret.current?.focus()
+    if (problem === 'code') {
+      if (!invitation.current) window.dispatchEvent(new Event('swan-refresh-publication'))
+      invitation.current?.focus()
+    }
+  }
+
+  async function submit(form?:HTMLFormElement) {
+    if (!open || request.current) return
+    if (register && (!registration || !form?.reportValidity())) return
+    const preview=!form
+    if (preview && (!demo || register))return
+    const name = preview?'':username.current!.value.normalize('NFKC').trim()
+    const password = preview?'':secret.current!.value
+    if (!preview&&!/^[\p{L}\p{N}_.@-]{2,32}$/u.test(name)) return report('badName')
+    const length = [...password].length
+    if (!preview&&(!password.trim() || length < 8 || length > 128)) return report('badPassword')
+
+    const controller = new AbortController()
+    request.current = controller
+    setVisible(false)
+    setPending(true)
+    setIssue(null)
+    try {
+      const response = await fetch(register ? '/api/register' : '/api/login', {
+        method: 'POST',
+        mode: 'same-origin',
+        redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(preview?{preview:'creator'}:{ name, password, ...(register && { consent: termsVersion }),
+          ...(register && inviteOnly && {invitation:invitation.current?.value}) }),
+        signal: controller.signal,
+      })
+      const data = await response.json()
+      if (controller.signal.aborted) return
+      if (!response.ok || !data?.user?.id || !data.user.name) return report(responseIssue(response.status, data?.error))
+      if (onSuccess) onSuccess(data)
+      else location.replace('/dashboard')
+    } catch {
+      if (!controller.signal.aborted) report('unavailable')
+    } finally {
+      request.current = null
+      if (!controller.signal.aborted) setPending(false)
+    }
+  }
+
+  return (
+    <GlassDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) request.current?.abort()
+        setOpen(next)
+      }}
+      onOpenChangeComplete={(next) => { if (!next) onClose() }}
+    >
+      <GlassDialogContent className="swan-sign-in" tint={0.88} blur={17} initialFocus={() => username.current}>
+        <div className="swan-sign-in-body">
+          <div className="swan-sign-in-heading">
+            <GlassDialogTitle>{recover ? labels.reset : register ? t.createTitle : t.signInTitle}</GlassDialogTitle>
+            <GlassDialogClose aria-label={t.close}>
+              <HugeiconsIcon icon={Cancel01Icon} aria-hidden />
+            </GlassDialogClose>
+          </div>
+          <GlassDialogDescription className="swan-sign-in-note">
+            {recover ? recoveryWords(locale).methods : register ? inviteOnly ? t.invited : t.createNote : t.signInNote}
+          </GlassDialogDescription>
+          {recover?<Recover locale={locale} back={()=>help(false)}/>:<>
+          <form method="post" noValidate aria-busy={pending} onSubmit={e=>{e.preventDefault();void submit(e.currentTarget)}} onInput={() => setIssue(null)}>
+            <div>
+              <label htmlFor={id + '-name'}>{t.username}</label>
+              <GlassInput
+                ref={username} id={id + '-name'} name="username" size="lg" className="w-full" tint={0.93} blur={14}
+                clearable={false} required readOnly={pending} spellCheck={false} autoCapitalize="off"
+                autoComplete="username" placeholder={'2–32 ' + t.characters}
+                aria-invalid={badName} aria-describedby={badName ? id + '-error' : undefined}
+              />
+            </div>
+            <div>
+              <div className="swan-password"><label htmlFor={id + '-password'}>{t.password}</label>
+                {!register&&<button disabled={pending} type="button" onClick={()=>{help(true);setIssue(null)}}>{labels.forgot}</button>}</div>
+              <GlassInput
+                key={register ? 'new' : 'current'}
+                ref={secret} id={id + '-password'} name="password" size="lg" className="w-full" tint={0.93} blur={14}
+                clearable={false} required readOnly={pending} type={visible ? 'text' : 'password'}
+                autoComplete={register ? 'new-password' : 'current-password'} placeholder={'8–128 ' + t.characters}
+                spellCheck={false} autoCapitalize="off" autoCorrect="off"
+                aria-invalid={badPassword} aria-describedby={badPassword ? id + '-error' : undefined}
+                end={
+                  <button
+                    className="swan-sign-in-eye" type="button" disabled={pending}
+                    aria-label={visible ? t.hide : t.show} onClick={() => setVisible(!visible)}
+                  >
+                    <HugeiconsIcon icon={visible ? ViewOffSlashIcon : ViewIcon} aria-hidden />
+                  </button>
+                }
+              />
+            </div>
+            {register&&inviteOnly&&<div>
+              <label htmlFor={id+'-invite'}>{t.invite}</label>
+              <GlassInput ref={invitation} id={id+'-invite'} name="invitation" size="lg" className="w-full" tint={0.93} blur={14}
+                required readOnly={pending} maxLength={64} spellCheck={false} autoCapitalize="characters" autoComplete="off"
+                placeholder="XXXXX-XXXXX-XXXXX-XXXXX" clearable={false} aria-invalid={issue==='code'}
+                aria-describedby={issue==='code'?id+'-error':undefined}/>
+            </div>}
+            {register && (
+              <label className="swan-consent">
+                <input required type="checkbox" name="privacy" disabled={pending} />
+                <span>
+                  {labels.consent}{' '}
+                  <a target="_blank" rel="noopener" href={localizedPath('/privacy', locale)}>{labels.privacy}</a>
+                  {' · '}
+                  <a target="_blank" rel="noopener" href={localizedPath('/copyright', locale)}>{labels.rights}</a>
+                </span>
+              </label>
+            )}
+            {((register && !registration) || issue) && <p className="swan-sign-in-error" id={id + '-error'} role="alert">{register && !registration ? t.closed : issue && t[issue]}</p>}
+            <GlassButton type="submit" size="lg" material="tinted" className="w-full bg-[#006de2] text-white dark:bg-[#0875e8]" disabled={pending || (register && !registration)}>
+              {pending ? (register ? t.registering : t.loggingIn) : (register ? t.register : t.login)}
+            </GlassButton>
+            {demo&&!register&&<GlassButton type="button" onClick={()=>void submit()} size="lg" disabled={pending} className="w-full">{words(locale).demo}</GlassButton>}
+          </form>
+          {(registration || register) && <div className="swan-sign-in-mode">
+            {register ? t.hasAccount : t.newHere}
+            <button type="button" disabled={pending} onClick={switchMode}>{register ? t.login : t.create}</button>
+          </div>}
+          </>}
+        </div>
+      </GlassDialogContent>
+    </GlassDialog>
+  )
+}

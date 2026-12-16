@@ -1,0 +1,397 @@
+.oq-panel {
+  --oq-pad: clamp(16px, 1.65vw, 24px);
+  --oq-hover: color-mix(in srgb, var(--foreground) 3%, transparent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  font-size: var(--text-body-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.oq-panel small { font-size: var(--text-caption); font-weight: 400; color: var(--muted-foreground) }
+.oq-panel .oq-primary {
+  min-height: 36px;
+  padding-inline: 16px;
+  color: var(--background);
+  background: var(--foreground);
+  font-weight: 550;
+  font-size: var(--text-ui);
+}
+.oq-panel .swan-choice { min-height: 34px; padding: 6px 12px; border-radius: 20px; gap: 8px }
+.oq-panel .swan-choice-text { flex: 1 }
+.oq-panel [data-glass-host]:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px }
+.oq-panel [data-priority=high],
+.oq-panel .oq-stale,
+.oq-recheck { color: var(--kind-fixed) }
+
+.oq-scan-state,
+.oq-scan-time,
+.oq-metrics,
+.oq-loading,
+.oq-list-foot,
+.oq-list-summary,
+.oq-detail-times,
+.oq-item-meta,
+.oq-action-tabs,
+.oq-resolved-actions,
+.oq-inline-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.oq-scan-state,
+.oq-loading,
+.oq-list-foot,
+.oq-resolved-actions { justify-content: space-between }
+.oq-scan-time,
+.oq-metrics,
+.oq-loading,
+.oq-permission,
+.oq-list-summary,
+.oq-list-foot { font-size: var(--text-ui); color: var(--muted-foreground) }
+.oq-scan-time strong { color: var(--foreground); font-size: var(--text-body-sm); font-weight: 550 }
+.oq-scan-time { gap: 3px 12px }
+.oq-metrics { margin-top: 5px; gap: 4px 18px }
+.oq-metrics b { color: var(--foreground); margin-inline-start: 3px; font-weight: 560 }
+.oq-loading { min-height: 47px }
+.oq-permission,
+.oq-kind-icon,
+.oq-status { display: inline-flex; align-items: center; gap: 5px }
+.oq-stale { margin-top: 10px }
+.oq-coverage { margin-top: 18px; border-top: 1px solid var(--border) }
+.oq-coverage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px 18px; padding-block: 16px }
+.oq-coverage-grid > div { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 4px 12px; font-size: var(--text-ui) }
+.oq-coverage-grid dd:first-of-type { font-weight: 600 }
+.oq-coverage-grid dd:last-of-type { grid-column: 1 / -1; font-size: var(--text-caption); color: var(--muted-foreground) }
+.oq-scan-state [aria-expanded=true] svg { transform: rotate(180deg) }
+
+/* A single toolbar spans both the queue and the evidence. */
+.oq-workbench { container: queue / inline-size }
+.oq-list-head {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) minmax(356px, auto) 34px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px var(--oq-pad);
+}
+.oq-status-tabs { display: flex; min-width: 0; margin-inline-end: 6px }
+.oq-status-tabs button { font-weight: 530; font-size: var(--text-ui) }
+.oq-list-head .oq-search { min-width: 0; justify-self: end; max-width: 340px }
+.oq-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 430px }
+.oq-filters .oq-status-filter { display: none }
+.oq-split { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); border-top: 1px solid var(--border) }
+.oq-list-panel { min-width: 0; border-inline-end: 1px solid var(--border) }
+.oq-list-panel:only-child { grid-column: 1 / -1; border-inline-end: none }
+.oq-list-summary {
+  gap: 12px;
+  padding: 4px var(--oq-pad);
+  min-height: 44px;
+  font-size: var(--text-caption);
+  background: var(--oq-hover);
+}
+.oq-list-summary .sn-button { min-height: 30px; margin-inline-start: auto; padding: 4px 8px; font-size: var(--text-caption) }
+.oq-row,
+.oq-row-main { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.oq-row { padding-inline: var(--oq-pad); border-top: 1px solid var(--border) }
+.oq-row-main {
+  flex: 1;
+  text-align: start;
+  border-radius: 6px;
+  padding-block: 14px;
+  justify-content: space-between;
+}
+.oq-row .oq-row-main:focus-visible { outline-offset: 0 }
+.oq-row-copy,
+.oq-row-state { display: grid; min-width: 0; gap: 5px }
+.oq-row-top { font-size: var(--text-body-sm); font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.oq-row-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+}
+.oq-row-state { justify-items: end; flex: none; white-space: nowrap; font-size: var(--text-ui) }
+.oq-status[data-status=assigned] { color: var(--kind-improved) }
+.oq-status[data-status=deferred] { color: var(--muted-foreground) }
+.oq-status[data-status=resolved] { color: var(--kind-new) }
+.oq-select-all,
+.oq-checkbox { position: relative; display: inline-flex; align-items: center; gap: 12px; cursor: pointer; min-height: 32px }
+.oq-select-all input,
+.oq-checkbox input { position: absolute; cursor: pointer; opacity: 0; width: 16px; height: 16px }
+.oq-select-all > span,
+.oq-checkbox > span {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--muted-foreground) 65%, transparent);
+  color: transparent;
+}
+:is(.oq-select-all,.oq-checkbox) input:is(:checked,:indeterminate) + span {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+.oq-select-all input:indeterminate + span svg { display: none }
+.oq-select-all input:indeterminate + span::after { content: ""; width: 8px; border-bottom: 1.5px solid }
+:is(.oq-select-all,.oq-checkbox) input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 3px }
+.oq-list-foot { padding: 13px var(--oq-pad); border-top: 1px solid var(--border) }
+.oq-list-foot .sn-button,
+.oq-action-tabs [role=tab] { min-height: 32px; padding: 5px 12px }
+.oq-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--muted-foreground);
+}
+.oq-empty strong { color: var(--foreground) }
+.oq-inline-error { font-size: var(--text-ui) }
+.oq-batch {
+  position: sticky;
+  top: 71px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px var(--oq-pad);
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--border);
+}
+.oq-batch-count { display: grid; font-size: var(--text-ui) }
+.oq-batch-count strong { white-space: nowrap }
+.oq-batch-fields { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.oq-batch-fields > :is(.swan-choice, [data-glass-host]:not(button)) { width: auto; min-width: 126px; max-width: 212px }
+.oq-batch-fields > .sn-button { white-space: nowrap }
+
+/* The desktop inspector and the mobile sheet render the same evidence. */
+.oq-detail { padding: var(--oq-pad); min-width: 0; font-size: var(--text-ui) }
+.oq-detail-head { display: grid; gap: 10px }
+.oq-detail-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: var(--text-ui);
+}
+.oq-detail code { color: var(--muted-foreground); font: var(--text-caption)/1.5 var(--font-mono) }
+.oq-detail-kind code { margin-inline-start: auto }
+.oq-detail h3 { font-size: 19px; line-height: 1.4; font-weight: 640; letter-spacing: -.024em }
+.oq-detail h4 { font-size: var(--text-body-sm); line-height: 1.5; font-weight: 600 }
+.oq-item-meta,
+.oq-detail-times { gap: 5px 14px; color: var(--muted-foreground); font-size: var(--text-caption) }
+.oq-item-meta .oq-status[data-status=open] { color: var(--foreground) }
+.oq-detail-head p { font-size: var(--text-body-sm); color: var(--foreground) }
+.oq-detail-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 18px }
+.oq-evidence,
+.oq-assignment,
+.oq-timeline { padding-top: 16px; border-top: 1px solid var(--border) }
+.oq-evidence { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) }
+.oq-candidate-note,
+.oq-wcag-note,
+.oq-readonly { display: flex; align-items: flex-start; gap: 8px; color: var(--muted-foreground) }
+.oq-candidate-note svg,
+.oq-wcag-note svg,
+.oq-readonly svg { flex: none; margin-top: 3px }
+.oq-signals,
+.oq-checks,
+.oq-assignment,
+.oq-fact-grid,
+.oq-unknown { display: flex; gap: 12px 24px; flex-wrap: wrap }
+.oq-signals span,
+.oq-breakdown > div,
+.oq-checks > div { display: flex; gap: 8px; align-items: center }
+.oq-checks > div > span { color: var(--muted-foreground); flex: none }
+.oq-checks [data-status=pass] > span,
+.oq-signals svg { color: var(--kind-new) }
+.oq-checks [data-status=fail] > span { color: var(--kind-removed) }
+.oq-assignment > div,
+.oq-fact-grid > div,
+.oq-unknown > div { display: grid; gap: 3px; align-content: start; flex: 1 1 100px }
+.oq-assignment span,
+.oq-unknown dt { color: var(--muted-foreground); font-size: var(--text-caption) }
+.oq-assignment strong,
+.oq-fact-grid strong,
+.oq-unknown dd { font-size: var(--text-body-sm); font-weight: 550 }
+.oq-targets article,
+.oq-target-card,
+.oq-compact-list a { display: flex; align-items: center; gap: 12px }
+.oq-compact-list a,
+.oq-targets article,
+.oq-breakdown > div { padding-block: 10px }
+.oq-targets article + article,
+.oq-breakdown > div + div,
+.oq-compact-list a + a { border-top: 1px solid var(--rail) }
+.oq-compact-list a:first-child,
+.oq-targets article:first-child,
+.oq-breakdown > div:first-child { padding-top: 0 }
+.oq-compact-list a:last-child,
+.oq-targets article:last-child,
+.oq-breakdown > div:last-child { padding-bottom: 0 }
+.oq-compact-list a > span,
+.oq-targets article > div,
+.oq-target-card > div,
+.oq-breakdown code { flex: 1; min-width: 0 }
+.oq-compact-list a:hover,
+.oq-targets .pm-link,
+.oq-target-card .pm-link { color: var(--kind-improved) }
+.oq-target-index { min-width: 16px; color: var(--muted-foreground); text-align: center }
+.oq-target-card small,
+.oq-targets small,
+.oq-checks small,
+.oq-compact-list small { display: block; margin-top: 3px }
+.oq-panel .oq-hint { font-size: var(--text-caption) }
+
+.oq-action-tabs { gap: 8px }
+.oq-action-tabs .sn-button[aria-selected=true] { background: var(--foreground); border-color: transparent; color: var(--background) }
+.oq-action-form { display: grid; align-items: center; gap: 10px; grid-template-columns: minmax(0, 1fr) auto; margin-top: 16px }
+.oq-action-form label { display: grid; gap: 8px; grid-column: 1 / -1 }
+.oq-action-form textarea { width: 100%; resize: none; scrollbar-width: none }
+.oq-action-form .swan-choice { min-height: 36px; border-radius: 10px }
+.oq-counter,
+.oq-action-form p,
+.oq-resolved-actions p { color: var(--muted-foreground); font-size: var(--text-caption) }
+.oq-timeline > div,
+.oq-timeline li header { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap }
+.oq-timeline h4 small { margin-inline-start: 6px }
+.oq-timeline .sn-button { min-height: 30px; padding: 5px 8px; font-size: var(--text-caption) }
+.oq-timeline li { display: flex; gap: 10px; margin-top: 16px }
+.oq-timeline li > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  background: var(--muted);
+  border-radius: 50%;
+  font-size: var(--text-caption);
+}
+.oq-timeline article { flex: 1; min-width: 0 }
+.oq-timeline time,
+.oq-timeline em { color: var(--muted-foreground); font-size: var(--text-caption); font-style: normal }
+.oq-timeline p { margin-top: 5px; white-space: pre-wrap }
+.oq-timeline li[data-kind=note] p { color: var(--foreground) }
+.oq-no-notes { padding-top: 6px }
+
+.oq-sheet {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  color: inherit;
+  background: transparent;
+}
+.oq-sheet[open] { display: flex; justify-content: flex-end; align-items: flex-end }
+.oq-sheet::backdrop { background: rgb(0 0 0 / .3) }
+.oq-sheet-inner {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 560px);
+  height: 100%;
+  background: var(--surface);
+  box-shadow: var(--sn-pop);
+}
+.oq-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--oq-pad); border-bottom: 1px solid var(--border) }
+.oq-sheet-head h2 { font-size: var(--text-lead); font-weight: 600 }
+.oq-sheet-inner .oq-detail { overflow-y: auto; overscroll-behavior: contain; padding-block-end: max(var(--oq-pad), env(safe-area-inset-bottom)) }
+.oq-detail { scrollbar-width: none }
+.oq-detail::-webkit-scrollbar,
+.oq-action-form textarea::-webkit-scrollbar { display: none }
+
+@media (hover:hover) { .oq-row:hover { background: var(--oq-hover) } }
+@media (min-width:1021px) {
+  .oq-row[data-active=true] { background: var(--muted); box-shadow: inset 2px 0 var(--foreground) }
+  .oq-split > .oq-detail {
+    position: sticky;
+    align-self: start;
+    top: 82px;
+    max-height: calc(100dvh - 94px);
+    overflow: auto;
+  }
+  .oq-batch + .oq-split > .oq-detail { top: 155px; max-height: calc(100dvh - 167px) }
+}
+@media (max-width:1020px) {
+  .oq-split { grid-template-columns: minmax(0, 1fr) }
+  .oq-split > .oq-detail { display: none }
+  .oq-list-panel { border-inline-end: none }
+}
+@container queue (width < 1120px) {
+  .oq-list-head { grid-template-columns: auto minmax(175px, 1fr) 34px }
+  .oq-filters { grid-column: 1 / -1; max-width: none }
+  .oq-list-head .oq-icon-btn { grid-row: 1; grid-column: -2 }
+}
+@container queue (width < 880px) {
+  .oq-list-head { grid-template-columns: minmax(0, 1fr) 34px }
+  .oq-list-head .oq-search { max-width: none }
+  .oq-status-tabs { display: none }
+  .oq-filters { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .oq-filters .oq-status-filter { display: inline-flex }
+  .oq-batch { flex-direction: column; align-items: stretch; gap: 10px }
+  .oq-batch-count { display: flex; align-items: center; gap: 12px }
+  .oq-batch-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto auto }
+  .oq-batch-fields > :is(.swan-choice, [data-glass-host]:not(button)) { min-width: 0; max-width: none; width: 100% }
+}
+@container queue (width < 610px) {
+  .oq-filters,
+  .oq-batch-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .oq-batch-fields:has(input) > :is([data-glass-host], .swan-choice):not(.oq-primary) { grid-column: 1 / -1 }
+  .oq-list-head { gap: 10px }
+  .oq-row,
+  .oq-row-main,
+  .oq-select-all,
+  .oq-row-bottom { gap: 8px }
+  .oq-row-bottom { row-gap: 3px }
+  .oq-row-top { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+  .oq-kind-icon svg { display: none }
+  .oq-list-foot .sn-button { padding-inline: 8px; gap: 4px }
+  .oq-batch-fields .oq-batch-submit { grid-column: 1 }
+}
+@media (max-width:680px) {
+  .oq-panel { --oq-pad: 14px; gap: 18px }
+  .oq-scan-state { gap: 12px }
+  .oq-scan-state .sn-actions { width: 100%; justify-content: space-between }
+  .oq-scan-state .sn-quiet { margin-inline-start: -12px }
+  .oq-batch { top: 63px }
+  .oq-sheet-inner { width: 100%; height: auto; max-height: 94dvh; border-radius: 20px 20px 0 0 }
+  .oq-action-form { grid-template-columns: minmax(0, 1fr); justify-items: start }
+  .oq-action-form label { width: 100% }
+  .oq-action-tabs { gap: 5px }
+  .oq-action-tabs [role=tab] { padding-inline: 10px }
+}
+@media (max-width:380px) {
+  .oq-panel { --oq-pad: 12px }
+  .oq-filters .swan-choice { padding-inline: 10px; gap: 5px }
+  .oq-row-state { align-self: flex-start }
+  .oq-action-tabs [role=tab] { padding-inline: 8px }
+  .oq-metrics { gap: 10px }
+}
+@media (max-height:520px) {
+  .oq-batch { position: static }
+  .oq-split > .oq-detail { position: static; max-height: none }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .oq-row,
+  :is(.oq-select-all, .oq-checkbox) > span { transition: background-color .17s, box-shadow .17s, border-color .17s, color .17s }
+  .oq-scan-state [aria-expanded] svg { transition: transform .18s var(--sn-ease) }
+  .oq-sheet-inner { animation: oq-sheet-enter .2s var(--sn-ease) }
+  @keyframes oq-sheet-enter { from { transform: translateY(14px); opacity: 0 } }
+}
+@media (forced-colors:active) {
+  .oq-checkbox input, .oq-select-all input { position: static; opacity: 1 }
+  .oq-checkbox > span, .oq-select-all > span { display: none }
+  .oq-row[data-active=true] { outline: 2px solid Highlight; outline-offset: -2px }
+}

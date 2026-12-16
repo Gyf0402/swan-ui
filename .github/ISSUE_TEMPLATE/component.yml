@@ -1,0 +1,42 @@
+name: 提议一个新组件
+description: 先说明使用场景与已有实现的差别，确认是否应该扩展现有组件
+title: "[组件] "
+labels: ["component"]
+body:
+  - type: input
+    id: slug
+    attributes:
+      label: 组件 slug
+      description: 仅填小写英文短横线目录名，例如 calendar-range。PR 检查会核对这个字段。
+      placeholder: calendar-range
+    validations:
+      required: true
+  - type: textarea
+    id: intent
+    attributes:
+      label: 谁会在哪一步用到它
+      description: 写出用户动作、反馈和边界状态。
+    validations:
+      required: true
+  - type: textarea
+    id: reuse
+    attributes:
+      label: 查重结果与复用判断
+      description: 贴出查重命令、链接或同类条目。已有组件为什么不能通过配置解决？
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: 最小接口和验收步骤
+      description: 覆盖键盘、窄屏、暗色和减弱动效。可附不含隐私的原创草图。
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: 认领与来源
+      options:
+        - label: 已阅读组件规范，原创投稿可采用 MIT，第三方来源会另附授权依据。
+          required: true
+        - label: 我希望认领这个组件。

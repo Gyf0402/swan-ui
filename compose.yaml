@@ -1,0 +1,71 @@
+name: swan-ui
+services:
+  app:
+    build:
+      context: .
+      args:
+        SWAN_PUBLIC_ORIGIN: https://${SWAN_DOMAIN:?Set SWAN_DOMAIN in .env}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    environment:
+      PORT: "4186"
+      SWAN_BIND: 0.0.0.0
+      SWAN_TRUST_CADDY: "1"
+      SWAN_PUBLIC_ORIGIN: https://${SWAN_DOMAIN:?Set SWAN_DOMAIN in .env}
+      SWAN_ASSET_MODE: local
+      TZ: ${SWAN_TZ:-Asia/Shanghai}
+      SWAN_DB: ${SWAN_DB:-/app/prototype/.data/swan.db}
+      SWAN_OPS: ${SWAN_OPS:-/app/prototype/.data/ops.db}
+      SWAN_LIBRARY: ${SWAN_LIBRARY:-/app/prototype/.data/library.db}
+      SWAN_MOTION: ${SWAN_MOTION:-/app/prototype/.data/motion.db}
+      SWAN_PUBLIC_SOURCES: ${SWAN_PUBLIC_SOURCES:-}
+      SWAN_AI_PUBLIC_SOURCES: ${SWAN_AI_PUBLIC_SOURCES:-}
+      SWAN_MAIL_KEY: ${SWAN_MAIL_KEY:-}
+    volumes:
+      - swan_data:/app/prototype/.data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          require('node:http').get({host:'127.0.0.1',port:4186,path:'/api/health',
+          headers:{host:new URL(process.env.SWAN_PUBLIC_ORIGIN).host}},
+          r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      SWAN_DOMAIN: ${SWAN_DOMAIN:?Set SWAN_DOMAIN in .env}
+      SWAN_UPLOAD_LIMIT: ${SWAN_UPLOAD_LIMIT:-4MiB}
+      TZ: ${SWAN_TZ:-Asia/Shanghai}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  swan_data:
+  caddy_data:
+  caddy_config:

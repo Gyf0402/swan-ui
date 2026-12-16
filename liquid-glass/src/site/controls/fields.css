@@ -1,0 +1,91 @@
+/* Use the input's native keyboard and accessibility behaviour. The site
+   draws the track, progress, focus halo and lens. Gallery demos stay isolated. */
+@media (forced-colors:none) {
+  input[type=range]:not(.br-range *) {
+    --rail-tint: var(--brand);
+    --rail-base: var(--border-strong);
+    --rail-fill: var(--range-progress, 0%);
+    --rail-paint: linear-gradient(to right, var(--rail-tint) var(--rail-fill), var(--rail-base) var(--rail-fill));
+    --knob-border: color-mix(in srgb,var(--rail-tint) 22%,#d6d8e1);
+    --knob-shadow: inset 0 0 2px 1.5px #ffffffda, 0 1px 4px #0917381f, 0 3px 9px #0b204617;
+    appearance: none;
+    height: 22px;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    padding: 0;
+    border-radius: 12px;
+    vertical-align: middle;
+  }
+  @supports (opacity:attr(value type(<number>))) {
+    input[type=range][min][max]:not(.br-range *) {
+      --rail-fill: var(--range-progress, clamp(0%,(attr(value type(<number>),0) - attr(min type(<number>),0)) / (attr(max type(<number>),100) - attr(min type(<number>),0)) * 100%,100%));
+    }
+  }
+  input[type=range]:not(.br-range *)::-webkit-slider-runnable-track {
+    height: 5px;
+    border-radius: 8px;
+    background: var(--rail-paint);
+  }
+  input[type=range]:not(.br-range *)::-webkit-slider-thumb {
+    appearance: none;
+    height: 16px;
+    width: 16px;
+    margin-top: -5.5px;
+    background: radial-gradient(circle at 46% 33%, #fff 32%, #f2f5fc 70%, #d9e6f9);
+    border: 1px solid var(--knob-border);
+    border-radius: 50%;
+    box-shadow: var(--knob-shadow);
+  }
+  input[type=range]:not(.br-range *)::-moz-range-track {
+    height: 5px;
+    border-radius: 8px;
+    background: var(--rail-paint);
+  }
+  input[type=range]:not(.br-range *)::-moz-range-progress {
+    height: 5px;
+    border-radius: 8px;
+    background: var(--rail-tint);
+  }
+  input[type=range]:not(.br-range *)::-moz-range-thumb {
+    height: 14px;
+    width: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--knob-border);
+    background: radial-gradient(circle at 46% 33%, #fff 32%, #f2f5fc 70%, #d9e6f9);
+    box-shadow: var(--knob-shadow);
+  }
+  input[type=range]:not(.br-range *):active {
+    --knob-shadow: inset 0 0 2px 1px #fff, 0 0 0 5px var(--swan-tint), 0 3px 9px #0b20461f;
+    cursor: grabbing;
+  }
+  input[type=range]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
+}
+.ws-missing summary, .swan-disclosure > summary { list-style: none }
+.sai-page, .air-page { overflow-x: clip }
+.swan-props { container: swan-props / inline-size; background: var(--surface) }
+.swan-props td { overflow-wrap: anywhere }
+@container swan-props (max-width:559px) {
+  .swan-props table { min-width: 0 }
+  .swan-props thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .swan-props :is(table,tbody) { display: block; width: 100% }
+  .swan-props tbody tr { display: grid; gap: 8px; padding: 16px; grid-template-columns: minmax(0,1fr) }
+  .swan-props td { padding: 0; min-width: 0 }
+  .swan-props td p { margin: 6px 0 3px }
+  .swan-props td[data-label] { display: grid; grid-template-columns: minmax(50px,23%) minmax(0,1fr); gap: 8px }
+  .swan-props td[data-label]::before { content: attr(data-label); color: var(--muted-foreground); font: 500 var(--text-caption)/1.5 var(--font-sans) }
+}
+.ws-missing summary::before, .swan-disclosure > summary::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: translateY(-1px) rotate(-45deg);
+  margin: 0 10px 0 3px;
+}
+:is(.ws-missing,.swan-disclosure)[open] > summary::before { transform: translateY(-2px) rotate(45deg) }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ws-missing,.swan-disclosure) > summary::before { transition: transform .2s ease }
+}

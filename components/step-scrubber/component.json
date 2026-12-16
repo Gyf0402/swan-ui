@@ -1,0 +1,20 @@
+{
+  "slug": "step-scrubber",
+  "name": "StepScrubber",
+  "title": "章节进度条",
+  "summary": "用键盘、拖动或章节标记定位静音时间轴，外部控制进度和播放状态。",
+  "category": "media",
+  "tags": [
+    "时间轴",
+    "进度条",
+    "章节",
+    "音频",
+    "播放器",
+    "timeline",
+    "seek",
+    "scrubber"
+  ],
+  "author": "ithtelab",
+  "license": "MIT",
+  "entry": "index.tsx"
+}

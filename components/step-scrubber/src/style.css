@@ -1,0 +1,241 @@
+.swan-step-scrubber-demo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 14px;
+  background: #edf2ee;
+}
+
+.swan-step-scrubber {
+  --paper: #fcfdf9;
+  --ink: #18332e;
+  --muted: #526961;
+  --sea: #0c6e5b;
+  --foam: #e2f2e9;
+  --sand: #baccc4;
+  --sun: #c74413;
+  width: min(100%, 34rem);
+  padding: clamp(16px, 5%, 32px);
+  border: 1px solid var(--sand);
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: 0 16px 42px -22px #132f2740;
+  color: var(--ink);
+  font: 14px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+.swan-step-scrubber,
+.swan-step-scrubber * {
+  box-sizing: border-box;
+}
+
+.swan-step-scrubber button {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.swan-step-scrubber button:focus-visible,
+.swan-step-scrubber .ss-track:focus-within {
+  outline: 2px solid var(--sea);
+  outline-offset: 4px;
+}
+
+.swan-step-scrubber .ss-heading {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.swan-step-scrubber .ss-play {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--sea);
+  color: var(--paper);
+}
+
+.swan-step-scrubber .ss-label strong {
+  display: block;
+  font-size: 18px;
+}
+
+.swan-step-scrubber .ss-label span,
+.swan-step-scrubber .ss-clock {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.swan-step-scrubber .ss-clock b {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.swan-step-scrubber .ss-track {
+  position: relative;
+  height: 80px;
+  margin: 22px 0 12px;
+  border-radius: 6px;
+}
+
+.swan-step-scrubber .ss-wave {
+  position: absolute;
+  inset: 0 8px;
+  pointer-events: none;
+}
+
+.swan-step-scrubber .ss-wave svg {
+  width: 100%;
+  height: 100%;
+  stroke: var(--sand);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+}
+
+.swan-step-scrubber .ss-wave path + path {
+  stroke: var(--sea);
+}
+
+.swan-step-scrubber .ss-head {
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--sun);
+  box-shadow: 0 0 0 2px var(--paper);
+  transform: translateX(-50%);
+}
+
+.swan-step-scrubber .ss-head::before {
+  content: "";
+  position: absolute;
+  inset: -2px -4px auto;
+  height: 11px;
+  border-radius: 50%;
+  background: inherit;
+}
+
+.swan-step-scrubber input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: pan-y;
+}
+
+.swan-step-scrubber .ss-chapters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-inline: 8px;
+}
+
+.swan-step-scrubber .ss-chapters button {
+  position: relative;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-top: 2px solid var(--sand);
+  text-align: start;
+  font-weight: 600;
+}
+
+.swan-step-scrubber .ss-chapters button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -5px;
+  width: 2px;
+  height: 9px;
+  background: currentColor;
+}
+
+.swan-step-scrubber .ss-chapters span {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.swan-step-scrubber button[aria-current] {
+  border-top-color: currentColor;
+  border-radius: 0 0 10px 10px;
+  background: var(--foam);
+  color: var(--sea);
+}
+
+@container (max-width: 300px) {
+  .swan-step-scrubber .ss-clock {
+    text-align: end;
+    font-size: 12px;
+  }
+  .swan-step-scrubber .ss-clock b {
+    display: block;
+    font-size: 17px;
+  }
+  .swan-step-scrubber .ss-label strong {
+    font-size: 16px;
+  }
+}
+
+@media (hover: hover) {
+  .swan-step-scrubber button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .swan-step-scrubber .ss-play:hover {
+    background: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .swan-step-scrubber button {
+    transition: background-color 160ms, transform 160ms;
+  }
+  .swan-step-scrubber .ss-play:active {
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .swan-step-scrubber-demo {
+    background: #101a19;
+  }
+  .swan-step-scrubber {
+    --paper: #192a27;
+    --ink: #f6fcf9;
+    --muted: #aec8bf;
+    --sea: #80e6be;
+    --foam: #204238;
+    --sand: #4a645c;
+    --sun: #ff9e75;
+  }
+}
+
+@media (forced-colors: active) {
+  .swan-step-scrubber .ss-wave {
+    display: none;
+  }
+  .swan-step-scrubber input[type="range"] {
+    opacity: 1;
+  }
+  .swan-step-scrubber button[aria-current] {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
+}

@@ -1,0 +1,29 @@
+Swan UI — scope of permissions
+
+The original source and documentation submitted under components/ are
+licensed under the MIT License in components/LICENSE. The same applies
+to Swan UI's original examples in liquid-glass/src/community/ and
+liquid-glass/src/site/collection/showcase/ where no other license is given.
+
+Third-party source, libraries and fonts retain their respective terms.
+See THIRD_PARTY_NOTICES.md, liquid-glass/LICENSE, file headers and
+the licenses accompanying the integrations.
+
+The site and service source outside these grants is publicly available
+for inspection, local development, testing and contributing to Swan UI.
+The respective rightsholders grant permission to copy, modify and run
+this remaining material locally for these purposes, and to publish
+forks and patches on GitHub for contribution to this project.
+
+No additional rights to deploy, redistribute or sell the remaining
+site or service, its marks, illustrations or brand assets are granted.
+This does not limit the rights granted in the MIT License, the included
+third-party licenses, or the GitHub Terms of Service.
+
+Contributors retain their copyright. For work outside an existing open
+license, by submitting a contribution they allow Swan UI to use, modify,
+host and distribute the contribution as part of Swan UI and its public
+repository. For work inside a licensed directory, the accompanying
+license applies to contributions there.
+
+THE MATERIAL IS PROVIDED AS IS WITHOUT WARRANTY OF ANY KIND.

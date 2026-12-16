@@ -1,0 +1,17 @@
+.swan-source {
+  display:block;
+  width:100%;
+  height:auto;
+  visibility:hidden;
+}
+.swan-still {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+}
+.home-swan[data-ready=true] .swan-still { display:none }
+@media (scripting:none) {
+  .swan-source { visibility:visible; mix-blend-mode:multiply; filter:brightness(1.035) }
+  [data-theme=dark] .swan-source { mix-blend-mode:screen; filter:brightness(1.035) invert(1) hue-rotate(180deg) saturate(.82) }
+}

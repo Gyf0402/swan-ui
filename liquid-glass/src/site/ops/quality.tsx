@@ -1,0 +1,602 @@
+import { useEffect, useRef, useState } from 'react'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { SwanSelect } from '../controls/choice'
+import { Icon } from '../space/controls'
+import { ApiIssue, api, useData } from '../space/model'
+import { State } from '../space/portal'
+import { ViewLink, dateTime, type Management } from './management'
+import './quality.css'
+
+type Target = { id: string; title: string; author: string; source: string; kind: string; path: string }
+type Assignee = { id: string; name: string; roles: string[]; roleLabels: string[] }
+type Note = { id: number; actorId: string; actorName: string; kind: 'note' | 'event'; message: string; at: number }
+type Evidence = Record<string, unknown>
+type QualityItem = {
+  id: string; kind: 'duplicate' | 'metadata' | 'preview' | 'accessibility' | 'report'
+  kindLabel: string; subtype: string; severity: 'high' | 'medium' | 'low' | 'info'
+  severityLabel: string; status: 'open' | 'assigned' | 'deferred' | 'resolved'; statusLabel: string
+  active: boolean; targets: Target[]; assignee: { id: string; name: string; available: boolean } | null
+  title: string; summary: string; evidence: Evidence; version: number
+  created: number; updated: number; lastSeen: number; deferredUntil: number | null
+  resolution: string; resolvedBy: string | null; resolvedAt: number | null; reviewAgain: boolean
+  noteCount?: number; notes?: Note[]
+}
+type Coverage = {
+  resources: number | null
+  duplicates: { candidates: number | null; truncated: boolean | null; signals: number | null }
+  metadataGaps: { source: number | null; author: number | null; license: number | null }
+  previews: { checked: number | null; failed: number | null; byIssue: Record<string, number> | null }
+  accessibility: { automatedChecks: number | null; failed: number | null; manualRequired: number | null; manualDeclared: number | null; manualReviewed: number | null; wcagCertified: boolean | null }
+  reports: { complete: boolean | null; open: number | null; matched: number | null; unmatched: number | null }
+}
+type Self = {
+  id: string; name: string; owner: boolean; staff: boolean; roles: string[]; roleLabels: string[];
+  permissions: string[]; permissionLabels: string[]
+}
+type QualityData = {
+  counts: {
+    rowCount: number; total: number; active: number; unavailable: number; reviewAgain: number
+    byStatus: Record<string, number>; byKind: Record<string, number>; bySeverity: Record<string, number>
+  }
+  capabilities: { read: boolean; note: boolean; manage: boolean; scan: boolean }
+  self: Self
+  scan: { id: number; at: number; actor: string; resources: number; added: number; updated: number; deactivated: number; summary: Evidence } | null
+  coverage: Coverage
+  staleScan: boolean | null
+  items?: QualityItem[]
+  selected?: QualityItem | null
+  assignees?: Assignee[]
+  total?: number; page?: number; pages?: number; size?: number
+}
+type ActionMode = 'assign' | 'note' | 'defer' | 'resolve'
+type BatchMode = 'assign' | 'note' | 'defer' | 'resolve' | 'reopen'
+
+const kindIcons: Record<QualityItem['kind'], 'works' | 'folder' | 'play' | 'security' | 'feedback'> = {
+  duplicate: 'works', metadata: 'folder', preview: 'play', accessibility: 'security', report: 'feedback',
+}
+const num = (value: number | null | undefined, fallback = '—') =>
+  value === null || value === undefined || !Number.isFinite(value) ? fallback : value.toLocaleString('zh-CN')
+const shortId = (id: string) => id.length > 16 ? id.slice(0, 9) + '…' + id.slice(-4) : id
+const fieldLabel: Record<string, string> = {
+  source: '来源链接', author: '作者署名', license: '许可信息',
+}
+const checkLabel: Record<string, string> = {
+  pass: '通过', fail: '未通过', not_tested: '未检测', unknown: '未知',
+}
+
+function ScanOverview({data,busy,scan}:{data: QualityData;busy:boolean;scan:()=>void}) {
+  const [expanded,setExpanded] = useState(false)
+  const {counts, coverage, capabilities} = data
+  const {duplicates, metadataGaps, previews, accessibility, reports} = coverage
+  const gaps = [metadataGaps.source,metadataGaps.author,metadataGaps.license]
+  const issues:Record<string,string> = {compile:'编译',runtime:'运行',blank:'空白',empty:'缺示例',utility:'无界面',values:'无效数据',other:'其他'}
+  return <section className="oq-overview" aria-label="质量覆盖摘要">
+    <div className="oq-scan-state">
+      <div>
+        <div className="oq-scan-time">
+          <strong>{data.scan?'上次扫描 '+dateTime(data.scan.at):'尚未执行完整扫描'}</strong>
+          {data.scan&&<span>{data.scan.actor} · {num(data.scan.resources)} 条公开资源</span>}
+        </div>
+        <div className="oq-metrics">
+          <span>活跃事项 <b>{num(counts.active)}</b></span>
+          <span>待复核 <b>{num(counts.reviewAgain)}</b></span>
+          <span>预览异常 <b>{num(previews.failed)}</b></span>
+        </div>
+      </div>
+      <div className="sn-actions">
+        <button type="button" className="sn-button sn-quiet" aria-expanded={expanded} aria-controls="oq-coverage" onClick={()=>setExpanded(!expanded)}>
+          扫描明细 <Icon name="down" size={15}/>
+        </button>
+        {capabilities.scan?<GlassButton size="sm" material="tinted" className="oq-primary oq-scan-btn" disabled={busy} onClick={scan}>
+          {busy?'正在处理…':data.scan?'重新扫描':'开始首次扫描'}
+        </GlassButton>:<span className="oq-permission"><Icon name="lock" size={14}/>{capabilities.note?'可查看和备注':'只读'}</span>}
+      </div>
+    </div>
+    {data.staleScan===true&&<p className="oq-stale" role="status">上次扫描已超过 7 天，建议重新扫描。</p>}
+    <div id="oq-coverage" className="oq-coverage" hidden={!expanded}>
+      <dl className="oq-coverage-grid">
+        <div><dt>重复候选</dt><dd>{num(duplicates.candidates)}</dd>
+          <dd>{duplicates.truncated===null?'覆盖范围未知':duplicates.truncated?'已达到上限，请分批复核':'未触发数量上限'}</dd></div>
+        <div><dt>元数据缺口</dt><dd>{gaps.every(value=>value===null)?'—':gaps.map(value=>num(value)).join(' / ')}</dd>
+          <dd>来源 / 作者 / 许可</dd></div>
+        <div><dt>预览异常</dt><dd>{num(previews.failed)}</dd>
+          <dd>{previews.checked===null?'未检测':`已检测 ${num(previews.checked)} 条`}
+            {previews.byIssue&&Object.entries(previews.byIssue).map(([key,value])=><span key={key}> · {issues[key]||key} {num(value)}</span>)}</dd></div>
+        <div><dt>未结举报</dt><dd>{num(reports.open)}</dd>
+          <dd>{reports.complete===null?'统计来源不可用':reports.complete?'已核对可用来源':'部分来源缺失，总数未知'}</dd></div>
+        <div><dt>可访问性人工复核</dt><dd>{num(accessibility.manualReviewed)}</dd>
+          <dd>{accessibility.wcagCertified===true?'已有检查声明。':''}检查结果不等同于 WCAG 认证。</dd></div>
+      </dl>
+      <p>可见 {num(counts.total)} 项，已隐藏 {num(counts.unavailable)} 项。扫描只生成待核对的事项，系统不会自动下架作品。</p>
+    </div>
+  </section>
+}
+
+function DeferDate({label,value,change}:{label:string;value:string;change:(date:string)=>void}) {
+  const today = new Date()
+  const dates = Array.from({length:90},(_,index)=>{
+    const day = new Date(today.getFullYear(),today.getMonth(),today.getDate()+index)
+    return [day.getFullYear(),day.getMonth()+1,day.getDate()].map(n=>String(n).padStart(2,'0')).join('-')
+  })
+  return <SwanSelect aria-label={label} value={value} onValueChange={change} leading={<Icon name="day" size={15}/>}>
+    <option value="">不设截止日期</option>
+    {dates.map(date=><option key={date} value={date}>{date}</option>)}
+  </SwanSelect>
+}
+
+function EvidenceView({ item }: { item: QualityItem }) {
+  const evidence = item.evidence || {}
+  if (item.kind === 'duplicate') {
+    const labels = Array.isArray(evidence.signalLabels) ? evidence.signalLabels.map(String) : []
+    return <div className="oq-evidence">
+      <div className="oq-candidate-note"><Icon name="security" size={15}/>
+        <p>请人工核对重复候选。系统不会自动合并、下架或降低推荐权重。</p></div>
+      {labels.length>0&&<div className="oq-signals">{labels.map(label=><span key={label}><Icon name="check" size={12}/>{label}</span>)}</div>}
+      {evidence.truncated===true&&<p className="oq-hint">本轮候选数量已达到上限，请分批复核。</p>}
+      <div className="oq-targets">{item.targets.map((target, index)=><article key={target.id}>
+        <span className="oq-target-index">{index+1}</span>
+        <div><strong>{target.title || '未命名资源'}</strong>
+          <small>{[target.author,target.source,target.kind].filter(Boolean).join(' · ')||'来源资料有限'}</small>
+          <code>{shortId(target.id)}</code></div>
+        {target.path&&<ViewLink href={target.path}>查看</ViewLink>}
+      </article>)}</div>
+    </div>
+  }
+  if (item.kind === 'metadata') {
+    const field = String(evidence.field || '')
+    const sample = Array.isArray(evidence.sample) ? evidence.sample as Target[] : []
+    return <div className="oq-evidence">
+      <div className="oq-fact-grid">
+        <div><small>缺失字段</small><strong>{fieldLabel[field]||field||'元数据'}</strong></div>
+        <div><small>来源分组</small><strong>{String(evidence.source||'未标记')}</strong></div>
+        <div><small>受影响记录</small><strong>{num(Number(evidence.total))}</strong></div>
+      </div>
+      {sample.length>0&&<><h4>公开资源示例</h4><div className="oq-compact-list">{sample.map(target=><a key={target.id} href={target.path||undefined}>
+        <span><strong>{target.title}</strong><small>{target.author||'缺少作者'} · {target.source}</small></span><Icon name="forward" size={14}/></a>)}</div></>}
+      <p className="oq-hint">补充缺失信息后请记录结论。下次扫描未再发现缺口时，系统会停用此事项。</p>
+    </div>
+  }
+  if (item.kind === 'preview') {
+    const resource = (evidence.resource || {}) as Target
+    return <div className="oq-evidence">
+      <div className="oq-fact-grid">
+        <div><small>检测结果</small><strong>{String(evidence.label||'预览异常')}</strong></div>
+        <div><small>检查来源</small><strong>本机离线渲染</strong></div>
+        <div><small>上架状态</small><strong>不自动改变</strong></div>
+      </div>
+      {resource.id&&<article className="oq-target-card">
+        <span className="oq-target-index"><Icon name="play" size={15}/></span>
+        <div><strong>{resource.title}</strong><small>{resource.author||'作者未记录'} · {resource.source}</small><code>{shortId(resource.id)}</code></div>
+        {resource.path&&<ViewLink href={resource.path}>打开详情重试</ViewLink>}
+      </article>}
+      <p className="oq-hint">缺失依赖可能造成离线预览异常，请在详情页重试后记录原因。</p>
+    </div>
+  }
+  if (item.kind === 'accessibility') {
+    const checks = Array.isArray(evidence.checks) ? evidence.checks as {id:string;label:string;status:string;automated:boolean}[] : []
+    const failures = Array.isArray(evidence.failures) ? evidence.failures as {label:string}[] : []
+    const sample = Array.isArray(evidence.sample) ? evidence.sample as Target[] : []
+    return <div className="oq-evidence">
+      <div className="oq-wcag-note"><Icon name="security" size={16}/>
+        <p>检查结果不等同于 WCAG 认证。读屏和对比度仍需在真实设备上复核。</p></div>
+      {checks.length>0?<div className="oq-checks">{checks.map(check=><div key={check.id} data-status={check.status}>
+        <span>{check.status==='pass'?<Icon name="check" size={15}/>:check.status==='fail'?<Icon name="close" size={15}/>:'—'}</span>
+        <div><strong>{check.label}</strong><small>{check.automated?'自动核对元数据':'人工复核记录'} · {checkLabel[check.status]||check.status}</small></div>
+      </div>)}</div>:<dl className="oq-unknown">
+        <div><dt>已人工复核</dt><dd>{evidence.manualReviewed===null?'未知':'—'}</dd></div>
+        <div><dt>WCAG 认证</dt><dd>{evidence.wcagCertified===true?'已声明':'未认证'}</dd></div>
+        {evidence.total!==undefined&&<div><dt>待复核数量</dt><dd>{num(Number(evidence.total))}</dd></div>}
+      </dl>}
+      {failures.length>0&&<p className="oq-hint">未通过项 · {failures.map(failure=>failure.label).join('、')}</p>}
+      {sample.length>0&&<div className="oq-compact-list">{sample.map(target=><a key={target.id} href={target.path||undefined}>
+        <span><strong>{target.title}</strong><small>{target.author||'作者未记录'} · {target.source}</small></span><Icon name="forward" size={14}/></a>)}</div>}
+    </div>
+  }
+  const breakdown = Array.isArray(evidence.breakdown) ? evidence.breakdown as {source:string;reason:string;count:number}[] : []
+  return <div className="oq-evidence">
+    <div className="oq-fact-grid">
+      <div><small>待核对反馈</small><strong>{num(Number(evidence.total))}</strong></div>
+      <div><small>原始举报人</small><strong>不进入队列</strong></div>
+      <div><small>自动处置</small><strong>不会触发</strong></div>
+    </div>
+    {breakdown.length>0&&<div className="oq-breakdown">{breakdown.map(row=><div key={row.source+row.reason}>
+      <span>{({report:'作品举报',feedback:'使用反馈',rights:'版权申诉',other:'其他渠道'} as Record<string,string>)[row.source]||row.source}</span>
+      <code>{row.reason}</code><strong>{row.count}</strong>
+    </div>)}</div>}
+    {item.targets.length>0&&<div className="oq-targets">{item.targets.map(target=><article className="oq-target-card" key={target.id}>
+      <span className="oq-target-index"><Icon name="feedback" size={15}/></span>
+      <div><strong>{target.title}</strong><small>{target.author||'作者未记录'} · {target.source}</small><code>{shortId(target.id)}</code></div>
+      {target.path&&<ViewLink href={target.path}>查看作品</ViewLink>}
+    </article>)}</div>}
+    <p className="oq-hint">请到审核或客服记录中核对原文。队列只展示数量和类别。</p>
+  </div>
+}
+
+function Status({item}:{item:QualityItem}) {
+  return <span className="oq-status" data-status={item.status}>
+    {item.status==='open'?<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+      <circle cx="8" cy="8" r="5.6"/>
+    </svg>:<Icon name={item.status==='resolved'?'check':item.status==='deferred'?'recent':'profile'} size={15}/>}
+    {item.statusLabel}
+  </span>
+}
+
+function ItemMeta({ item }: { item: QualityItem }) {
+  return <div className="oq-item-meta">
+    <Status item={item}/>
+    <span data-priority={item.severity}>{item.severityLabel}{item.severity==='info'?'':'优先级'}</span>
+    {!item.active&&<span>证据已消失</span>}
+    {item.reviewAgain&&<span className="oq-recheck">证据变化 · 待复核</span>}
+  </div>
+}
+
+function QueueRow({ item, active, checked, canManage, select, toggle }: {
+  item: QualityItem; active: boolean; checked: boolean; canManage: boolean
+  select: () => void; toggle: (checked: boolean) => void
+}) {
+  return <article className="oq-row" data-active={active}>
+    {canManage&&<label className="oq-checkbox">
+      <input type="checkbox" checked={checked} onChange={event=>toggle(event.target.checked)} aria-label={'选择 '+item.title}/>
+      <span><Icon name="check" size={12}/></span>
+    </label>}
+    <button type="button" className="oq-row-main" onClick={select} aria-current={active?'true':undefined}>
+      <span className="oq-row-copy">
+        <bdi className="oq-row-top">{item.title}</bdi>
+        <span className="oq-row-bottom">
+          <span className="oq-kind-icon"><Icon name={kindIcons[item.kind]} size={14}/>{item.kindLabel}</span>
+          <span data-priority={item.severity}>{item.severityLabel}{item.severity==='info'?'':'优先级'}</span>
+          <span>{item.assignee?item.assignee.name:'尚未指派'}</span>
+          {!item.active&&<span>已停用信号</span>}
+          {item.reviewAgain&&<span className="oq-recheck">待复核</span>}
+        </span>
+      </span>
+      <span className="oq-row-state">
+        <Status item={item}/>
+        <small>{dateTime(item.updated).replace(/^20\d\d\//,'')}</small>
+      </span>
+    </button>
+  </article>
+}
+
+const actionLabels:Record<ActionMode,string> = {assign:'指派',note:'备注',defer:'暂缓',resolve:'解决'}
+
+function moveActionFocus(event:React.KeyboardEvent<HTMLDivElement>) {
+  const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+  const index = tabs.findIndex(tab=>tab===event.target)
+  if(index<0) return
+  const next = event.key==='Home'?0:event.key==='End'?tabs.length-1:
+    event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:-1
+  if(next<0) return
+  event.preventDefault()
+  tabs[next].focus()
+}
+
+const narrowScreen = '(max-width: 1020px)'
+
+function DetailSheet({children,close}:{children:React.ReactNode;close:()=>void}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(()=>{
+    const node = dialog.current!
+    const trigger = document.activeElement
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    node.showModal()
+    return ()=>{
+      node.close()
+      document.body.style.overflow = previous
+      if(trigger instanceof HTMLElement) trigger.focus({preventScroll:true})
+    }
+  },[])
+  return <dialog ref={dialog} className="oq-sheet" aria-label="质量事项详情" aria-modal="true"
+    onCancel={event=>{event.preventDefault();close()}} onMouseDown={event=>{if(event.target===event.currentTarget)close()}}>
+    <div className="oq-sheet-inner">
+      <div className="oq-sheet-head">
+        <h2>质量事项详情</h2>
+        <button type="button" className="sn-button sn-icon sn-quiet" onClick={close} aria-label="关闭质量事项详情"><Icon name="close" size={19}/></button>
+      </div>
+      {children}
+    </div>
+  </dialog>
+}
+
+type Request = (body:object,done:string)=>Promise<void>
+function BatchActions({items,selected,canNote,assignees,busy,request,cancel}:{
+  items:QualityItem[];selected:Set<string>;canNote:boolean;assignees:Assignee[];busy:boolean;request:Request;cancel:()=>void
+}){
+  const [batchMode,setBatchMode] = useState<BatchMode>('assign')
+  const [actor,setActor] = useState('')
+  const [message,setMessage] = useState('')
+  const [until,setUntil] = useState('')
+  const submitBatch = async () => {
+    const chosen = items.filter(item=>selected.has(item.id))
+    if (!chosen.length) return
+    const body: Record<string, unknown> = {action:'batch',op:batchMode,items:chosen.map(item=>({id:item.id,version:item.version}))}
+    if (batchMode==='assign') body.assignee=actor||null
+    if (batchMode==='note') body.message=message
+    if (batchMode==='defer') body.until=until?new Date(until+'T23:59:59').getTime():null
+    if (batchMode==='resolve') body.resolution=message||'人工确认已处理'
+    await request(body,`已批量处理 ${chosen.length} 项质量事项`)
+  }
+  const disabledBatch = busy || selected.size===0 || selected.size>40 ||
+    (batchMode==='note'&&!canNote) || (batchMode==='note'&&!message.trim())
+  return <section className="oq-batch" aria-label="批量处置">
+    <div className="oq-batch-count"><strong>已选择 {selected.size} 项</strong><small>最多 40 项，如有冲突将取消整批变更。</small></div>
+    <div className="oq-batch-fields">
+      <SwanSelect aria-label="批量动作" value={batchMode} onValueChange={value=>{setBatchMode(value as BatchMode);setMessage('');setActor('');setUntil('')}}>
+        <option value="assign">指派负责人</option><option value="resolve">解决</option><option value="defer">暂缓</option>
+        {canNote&&<option value="note">补充备注</option>}<option value="reopen">重新打开</option>
+      </SwanSelect>
+      {batchMode==='assign'&&<SwanSelect aria-label="批量负责人" value={actor} onValueChange={setActor}><option value="">取消指派</option>
+        {assignees.map(person=><option value={person.id} key={person.id}>{person.name}</option>)}</SwanSelect>}
+      {batchMode==='defer'&&<DeferDate label="批量暂缓日期" value={until} change={setUntil}/>}
+      {(batchMode==='note'||batchMode==='resolve')&&<GlassInput size="sm" maxLength={600} value={message} onValueChange={setMessage}
+        aria-label={batchMode==='note'?'批量备注':'批量处理结论'} placeholder={batchMode==='note'?'批量备注内容':'处理结论'} clearLabel="清空"/>}
+      <GlassButton size="sm" material="tinted" className="oq-primary oq-batch-submit" disabled={disabledBatch} onClick={()=>void submitBatch()}>{busy?'处理中…':`应用到 ${selected.size} 项`}</GlassButton>
+      <button type="button" className="sn-button sn-quiet oq-batch-clear" onClick={cancel}>取消选择</button>
+    </div>
+  </section>
+}
+
+export function Quality(props: Management) {
+  const [kind, setKind] = useState('all')
+  const [status, setStatus] = useState('all')
+  const [severity, setSeverity] = useState('all')
+  const [assignee, setAssignee] = useState('all')
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [selectedId, setSelectedId] = useState('')
+  const [tick, setTick] = useState(0)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [action, setAction] = useState<ActionMode | null>(null)
+  const [drawer,setDrawer] = useState(false)
+  const [actor, setActor] = useState('')
+  const [message, setMessage] = useState('')
+  const [until, setUntil] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [issue, setIssue] = useState<{message:string;scope:string}|null>(null)
+  const detailRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setQuery(search.trim()); setPage(1) }, 220)
+    return () => window.clearTimeout(timer)
+  },[search])
+
+  const filters = new URLSearchParams({ view:'queue', page:String(page), size:'12', kind, status, severity, assignee })
+  if (query) filters.set('q', query)
+  const epoch = props.refresh + tick
+  const queue = useData<QualityData>('/api/admin/quality?'+filters.toString(), epoch)
+  const detailUrl = selectedId ? '/api/admin/quality?'+new URLSearchParams({view:'queue',id:selectedId,size:'12'}).toString() : ''
+  const detail = useData<QualityData>(detailUrl, epoch)
+  const data = queue.data
+  const items = data?.items || []
+
+  useEffect(()=>{
+    const media = window.matchMedia(narrowScreen)
+    const update = () => { if(!media.matches) setDrawer(false) }
+    media.addEventListener('change',update)
+    return ()=>media.removeEventListener('change',update)
+  },[])
+
+  useEffect(() => {
+    if (!data) return
+    if (!selectedId || !items.some(item=>item.id===selectedId)) {
+      const next = items[0]?.id || ''
+      setSelectedId(next)
+      if(selectedId) setDrawer(false)
+      setSelected(new Set())
+      setAction(null)
+    }
+  },[data?.page, data?.items?.map(item=>item.id).join(','), selectedId])
+
+  useEffect(()=>{ setSelected(new Set()); setAction(null); setIssue(null) },[kind,status,severity,assignee,query,page])
+  useEffect(()=>{ if(action!==null){ setActor(''); setMessage(''); setUntil('') } },[selectedId,action])
+
+  const refresh = () => { setTick(value=>value+1); queue.retry(); detail.retry() }
+  const checkError = (reason: unknown, fallback: string,scope:string) => {
+    const text = reason instanceof ApiIssue ? reason.message : fallback
+    setIssue({message:text,scope})
+    if (reason instanceof ApiIssue && [401,403].includes(reason.status)) window.dispatchEvent(new Event('swan-role-check'))
+    if (reason instanceof ApiIssue && reason.status===409) refresh()
+  }
+  const request = async (body: object, done: string) => {
+    if (busy) return
+    setBusy(true);setIssue(null)
+    try {
+      await api('/api/admin/quality', body, props.account)
+      props.notify(done)
+      setSelected(new Set());setAction(null);setTick(value=>value+1);props.changed()
+    } catch (reason) { checkError(reason,'质量操作未完成，请稍后重试。','id' in body?String(body.id):'queue') }
+    finally { setBusy(false) }
+  }
+  const row = items.find(item=>item.id===selectedId)
+  const target = row?(detail.data?.selected || (data?.selected?.id===selectedId?data.selected:row)):null
+  const assignees = data?.assignees || []
+  const canManage = !!data?.capabilities.manage
+  const canNote = !!data?.capabilities.note
+
+  if (!data && queue.failed) return <State locale="zh" failed retry={queue.retry}/>
+  const counts = data?.counts
+  const filtering = kind!=='all'||status!=='all'||severity!=='all'||assignee!=='all'||!!search
+  const clearFilters = ()=>{ setKind('all'); setStatus('all'); setSeverity('all'); setAssignee('all'); setSearch(''); setQuery(''); setPage(1) }
+  const allChecked = items.length>0 && items.every(item=>selected.has(item.id))
+  const toggle=(id:string,on:boolean)=>setSelected(current=>{
+    const next=new Set(current); if(on && next.size<40) next.add(id); else next.delete(id); return next
+  })
+  const toggleAll=(on:boolean)=>setSelected(new Set(on?items.slice(0,40).map(item=>item.id):[]))
+  const actionItem = target
+  const submitCurrent = async () => {
+    if (!actionItem) return
+    if (action==='assign') await request({action:'assign',id:actionItem.id,version:actionItem.version,assignee:actor||null},actor?'已指派并记录审计':'已取消指派')
+    else if (action==='note') await request({action:'note',id:actionItem.id,version:actionItem.version,message},'质量备注已写入时间线')
+    else if (action==='defer') await request({action:'defer',id:actionItem.id,version:actionItem.version,until:until?new Date(until+'T23:59:59').getTime():null},'已暂缓该质量事项')
+    else if (action==='resolve') await request({action:'resolve',id:actionItem.id,version:actionItem.version,resolution:message||'人工确认已处理'},'已记录处理结论并解决')
+  }
+  const actions = (Object.keys(actionLabels) as ActionMode[])
+    .filter(value=>value==='note'?canNote:canManage)
+    .map(value=>({value,label:actionLabels[value]}))
+  const disabledCurrent = busy || (action==='note'&&!message.trim())
+  const chooseItem = (id:string) => {
+    if(id!==selectedId) {
+      setAction(null)
+      setSelectedId(id)
+      detailRef.current?.scrollTo(0,0)
+    }
+    if(window.matchMedia(narrowScreen).matches) setDrawer(true)
+  }
+  const error = issue&&<div className="oq-inline-error" role="alert">
+    {issue.message}<button className="sn-button" type="button" onClick={()=>{setIssue(null);refresh()}}>刷新</button>
+  </div>
+  const details = <aside ref={detailRef} className="oq-detail" aria-label="质量事项详情">
+    {!target?<div className="oq-empty"><Icon name="works" size={22}/><strong>选择一项查看证据</strong></div>:
+      detail.failed?<div className="oq-inline-error" role="alert">详情读取失败。<button type="button" className="sn-button" onClick={detail.retry}>重试</button></div>:<>
+        <header className="oq-detail-head">
+          <div className="oq-detail-kind">
+            <Icon name={kindIcons[target.kind]} size={16}/>
+            <span>{target.kindLabel}</span><code>{shortId(target.id)}</code>
+          </div>
+          <h3>{target.title}</h3>
+          <ItemMeta item={target}/>
+          <p>{target.summary}</p>
+          <div className="oq-detail-times">
+            <span>更新 {dateTime(target.updated)}</span><span>最近发现 {dateTime(target.lastSeen)}</span>
+            <span>版本 {target.version}</span>
+          </div>
+        </header>
+        <div className="oq-detail-body">
+          <EvidenceView item={target}/>
+          <section className="oq-assignment">
+            <div><span>当前负责人</span><strong>{target.assignee?target.assignee.name:'尚未指派'}</strong>
+              {target.assignee&&!target.assignee.available&&<small>该账号当前不可用</small>}</div>
+            {target.deferredUntil&&<div><span>暂缓截止</span><strong>{dateTime(target.deferredUntil)}</strong></div>}
+            {target.status==='resolved'&&<div><span>处理结论</span><strong>{target.resolution}</strong><small>{target.resolvedAt?dateTime(target.resolvedAt):''}</small></div>}
+          </section>
+
+          {(canManage||canNote)&&target.active&&target.status!=='resolved'&&<section className="oq-action-box">
+            <div className="oq-action-tabs" role="tablist" aria-label="当前事项处置方式" onKeyDown={moveActionFocus}>
+              {actions.map(({value,label},index)=><button key={value} type="button" className="sn-button"
+                role="tab" aria-selected={action===value} aria-controls={action===value?'oq-form':undefined}
+                tabIndex={action===value||(!action&&index===0)?0:-1} onClick={()=>setAction(value)}>
+                {label}
+              </button>)}
+              {action&&<button type="button" className="sn-button sn-icon sn-quiet oq-close-action" aria-label="收起处置表单"
+                onClick={event=>{
+                  event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
+                  setAction(null)
+                  setIssue(null)
+                }}><Icon name="close" size={14}/></button>}
+            </div>
+            {canManage&&action==='assign'&&<div className="oq-action-form" id="oq-form" role="tabpanel" aria-label={actionLabels.assign}>
+              <label>负责人<SwanSelect aria-label="负责人" value={actor} onValueChange={setActor}><option value="">尚未指派</option>
+                {assignees.map(person=><option value={person.id} key={person.id}>{person.name} · {person.roleLabels.join(' / ')}</option>)}
+              </SwanSelect></label>
+              <p>仅列出有处置权限的可用成员。</p>
+              <GlassButton size="sm" className="oq-primary" material="tinted" disabled={disabledCurrent} onClick={()=>void submitCurrent()}>保存指派</GlassButton>
+            </div>}
+            {canNote&&action==='note'&&<div className="oq-action-form" id="oq-form" role="tabpanel" aria-label={actionLabels.note}>
+              <label>补充备注<textarea className="sn-field" rows={3} maxLength={600} value={message} onChange={event=>setMessage(event.target.value)} placeholder="记录已核对的事实、需要补充的材料或下一步动作"/></label>
+              <span className="oq-counter">{message.length} / 600</span>
+              <GlassButton size="sm" className="oq-primary" material="tinted" disabled={disabledCurrent} onClick={()=>void submitCurrent()}>写入时间线</GlassButton>
+            </div>}
+            {canManage&&action==='defer'&&<div className="oq-action-form" id="oq-form" role="tabpanel" aria-label={actionLabels.defer}>
+              <label>暂缓至<DeferDate label="暂缓截止日期" value={until} change={setUntil}/></label>
+              <p>可选择未来 90 天内的日期，暂缓不会关闭事项。</p>
+              <GlassButton size="sm" className="oq-primary" material="tinted" disabled={disabledCurrent} onClick={()=>void submitCurrent()}>确认暂缓</GlassButton>
+            </div>}
+            {canManage&&action==='resolve'&&<div className="oq-action-form" id="oq-form" role="tabpanel" aria-label={actionLabels.resolve}>
+              <label>处理结论<textarea className="sn-field" rows={3} maxLength={600} value={message} onChange={event=>setMessage(event.target.value)} placeholder="说明核对结果或完成的人工动作，默认记录人工确认已处理"/></label>
+              <p>仅将事项标记为已解决，不会改动资源。</p>
+              <GlassButton size="sm" className="oq-primary" material="tinted" disabled={disabledCurrent} onClick={()=>void submitCurrent()}>记录结论并解决</GlassButton>
+            </div>}
+          </section>}
+          {canManage&&target.status==='resolved'&&<section className="oq-resolved-actions">
+            <p>仍需处理时可以重新打开。</p>
+            <GlassButton size="sm" className="oq-primary" material="tinted" disabled={busy} onClick={()=>void request({action:'reopen',id:target.id,version:target.version},'已重新打开质量事项')}>重新打开</GlassButton>
+          </section>}
+          {!canNote&&!canManage&&<div className="oq-readonly"><Icon name="lock" size={14}/>当前为只读权限，不能添加备注或处置事项。</div>}
+          {issue?.scope===target.id&&error}
+          <section className="oq-timeline">
+            <div><h4>处理记录 <small>{target.noteCount||0} 条备注</small></h4><button type="button" className="sn-button sn-quiet" onClick={refresh}><Icon name="recent" size={14}/>刷新</button></div>
+            {target.notes?.length?<ol>{[...target.notes].reverse().map(note=><li key={note.id} data-kind={note.kind}>
+              <span>{note.actorName.slice(0,1).toUpperCase()}</span>
+              <article><header><strong>{note.actorName}</strong><time>{dateTime(note.at)}</time></header>
+                <p>{note.message}</p>{note.kind==='event'&&<em>系统事件记录</em>}</article>
+            </li>)}</ol>:<p className="oq-no-notes">还没有处理记录。</p>}
+          </section>
+        </div>
+      </>}
+  </aside>
+  return <div className="oq-panel">
+    {data?<ScanOverview data={data} busy={busy} scan={()=>void request({action:'scan'},'质量扫描已完成，队列已刷新')}/>:
+      <div className="oq-loading" role="status">正在读取质量队列…</div>}
+    {issue?.scope==='queue'&&error}
+    <section className="sn-panel oq-workbench" aria-label="人工队列">
+      <header className="oq-list-head">
+        <div className="oq-status-tabs">
+          <GlassTabs aria-label="快速状态筛选" size="sm" value={status} onValueChange={value=>{setStatus(value);setPage(1)}}
+            options={[
+              {value:'all',label:`全部 ${num(counts?.total)}`},{value:'open',label:`待处理 ${num(counts?.byStatus.open)}`},
+              {value:'assigned',label:`已指派 ${num(counts?.byStatus.assigned)}`},{value:'deferred',label:`暂缓 ${num(counts?.byStatus.deferred)}`},
+              {value:'resolved',label:`已解决 ${num(counts?.byStatus.resolved)}`},
+            ]}/>
+        </div>
+        <GlassInput className="oq-search w-full" size="sm" value={search} onValueChange={setSearch} start={<Icon name="search" size={15}/>}
+          placeholder="搜索标题、目标或负责人" aria-label="搜索质量事项" clearLabel="清空" maxLength={100}
+          optics={{shadow:.5,shadowOffset:.68,shadowSoftness:2.5}} onKeyDown={event=>{if(event.key==='Escape')setSearch('')}}/>
+        <div className="oq-filters">
+          <SwanSelect className="oq-status-filter" aria-label="事项状态" value={status} onValueChange={value=>{setStatus(value);setPage(1)}}>
+            <option value="all">全部状态</option><option value="open">待处理</option><option value="assigned">已指派</option>
+            <option value="deferred">已暂缓</option><option value="resolved">已解决</option>
+          </SwanSelect>
+          <SwanSelect aria-label="事项类型" value={kind} onValueChange={value=>{setKind(value);setPage(1)}}>
+            <option value="all">全部类型</option><option value="duplicate">重复候选</option><option value="metadata">信息缺口</option>
+            <option value="preview">预览异常</option><option value="accessibility">可访问性</option><option value="report">举报聚合</option>
+          </SwanSelect>
+          <SwanSelect aria-label="优先级" value={severity} onValueChange={value=>{setSeverity(value);setPage(1)}}>
+            <option value="all">全部优先级</option><option value="high">高</option><option value="medium">中</option>
+            <option value="low">低</option><option value="info">提示</option>
+          </SwanSelect>
+          <SwanSelect aria-label="指派人" value={assignee} onValueChange={value=>{setAssignee(value);setPage(1)}}>
+            <option value="all">全部负责人</option><option value="unassigned">尚未指派</option><option value="me">指派给我</option>
+            {assignees.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+          </SwanSelect>
+        </div>
+        <button type="button" className="sn-button sn-icon oq-icon-btn" onClick={refresh} aria-label="刷新质量队列" data-swan-hint="刷新质量队列">
+          <Icon name="recent" size={16}/>
+        </button>
+      </header>
+      {canManage&&selected.size>0&&<BatchActions items={items} selected={selected} canNote={canNote} assignees={assignees}
+        busy={busy} request={request} cancel={()=>setSelected(new Set())}/>}
+      <div className="oq-split">
+        <div className="oq-list-panel" aria-busy={!data}>
+          <div className="oq-list-summary">
+            {canManage&&items.length>0&&<label className="oq-select-all">
+              <input type="checkbox" checked={allChecked} ref={node=>{if(node)node.indeterminate=selected.size>0&&!allChecked}} onChange={event=>toggleAll(event.target.checked)}/>
+              <span><Icon name="check" size={12}/></span>{allChecked?'取消全选':'选择本页'}
+            </label>}
+            <span>共 {num(data?.total)} 项</span>
+            {filtering&&<button type="button" className="sn-button sn-quiet" onClick={clearFilters}>清除筛选</button>}
+          </div>
+          {data&&!items.length?<div className="oq-empty">
+            <Icon name={data.scan?'check':'search'} size={23}/>
+            <strong>{data.scan?'当前筛选下没有质量事项':'还没有扫描结果'}</strong>
+            {filtering?<button type="button" className="sn-button" onClick={clearFilters}>清除全部筛选</button>:
+              !data.scan&&<p>{data.capabilities.scan?'开始首次扫描后可查看质量事项。':'请联系有权扫描的成员运行首次扫描。'}</p>}
+          </div>:<div className="oq-rows">
+            {items.map(item=><QueueRow key={item.id} item={item} active={item.id===selectedId} checked={selected.has(item.id)}
+              canManage={canManage} select={()=>chooseItem(item.id)} toggle={on=>toggle(item.id,on)}/>)}
+          </div>}
+          {data&&items.length>0&&<footer className="oq-list-foot">
+            <span>第 {data.page||1} / {data.pages||1} 页</span>
+            <div className="sn-actions">
+              <button type="button" className="sn-button oq-page-btn" disabled={(data.page||1)<=1} onClick={()=>setPage(value=>Math.max(1,value-1))}><Icon name="back" size={14}/>上一页</button>
+              <button type="button" className="sn-button oq-page-btn" disabled={(data.page||1)>=(data.pages||1)} onClick={()=>setPage(value=>value+1)}>下一页<Icon name="forward" size={14}/></button>
+            </div>
+          </footer>}
+        </div>
+        {items.length>0&&(drawer?<DetailSheet close={()=>setDrawer(false)}>{details}</DetailSheet>:details)}
+      </div>
+    </section>
+  </div>
+}

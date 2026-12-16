@@ -1,0 +1,38 @@
+name: Swan UI production rehearsal
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SWAN_DOMAIN: swan.example.com
+      COMPOSE_PROJECT_NAME: swan-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the release archive and validate its contents
+        run: |
+          python3 deploy/pack.py
+          sha256sum -c swan-ui-deploy.zip.sha256
+          python3 deploy/release-gate-checks.py archive --zip swan-ui-deploy.zip --checksum swan-ui-deploy.zip.sha256 --origin https://swan.example.com
+          unzip -q swan-ui-deploy.zip -d "$RUNNER_TEMP/release"
+      - name: Rehearse the production build without publishing or requesting certificates
+        run: |
+          cd "$RUNNER_TEMP/release"
+          docker compose config --quiet
+          docker compose run --rm --no-deps -T --entrypoint caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker compose run --rm --no-deps -T --entrypoint caddy -v "$PWD/deploy/Caddyfile.maintenance:/etc/caddy/Caddyfile.maintenance:ro" caddy validate --config /etc/caddy/Caddyfile.maintenance --adapter caddyfile
+          docker compose build app
+          docker compose up --wait --wait-timeout 120 app
+          docker compose exec -T app node src/launch-check.mjs
+          docker compose run --rm --no-deps -T -v "$PWD/deploy/release-gate-checks.py:/check.py:ro" app python3 /check.py static --dir /app/liquid-glass/.output/public --origin https://swan.example.com
+      - name: Report application failures
+        if: failure()
+        run: |
+          cd "$RUNNER_TEMP/release" && docker compose logs --tail=80 app

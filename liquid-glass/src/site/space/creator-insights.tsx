@@ -1,0 +1,134 @@
+import { useState, type PointerEvent } from 'react'
+import { SwanSelect } from '../controls/choice'
+import { localizedPath } from '../i18n'
+import { useData } from './model'
+import { type Area, money, State } from './portal'
+import { creatorWords } from './creator-words'
+import { words } from './words'
+import { writing } from './writing'
+import { copyFor } from './lex'
+import { Icon } from './controls'
+import './creator-insights.css'
+
+const measures=['views','copies','saved','remixes','earned'] as const
+type Metric=typeof measures[number]
+type Point={day:string}&Record<Metric,number|null>
+type Credit={id:string;title:string;credit:string;published:number}
+type Details={
+  title:string;published:number;enabled:boolean;copyAvailable:boolean;series:Point[]
+  saved:number;earnings:null|{earned:number;hold:number;sold:number}
+  parent:Credit|null;remixes:Credit[]
+}
+
+export function WorkInsights({id,desk,locale}:Area&{id:string}){
+  const w=words(locale),t=creatorWords(locale),c=copyFor(locale)
+  const [days,change]=useState(30)
+  const [metric,select]=useState<Metric>('views')
+  const [index,inspect]=useState(days-1)
+  const {data,...request}=useData<Details>('/api/insights?item='+id+'&days='+days,desk.user.id)
+  const back=<a className="sp-link" href="#stats"><Icon name="back" size={15}/>{t.overview}</a>
+  if(!data)return <>{back}<State locale={locale} {...request}/></>
+  const {series,remixes,parent,earnings}=data
+  const available=measures.filter(key=>key!=='earned'||!!earnings)
+  const detail=(work:string)=>localizedPath('/community?item='+work,locale)
+  const count=(n:number|null,key:Metric)=>n===null?'—':key==='earned'?money(n):n.toLocaleString(locale)
+  const totals=(key:Metric)=>{
+    const seen=series.flatMap(point=>point[key]===null?[]:[point[key]])
+    return seen.length?seen.reduce((n,x)=>n+x,0):null
+  }
+  const active=Math.min(index,series.length-1)
+  const value=series[active]?.[metric]??null
+  const peak=Math.max(0,...series.map(point=>point[metric]??0))
+  const current=series[active]?.day+' · '+(value===null?t.unavailable:count(value,metric))
+  const hint=metric==='saved'?t.saveInfo:metric==='remixes'?t.remixInfo:metric==='earned'?t.incomeInfo:t.privacy
+  const options=desk.works.filter(work=>!!work.published&&!work.hidden)
+  function pointAt(event:PointerEvent<HTMLDivElement>){
+    const {left,width}=event.currentTarget.getBoundingClientRect()
+    const index=Math.floor((event.clientX-left)*series.length/width)
+    inspect(Math.max(0,Math.min(index,series.length-1)))
+  }
+  function relation(work:Credit){
+    return <a className="ci-credit" key={work.id} href={detail(work.id)}>
+      <bdi>{work.title}</bdi><span><bdi>{work.credit}</bdi> · {new Date(work.published).toLocaleDateString(locale,{timeZone:'Asia/Shanghai'})}</span>
+      <Icon name="out" size={15}/>
+    </a>
+  }
+  return <section className="ci-root" aria-label={t.open}>
+    <div className="ci-head sn-actions">
+      {back}
+      <SwanSelect aria-label={t.choose} value={id} onValueChange={next=>location.hash='stats='+next}>
+        {options.map(item=><option key={item.id} value={item.id}>{item.id===id?data.title:item.title}</option>)}
+      </SwanSelect>
+      <div className="sn-actions">
+        <a href={detail(id)} className="sn-button sn-quiet">{writing(locale).public}<Icon name="out" size={15}/></a>
+        <a href={'#edit='+id} className="sn-button"><Icon name="edit" size={15}/>{w.edit}</a>
+      </div>
+    </div>
+    <div className="sn-panel ci-trend">
+      <div className="sp-flex">
+        <div><h3>{t.trend}</h3><span className="ci-range">{series[0].day} – {series.at(-1)?.day}</span></div>
+        <div className="ci-period sn-segments" role="group" aria-label={t.date}>
+          {([7,30,90] as const).map(n=>
+            <button type="button" key={n} aria-pressed={n===days} onClick={()=>{change(n);inspect(n-1)}}>
+              {n===7?w.week:n===30?w.month:t.days90}
+            </button>)}
+        </div>
+      </div>
+      <div className="ci-metrics" role="group" aria-label={t.trend}>
+        {available.map(key=>
+          <button type="button" key={key} aria-pressed={key===metric} data-metric={key} onClick={()=>select(key)}>
+            <span>{t[key]}</span>
+            <strong>{count(totals(key),key)}</strong>
+          </button>)}
+      </div>
+      <div className="ci-current">
+        <span>{t[metric]}</span><strong>{current}</strong>
+      </div>
+      <div className="ci-bars" role="slider" tabIndex={0} aria-label={t[metric]} aria-valuemin={0}
+        aria-valuemax={series.length-1} aria-valuenow={active} aria-valuetext={current}
+        onPointerMove={pointAt} onPointerDown={pointAt}
+        onKeyDown={e=>{
+          if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','End'].includes(e.key))return
+          e.preventDefault()
+          inspect(e.key==='Home'?0:e.key==='End'?series.length-1:Math.min(series.length-1,Math.max(0,active+(['ArrowRight','ArrowUp'].includes(e.key)?1:-1))))
+        }}>
+        {series.map((point,i)=><div key={point.day} aria-hidden data-current={active===i||undefined}>
+          {point[metric]===null?<i data-empty=""/>:<i data-zero={point[metric]===0||undefined} style={{height:100*point[metric]/(peak||1)+'%'}}/>}
+        </div>)}
+      </div>
+      <div className="ci-axis" aria-hidden>{[0,Math.floor(days/2),days-1].map(i=><span key={i}>{series[i].day.slice(5)}</span>)}</div>
+      <p>{hint}</p>
+      {!data.enabled&&<p>{t.disabled}</p>}
+      {!data.copyAvailable&&<p>{t.restricted}</p>}
+      <details className="ci-table swan-disclosure"><summary>{t.daily}</summary>
+        <div tabIndex={0}>
+          <table>
+            <thead><tr><th scope="col">{t.date}</th>{available.map(key=><th scope="col" key={key}>{t[key]}</th>)}</tr></thead>
+            <tbody>{[...series].reverse().map(point=><tr key={point.day}><th scope="row">{point.day}</th>
+              {available.map(key=><td key={key}>{count(point[key],key)}</td>)}
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+    <div className="ci-totals">
+      <h3>{t.overview}</h3>
+      <div className="ci-summaries">
+        <div><span>{c.total}</span><strong>{data.saved.toLocaleString(locale)}</strong></div>
+        <div><span>{t.totalRemixes}</span><strong>{remixes.length.toLocaleString(locale)}</strong></div>
+        {earnings&&<>
+          <div><span>{t.revenue}</span><strong>{money(earnings.earned)}</strong></div>
+          <div><span>{t.hold}</span><strong>{money(earnings.hold)}</strong></div>
+          <div><span>{t.sold}</span><strong>{earnings.sold.toLocaleString(locale)}</strong></div>
+        </>}
+      </div>
+      <p>{earnings?t.incomeInfo:t.offline}</p>
+      {earnings&&<a href="#income" className="sp-link">{c.income}<Icon name="forward" size={14}/></a>}
+    </div>
+    <div className="ci-relations sn-rail">
+      {parent&&<><h3>{w.originalWork}</h3>{relation(parent)}</>}
+      <h3>{t.totalRemixes}</h3>
+      {!remixes.length?<p>{t.none}</p>:remixes.map(relation)}
+    </div>
+  </section>
+}

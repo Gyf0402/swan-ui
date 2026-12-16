@@ -1,0 +1,71 @@
+/* Media controls share one save action with the public name and theme. */
+.cpm-fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.cpm-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.cpm-field .sn-actions { flex: none; max-width: 100%; gap: 6px }
+.cpm-field .cpg-error { width: 100% }
+.cpm-field bdi { white-space: nowrap }
+.cpm-field h4 { font-weight: 590; margin-bottom: 2px }
+.cpm-fields > .cpg-help { border-top: 1px solid var(--rail); padding-top: 12px }
+@container creator-settings (max-width: 550px) {
+  .cpm-field { flex-direction: column; align-items: start }
+  .cpm-field .sn-button { padding-inline: 10px }
+  .cpm-field .sn-quiet { padding-inline: 4px }
+}
+
+.uc-dialog:has(.cpm-crop[data-kind=cover]) { max-width: min(760px, 100vw - 24px) }
+.cpm-crop canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 12px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background: var(--muted);
+}
+.cpm-crop canvas:active { cursor: grabbing }
+.cpm-crop[data-kind=avatar] canvas {
+  border-radius: 50%;
+  width: min(85%, 36dvh, 285px);
+  outline: 1px solid var(--rail);
+  outline-offset: 3px;
+}
+.uc-dialog .cpm-crop p { font-size: 13px; margin-block: 16px; line-height: 1.55 }
+.uc-dialog .cpm-crop label {
+  display: grid;
+  grid-template-columns: minmax(74px, 25%) minmax(50px, 1fr) 42px;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0;
+  font-size: 13px;
+  font-weight: 480;
+  line-height: 1.25;
+}
+.cpm-crop label span:last-child { text-align: end; color: var(--muted-foreground); font-variant-numeric: tabular-nums }
+.uc-dialog .cpm-crop input[type=range] {
+  min-width: 0;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--brand);
+  background: none;
+  cursor: pointer;
+}
+.uc-dialog .cpm-crop input:disabled { cursor: default }
+.cpm-crop footer .sn-quiet { margin-inline-end: auto; padding-inline: 4px }
+@media (max-width: 410px) {
+  .uc-dialog .cpm-crop footer { gap: 6px }
+  .cpm-crop footer .sn-button { padding-inline: 9px }
+}

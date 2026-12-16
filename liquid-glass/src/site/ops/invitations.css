@@ -1,0 +1,28 @@
+.iv-trigger{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:550;color:var(--ops-accent);padding-block:6px;min-height:32px}
+.iv-trigger:disabled{color:var(--ops-muted);opacity:.55;cursor:default}
+.ops-switch>.iv-trigger{margin-top:9px}
+.iv-note{font-size:13px;color:var(--ops-accent);margin-top:12px}
+.iv-manager{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;text-align:left}
+.iv-manager p,.iv-manager small,.iv-pass span{font-size:13px;line-height:1.6;color:var(--ops-muted);overflow-wrap:anywhere}
+.iv-manager p[role=status],.iv-manager small[data-active]{color:var(--ops-accent)}
+.iv-fields{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.iv-fields>div:not([data-glass-host]){display:grid;gap:6px;flex:1 1 90px;font-size:13px;font-weight:550}
+.iv-fields .swan-choice{width:100%;height:36px}
+.iv-fields .uc-primary{min-height:36px}
+.iv-meta,.iv-pass>div{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.iv-meta{border-top:1px solid var(--ops-border);padding-top:15px;margin-top:5px}
+.iv-pass{padding:16px;border:1px solid var(--ops-divider);border-radius:18px;background:var(--ops-wash);display:grid;gap:12px}
+.iv-pass code{display:block;max-width:100%;text-align:center;font-family:ui-monospace,monospace;font-size:clamp(13px,3.6vw,19px);letter-spacing:.02em;line-height:1.55;font-weight:600;user-select:all;overflow-wrap:anywhere;color:var(--ops-accent);padding:8px 0}
+.iv-list{max-height:min(32dvh,320px);overflow:auto;overscroll-behavior:contain;display:grid;gap:2px;min-height:0}
+.iv-list:empty{display:none}
+.iv-line{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(65px,1fr);gap:12px;align-items:center;min-height:64px;overflow-wrap:anywhere;font-size:13px}
+.iv-line+.iv-line{border-top:1px solid var(--ops-border)}
+.iv-line>div{display:grid;gap:2px;justify-items:start;padding:8px 0}
+.iv-line>div:last-child:not(:nth-child(2)){justify-content:end;justify-items:end;padding-right:6px}
+.iv-line small{font-size:12px}
+@media(max-width:540px){
+  .iv-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .iv-fields>:last-child{grid-column:1/-1;width:100%}
+  .iv-pass{padding:12px}
+  .iv-line{gap:6px}
+}

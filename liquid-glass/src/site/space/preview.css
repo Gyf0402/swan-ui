@@ -1,0 +1,43 @@
+.uc-frame{position:relative;aspect-ratio:1.6;container-type:inline-size;background:var(--stage);isolation:isolate;overflow:hidden}
+.uc-frame iframe{display:block;width:100%;height:100%;border:0;color-scheme:light;background:var(--stage)}
+.uc-frame[data-tile]{position:absolute;inset:0;aspect-ratio:auto}
+.uc-frame[data-tile] iframe{width:800px;height:500px;transform-origin:0 0;transform:scale(tan(atan2(100cqw,800px)));pointer-events:none}
+.uc-art{width:100%;height:100%;object-fit:contain;aspect-ratio:1.6;display:block;background:var(--stage)}
+.uc-missing{display:grid;place-items:center;min-height:100%;aspect-ratio:1.6;color:var(--muted-foreground);font-size:13px}
+.uc-avatar{display:inline-grid;place-items:center;flex-shrink:0;color:var(--foreground);border-radius:50%;font-weight:600;letter-spacing:-.025em;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent);line-height:1}
+.uc-dialog{position:fixed;inset:0;max-width:min(420px,calc(100vw - 28px));width:100%;max-height:min(90dvh,calc(100dvh - 24px));margin:auto;overscroll-behavior:contain;border-radius:26px;border:1px solid var(--rail);background:var(--background);box-shadow:0 20px 95px #0d172a2e,0 1px 5px #0d172a12;color:var(--foreground);font-size:14px;overflow:auto}
+.uc-dialog[data-wide]{max-width:min(960px,calc(100vw - 24px))}
+.uc-dialog::backdrop{background:rgb(15 20 29/.33);backdrop-filter:blur(8px)}
+.uc-dialog>div:first-child{padding:22px 24px 25px;overflow:clip}
+.uc-dialog header{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:0 0 20px}
+.uc-dialog header h2{font-size:20px;letter-spacing:-.035em;font-weight:650;overflow-wrap:anywhere}
+.uc-dialog button,.uc-quiet{cursor:pointer}
+.uc-quiet{background:var(--muted);height:32px;width:32px;flex:none;display:inline-grid;place-items:center;border-radius:50%;color:var(--muted-foreground)}
+.uc-quiet:hover{color:var(--foreground);background:color-mix(in srgb,var(--foreground) 10%,transparent)}
+.uc-dialog input:not([type=checkbox]),.uc-dialog .swan-choice,.uc-dialog textarea{border:1px solid var(--border);border-radius:12px;background:var(--background);color:inherit;padding:10px 12px;width:100%;font:inherit}
+.uc-dialog textarea{resize:none;min-height:96px;display:block}
+.uc-dialog :is(input,.swan-choice,textarea):focus{outline:2px solid var(--brand);outline-offset:2px}
+.uc-dialog p{font-size:14px;line-height:1.7;color:var(--muted-foreground);overflow-wrap:anywhere}
+.uc-dialog label{display:grid;gap:8px;margin-bottom:14px}
+.uc-dialog footer{margin-top:22px;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.uc-card{--sw-quiet:var(--muted-foreground)}
+.uc-card .sw-caption>div:first-child{min-width:0}
+.uc-card .sw-caption :is(h3,div:first-child>span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uc-card .sw-caption h3:hover{color:var(--brand)}
+.uc-rank{font:650 14px/1 var(--font-sans);position:absolute;z-index:1;top:12px;left:12px;background:rgb(254 254 255/.86);border:1px solid #fff7;backdrop-filter:blur(16px);box-shadow:0 1px 5px #14182514,0 3px 19px #17188d0d;border-radius:999px;letter-spacing:-.02em;padding:7px 10px;min-width:32px;text-align:center;font-variant-numeric:tabular-nums;color:#131721;pointer-events:none}
+.uc-rank:is([data-place="1"],[data-place="2"],[data-place="3"]){background:rgb(20 21 25/.86);border-color:rgb(255 255 255/.24);color:white;box-shadow:var(--sn-key)}
+.uc-dialog .uc-error,.uc-error{color:light-dark(#a2282d,#ff9f9f);font-size:13px;margin-top:10px}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes uc-show{from{opacity:0;transform:scale(.98) translateY(6px)}}
+ .uc-dialog[open]{animation:uc-show .2s ease-out}
+}
+@media(max-width:540px){
+ .uc-dialog>div:first-child{padding:18px}
+ .uc-dialog :is(input,.swan-choice,textarea){font-size:16px}
+}
+.uc-primary[data-glass-host]{color:var(--background);background:var(--foreground);box-shadow:var(--sn-key)}
+.uc-primary[data-glass-host]:enabled:hover,.uc-primary[data-glass-host]:any-link:hover{background:color-mix(in srgb,var(--foreground) 88%,var(--background))}
+.uc-frame:not([data-tile]) iframe{position:absolute;inset:0}
+@container (max-width:800px){
+  .uc-frame:not([data-tile]) iframe{width:800px;height:500px;transform-origin:0 0;transform:scale(tan(atan2(100cqw,800px)))}
+}

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 共创入口与认领规则
+    url: https://github.com/ithtelab/swan-ui/blob/main/CONTRIBUTING.md
+    about: 先查同类改动和正在认领的任务。账号、付款和私密问题请走站内反馈。
