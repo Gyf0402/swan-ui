@@ -43,6 +43,7 @@ async function fixture(file, name, bindings = {}) {
     context,
     render(props) { cursor = elements.length = 0; return context[name](props) },
     find: type => elements.find(el => el.type === type),
+    all: type => elements.filter(el => el.type === type),
     byClass: name => elements.find(el => el.className?.split(' ').includes(name)),
   }
 }
@@ -190,4 +191,124 @@ test('空结果仍保留全库有效的高级筛选，逐字输入不重建全�
   render()
   assert.equal(writes.length, 1)
   assert.equal(writes[0].search.effect, undefined)
+})
+
+test('高级筛选同步桌面分类、手机分类和预览数量，取消后恢复全量', async () => {
+  const empty = () => ({})
+  const info = (id, title) => ({ id, title, category:'buttons', author:'Author', tags:[], image:true, count:1, tile:'cover-'+id })
+  const a = info('21st-aaaaaaaaaaaaaaaaaaaa', 'GSAP Button')
+  const b = info('21st-bbbbbbbbbbbbbbbbbbbb', 'Plain Button')
+  const entries = [a, b].map(row => ({ kind:'snapshot', id:row.id, info:row, document:snapshotDocument(row) }))
+  const hidden = new Set()
+  let search = { group:'21st', effect:'gsap' }
+  let facts = new Map([
+    [a.id, declaredDetails('MIT',['react','gsap'])],
+    [b.id, declaredDetails('MIT',['react'])],
+  ])
+  const writes = []
+  const gallery = await fixture('gallery.tsx', 'Gallery', {
+    ...grid, ...filters, categories, collection:[], indexCreators,
+    labels:empty, searchLabels:empty, filterLabels, communityWords:empty, siteWords:empty,
+    usePublication: () => ({ hidden }), useDiscoveryDensity: () => ['a'], useCompactFilters: () => undefined,
+    useLocation: ({ select }) => select({ search }), useNavigate: () => next => writes.push(next),
+    useLocalSearch: () => ({ query:'', ready:true, state:{} }), useDeferredValue: value => value, useEffect: fn => fn(),
+    useVisualFinder:empty, useBrowse:empty, useSearchWorks: () => ({ data:[] }), useSearchMeasure() {},
+    useSnapshot: () => ({ entries, loading:false, failed:false }), useDeclaredFacts: () => ({ facts, loading:false, failed:false, reload(){} }),
+    useDiscovery:empty, usePopularity:empty, arranged: () => [], asEntry: entry => entry, column:'',
+    searchCatalog, FacetTabs:'facet', SearchField:'field', DiscoveryFilterControls:'controls',
+    VisualFinder:'visual', FeedbackLink:'feedback', EntryCards:'cards', CatalogPager:'pager',
+    SwanSelect:'select', GlassButtonGroup:'group', localizedPath: path => path,
+  })
+  const render = () => gallery.render({ section:'components', locale:'en' })
+  const categoryOptions = () => gallery.all('facet').find(el => el.options?.some(option => option.value === 'buttons')).options
+  const mobileButtons = () => gallery.all('option').find(el => el.value === 'buttons')
+  const previewCount = () => gallery.byClass('sw-preview-count').children[0]
+  const cards = () => gallery.find('cards')?.entries.map(entry => entry.id) ?? []
+
+  render()
+  assert.deepEqual(cards(), [a.id])
+  assert.equal(categoryOptions().find(option => option.value === 'buttons').count, 1)
+  assert.equal(categoryOptions().find(option => option.value === 'all').count, 1)
+  assert.match(mobileButtons().children.join(''), /\(1\)/)
+  assert.equal(previewCount(), 1)
+  assert.equal(gallery.find('controls').options.effect.find(row => row.value === 'gsap').count, 1)
+
+  search = { group:'21st' }
+  render()
+  assert.deepEqual(cards(), [a.id, b.id])
+  assert.equal(categoryOptions().find(option => option.value === 'buttons').count, 2)
+  assert.equal(categoryOptions().find(option => option.value === 'all').count, 2)
+  assert.match(mobileButtons().children.join(''), /\(2\)/)
+  assert.equal(previewCount(), 2)
+
+  // Switching or clearing conditions updates only the URL/search state.
+  search = { group:'21st', effect:'gsap' }
+  render()
+  gallery.find('controls').onToggle('effect','gsap')
+  assert.equal(writes.at(-1).search.effect, undefined)
+  gallery.find('controls').onClear()
+  assert.equal(writes.at(-1).search.effect, undefined)
+  assert.equal(writes.at(-1).search.stack, undefined)
+  assert.equal(writes.at(-1).search.license, undefined)
+})
+
+test('高级筛选加载或失败时不把未筛选卡片当命中，保留选择并可重试', async () => {
+  const empty = () => ({})
+  const info = { id:'21st-cccccccccccccccccccc', title:'Plain Button', category:'buttons', author:'Author', tags:[], image:true, count:1, tile:'cover' }
+  const entries = [{ kind:'snapshot', id:info.id, info, document:snapshotDocument(info) }]
+  const hidden = new Set()
+  let search = { group:'21st', effect:'gsap' }
+  let facts = new Map()
+  let loading = false
+  let failed = false
+  let reloads = 0
+  const declaredCalls = []
+  const snapshotCalls = []
+  const gallery = await fixture('gallery.tsx', 'Gallery', {
+    ...grid, ...filters, categories, collection:[], indexCreators,
+    labels:empty, searchLabels:empty, filterLabels, communityWords:empty, siteWords:empty,
+    usePublication: () => ({ hidden }), useDiscoveryDensity: () => ['a'], useCompactFilters: () => false,
+    useLocation: ({ select }) => select({ search }), useNavigate: () => () => {},
+    useLocalSearch: () => ({ query:'', ready:true, state:{} }), useDeferredValue: value => value, useEffect: fn => fn(),
+    useVisualFinder:empty, useBrowse:empty, useSearchWorks: () => ({ data:[] }), useSearchMeasure() {},
+    useSnapshot: enabled => { snapshotCalls.push(enabled); return { entries, loading:false, failed:false } },
+    useDeclaredFacts: enabled => {
+      declaredCalls.push(enabled)
+      return { facts, loading, failed, reload: () => { reloads++ } }
+    },
+    useDiscovery:empty, usePopularity:empty, arranged: () => [], asEntry: entry => entry, column:'',
+    searchCatalog, FacetTabs:'facet', SearchField:'field', DiscoveryFilterControls:'controls',
+    VisualFinder:'visual', FeedbackLink:'feedback', EntryCards:'cards', CatalogPager:'pager',
+    SwanSelect:'select', GlassButtonGroup:'group', localizedPath: path => path,
+  })
+  const render = () => gallery.render({ section:'components', locale:'en' })
+  const failureStatus = () => gallery.all('p').find(el => el.className?.split(' ').includes('sw-search-status'))
+
+  // Loading: unknown snapshot facts never count as hits; selection and a status stay visible.
+  loading = true
+  render()
+  assert.equal(gallery.find('cards'), undefined)
+  assert.ok(gallery.byClass('sw-loading'))
+  assert.ok(gallery.all('item').some(el => String(el['aria-label'] || '').includes('GSAP')))
+  assert.equal(failureStatus().children[0], filterLabels('en').loading)
+  assert.equal(reloads, 0)
+
+  // Failure: keep the selected filter and show explanation plus retry.
+  loading = false
+  failed = true
+  render()
+  assert.equal(gallery.find('cards'), undefined)
+  assert.ok(gallery.byClass('sw-none'))
+  assert.ok(gallery.all('item').some(el => String(el['aria-label'] || '').includes('GSAP')))
+  const status = failureStatus()
+  assert.equal(status.children[0], filterLabels('en').failed)
+  assert.equal(status.role, 'alert')
+  status.children.find(child => child?.type === 'button').onClick()
+  assert.equal(reloads, 1)
+
+  // Ordinary browsing does not request the declared facts index.
+  search = { group:'all' }
+  render()
+  assert.equal(declaredCalls.at(-1), false)
+  assert.equal(snapshotCalls.at(-1), false)
 })

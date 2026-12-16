@@ -30,7 +30,7 @@ import { DiscoveryFilterControls } from './search-advanced'
 import { filterLabels, formatRelaxSuggestion } from './search-filter-labels'
 import { useDeclaredFacts } from './search-facts'
 import {
-  activeDiscoveryFilters, encodeDiscoveryFilters, factOptions, filterDiscovery,
+  activeDiscoveryFilters, discoveryMatcher, encodeDiscoveryFilters, factOptions, filterDiscovery,
   parseDiscoveryFilters, sameDiscoveryFilters, availableDiscoveryFilters, suggestFilterRelaxation,
   type DiscoveryFacet, type FactCounts, type RelaxTarget,
 } from './search-filters'
@@ -171,12 +171,14 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
       scores:new Map(rows.map(entry=>[entry.id,visualScores.get(entry.id)!])),
     }
   },[catalog,visualActive,visualScores])
-  const baseGrid=useMemo(()=>buildGrid(library,group,category,sort,ranking,editorial,!!deferred||visualActive,preview,scores),
-    [library,group,category,sort,ranking,editorial,deferred,visualActive,preview,scores])
-  const factView=useMemo(()=>isLibrary&&advancedVisible&&!declared.loading&&!declared.failed
-    ?filterDiscovery(baseGrid.filtered,discovery,declared.facts)
-    :{rows:baseGrid.filtered,counts:emptyCounts},
-    [isLibrary,advancedVisible,baseGrid.filtered,discovery,declared.loading,declared.failed,declared.facts])
+  const discoveryFilter=useMemo(()=>isLibrary&&advancedVisible
+    ?discoveryMatcher(discovery,declared.facts):undefined,
+    [isLibrary,advancedVisible,discovery,declared.facts])
+  const baseGrid=useMemo(()=>buildGrid(library,group,category,sort,ranking,editorial,!!deferred||visualActive,preview,scores,discoveryFilter),
+    [library,group,category,sort,ranking,editorial,deferred,visualActive,preview,scores,discoveryFilter])
+  const factCounts=useMemo(()=>isLibrary&&advancedVisible
+    ?filterDiscovery(baseGrid.scope,discovery,declared.facts).counts:emptyCounts,
+    [isLibrary,advancedVisible,baseGrid.scope,discovery,declared.facts])
   const validationReady = searchReady && !staleSource && deferred === q.trim() && !!inventory
   const usableDiscovery = useMemo(
     () => (inventory && snapshot.entries.every(row=>declared.facts.has(row.id))
@@ -188,8 +190,8 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     if (!validationReady || discoveryReady) return
     update(encodeDiscoveryFilters(usableDiscovery), false)
   }, [validationReady, discoveryReady, usableDiscovery])
-  const grid=useMemo(()=>({...baseGrid,filtered:factView.rows,quiet:baseGrid.quiet&&factView.rows.length>0}),[baseGrid,factView])
-  const options=useMemo(()=>factOptions(factView.counts,discovery),[factView.counts,discovery])
+  const grid=baseGrid
+  const options=useMemo(()=>factOptions(factCounts,discovery),[factCounts,discovery])
   const flows=useMemo(()=>{
     if (visualActive) return []
     const rows = platform==='allScenes' ? [...ideas,...scenes] :
@@ -214,6 +216,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const pending=(needsArchive&&snapshot.loading)||(needsPosts&&creators.loading)||(advancedVisible&&declared.loading)||deferred!==q.trim()||visual.pending
   const failed=(needsArchive&&snapshot.failed)||(needsPosts&&creators.failed)||visual.failed
   const partialFacts=advancedVisible&&declared.failed
+  const pendingFacts=advancedVisible&&declared.loading&&discoveryCount>0&&!advancedOpen
   const loading=!!((isLibrary && (!hydrated||remote.loading||staleSource)) || (pending&&!cards.length))
   const partial=!!((loading&&!remote.previous)||pending||failed||partialFacts)
   const filteredView = isLibrary ? !!category||group!=='all'||preview||advancedActive : platform!=='allScenes'
@@ -309,7 +312,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
           <FacetTabs label={t.categories} value={category ?? 'all'}
             onValueChange={value => update({ category: value === 'all' || category === value ? undefined : value })}
             options={[
-              { value: 'all', label: t.allCategories, count: partial ? '–' : preview ? Object.values(counts).reduce((n,v)=>n+(v??0),0) : sources[group] },
+              { value: 'all', label: t.allCategories, count: partial ? '–' : Object.values(counts).reduce((n,v)=>n+(v??0),0) },
               ...available.map(value => ({ value, label: categories[value][locale], count: partial ? '–' : counts[value] ?? 0 })),
             ]} />
         </div>
@@ -377,6 +380,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
         {failures.filter(row=>row.failed).map(row=><p key={row.message} className="sw-note sw-search-status" role="alert">
           {row.message}<GlassButton size="sm" onClick={row.retry} aria-label={t.retry+' · '+row.message}>{t.retry}</GlassButton>
         </p>)}
+        {pendingFacts&&<p className="sw-note sw-search-status" role="status">{filterText.loading}</p>}
         {isLibrary && !loading && quiet && !popularity.loading && !popularity.failed && <p className="sw-note">{t.quiet}</p>}
         {loading ? <div className="sw-grid sw-loading" role="status" aria-label={visualActive?copy.visualPreparing:searching?copy.waiting:t.indexLoading} aria-busy>
           {Array.from({length:24},(_,i)=><div key={i} aria-hidden>
