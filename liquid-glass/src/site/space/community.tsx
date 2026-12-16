@@ -10,7 +10,7 @@ import { FeedbackLink } from './feedback-link'
 import { measure, useSearchMeasure } from '../activity'
 import { arranged, useDiscovery } from './discovery'
 import { FeatureIntro } from './feature'
-import { localizedPath, type Locale, brand } from '../i18n'
+import { dashboardPath, localizedPath, type Locale, brand } from '../i18n'
 import { usePublication } from '../publication'
 import { EntryCards } from '../collection/cards'
 import { collection } from '../collection/catalog'
@@ -107,7 +107,7 @@ function CurationHub({locale,search}:{locale:Locale;search:Record<string,unknown
     network.retry()
     if(userId)deskRequest.retry()
   }
-  const create=()=>location.assign('/dashboard#new')
+  const create=()=>location.assign(dashboardPath(locale,'new'))
   const tab=(next:CommunitySection)=>location.assign(localizedPath('/community'+(next==='latest'?'':'?tab='+next),locale))
   return <>
     <div className="uc-head">
@@ -118,7 +118,7 @@ function CurationHub({locale,search}:{locale:Locale;search:Record<string,unknown
     {hub.failed?<Empty title={t.failed} text={t.retry} action={hub.retry}/>:
       !hub.data?<div className="uc-pending" aria-busy>{t.loading}</div>:
       collections?<PublicCollections locale={locale} hub={hub.data} ownCollections={network.data?.collections}
-          onEdit={()=>location.assign(localizedPath('/dashboard#albums',locale))}/>:
+          onEdit={()=>location.assign(dashboardPath(locale,'albums'))}/>:
         <ChallengesBoard locale={locale} hub={hub.data} desk={desk} data={network.data||null} reload={reload}/>}
   </>
 }
@@ -194,7 +194,7 @@ function Discover({locale,search}:{locale:Locale;search:Record<string,unknown>})
     [hot,picks,author,origin,kind,hidden,terms])
   const spotlight=studies.length>0
   useSearchMeasure(query,list.length+studies.length,!hot&&!!status.data)
-  const create=()=>location.assign('/dashboard#new')
+  const create=()=>location.assign(dashboardPath(locale,'new'))
   return <>
     <div className="uc-head">
       <div>{author?<a className="uc-back" href={localizedPath('/community',locale)}><Icon name="back"/>{communityName[locale]}</a>:<h1>{communityName[locale]}</h1>}</div>
@@ -295,7 +295,7 @@ function ReadWork({locale,id}:LocaleProp&{id:string}){
         {purchase}
         {work.ai&&!work.price&&work.license!=='reference'&&work.origin!=='find'&&
           <AgentMenu id={id} title={work.title} locale={locale} image={work.picture?'/api/showcase/'+id+'/cover?v='+work.published:undefined}/>}
-        {reuse&&<GlassButton size="sm" material="tinted" className="uc-primary" asChild><a href={'/dashboard#remix='+id}>{w.remixAction}</a></GlassButton>}
+        {reuse&&<GlassButton size="sm" material="tinted" className="uc-primary" asChild><a href={dashboardPath(locale,'remix='+id)}>{w.remixAction}</a></GlassButton>}
         <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={work.title}>
           {link&&!local&&<>
             <GlassButtonGroupItem asChild><a href={link} target="_blank" rel="noopener noreferrer ugc nofollow">{t.visit} ↗</a></GlassButtonGroupItem>
@@ -330,7 +330,7 @@ function ReadWork({locale,id}:LocaleProp&{id:string}){
         <p>{t.license}<b>{work.license==='reference'?t.reference:work.license}</b></p>
         <p>{t.published}<b>{new Date(work.published!).toLocaleDateString(locale)}</b></p>
         <GlassButtonGroup size="sm" tempo="quick" className="uc-rights bg-surface text-foreground" aria-label={t.license}>
-          <GlassButtonGroupItem asChild><a href={'/dashboard#rights='+id}>{copyFor(locale).copyright} ↗</a></GlassButtonGroupItem>
+          <GlassButtonGroupItem asChild><a href={dashboardPath(locale,'rights='+id)}>{copyFor(locale).copyright} ↗</a></GlassButtonGroupItem>
           <GlassButtonGroupSeparator/>
           <GlassButtonGroupItem disabled={received} onClick={()=>enter(()=>show(true))}>{t.report}</GlassButtonGroupItem>
         </GlassButtonGroup>
