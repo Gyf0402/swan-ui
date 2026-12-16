@@ -195,9 +195,10 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
   const [issue,locate]=useState<SourceIssue>()
   const [execution,reset]=useState({key:0,auto:true})
   const l=labWords(locale)
+  const [draftVersion,setDraftVersion]=useState<number|undefined>(()=>base?.version)
   const locked=!!id&&base?.id===id&&base.status==='pending'
   const rescue=useLabDraft(account,id?'work:'+id:remix?'remix:'+remix:'new',
-    {form,amount,cover,coverStatus},dirty,locked)
+    {form,amount,cover,coverStatus,version:draftVersion},dirty,locked)
   const origin=form.origin
   const found=origin==='find',isLink=found||form.format==='link'
   const screen=useLabFullscreen(!isLink&&!locked)
@@ -241,6 +242,13 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
       advance(n=>n+1)
       setCaptureCode(cached.coverStatus==='stale'?null:cached.coverStatus==='preview'?cached.form.code:undefined)
       reset(last=>({key:last.key+1,auto:true}));mark(true)
+      const mismatched=!!id&&!!saved&&(!Number.isSafeInteger(cached.version)||cached.version!==saved.version)
+      if(mismatched){
+        setDraftVersion(Number.isSafeInteger(cached.version)?cached.version:undefined)
+        autoSet(false);resolve('show')
+      }else if(Number.isSafeInteger(cached.version)){
+        setDraftVersion(cached.version)
+      }
     }
     rescue.close()
   }
@@ -321,7 +329,8 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
       const result=await api<Saved>('/api/studio',{action:submit?'submit':'save',...target,work,cover,coverStatus,confirmFree},account)
       if(!mounted.current||location.hash!==route)return
       const clean=sequence===revision.current
-      rescue.saved(result.id,clean)
+      rescue.saved(result.id,clean,result.version)
+      setDraftVersion(result.version)
       commit(result)
       rememberCode(form.code);savedAt(sourceRevision)
       if(copy){
@@ -350,7 +359,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
       const next=await api<Initial>('/api/studio?item='+encodeURIComponent(id))
       if(!mounted.current||location.hash!==route)return
       if(next.id!==id||!Number.isSafeInteger(next.version)||typeof next.code!=='string')throw Error()
-      rescue.clear();resolve(undefined);replaceBase(next);commit(next)
+      rescue.clear();resolve(undefined);replaceBase(next);commit(next);setDraftVersion(next.version)
       rememberCode(next.code);edit({...next,code:next.code})
       advance(n=>n+1);savedAt(sourceRevision+1);restoredFrom(undefined)
       amountSet(next.price?String(next.price/100):'');setCover(undefined);suggest(false)
