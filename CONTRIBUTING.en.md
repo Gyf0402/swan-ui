@@ -66,6 +66,7 @@ node tools/repo-check.mjs
 node tools/community.mjs check
 node tools/community.mjs compile
 node --test tools/*.test.mjs
+node --test "liquid-glass/tests/*.test.mjs"
 pnpm --dir liquid-glass build
 pnpm --dir liquid-glass exec tsc --noEmit
 pnpm --dir liquid-glass exec tsc --noEmit -p ../tools/components.tsconfig.json
