@@ -18,8 +18,22 @@ import { CatalogDialog } from './project-board-catalog'
 type Notice = {tone:'ok'|'error';text:string;retry?:()=>void}
 type Meta = {title:string;description:string;theme:BoardTheme;coverRef:string}
 type Confirm = {kind:'board'}|{kind:'items'}|{kind:'section';section:BoardSection}
+type Leave = 'back'|'duplicate'|'reload'
+type ReportDraft = (key:string,dirty:boolean)=>void
 
 const metaOf = (board:Board):Meta=>({title:board.title,description:board.description,theme:board.theme,coverRef:board.coverRef})
+
+function metaChanged(meta:Meta, board:Board) {
+  return meta.title.trim()!==board.title ||
+    meta.description.trim()!==board.description ||
+    meta.theme!==board.theme ||
+    meta.coverRef!==board.coverRef
+}
+
+function useReportDraft(key:string, dirty:boolean, report:ReportDraft) {
+  useEffect(()=>{ report(key,dirty) },[key,dirty,report])
+  useEffect(()=>()=>report(key,false),[key,report])
+}
 
 type Direction = 'up'|'down'|'top'|'bottom'
 type BoardAction = (label:string,body:Record<string,unknown>,success?:string,after?:(result:Board)=>void)=>Promise<boolean>
@@ -108,9 +122,10 @@ function warningFor(words:ReturnType<typeof boardWords>, status:ResourceStatus) 
 }
 
 function SectionEditor({
-  section, index, total, locale, busy, onSave, onMove, onRemove,
+  section, index, total, locale, busy, report, onSave, onMove, onRemove,
 }:{
   section:BoardSection;index:number;total:number;locale:Locale;busy:boolean
+  report:ReportDraft
   onSave:(title:string,note:string)=>Promise<boolean>
   onMove:(direction:Direction)=>void
   onRemove:()=>void
@@ -126,6 +141,7 @@ function SectionEditor({
     }
   },[section.title,section.note,lastServer])
   const dirty = title.trim()!==lastServer.title || note.trim()!==lastServer.note
+  useReportDraft('section-'+section.id, dirty, report)
   async function save() {
     if (busy||!title.trim()||!dirty) return
     setState('saving')
@@ -147,8 +163,8 @@ function SectionEditor({
   </div>
 }
 
-const SectionList = memo(function SectionList({board,locale,busy,runAction,onRemove}:{
-  board:Board;locale:Locale;busy:boolean;runAction:BoardAction;onRemove:(section:BoardSection)=>void
+const SectionList = memo(function SectionList({board,locale,busy,report,runAction,onRemove}:{
+  board:Board;locale:Locale;busy:boolean;report:ReportDraft;runAction:BoardAction;onRemove:(section:BoardSection)=>void
 }) {
   const {id,revision,sections} = board
   function moveSection(index:number,direction:Direction) {
@@ -160,18 +176,19 @@ const SectionList = memo(function SectionList({board,locale,busy,runAction,onRem
     void runAction('section-order',{action:'sectionOrder',board:id,revision,order})
   }
   return <div className="pb-sections-list">{sections.map((section,index)=>
-    <SectionEditor key={section.id} section={section} index={index} total={sections.length} locale={locale} busy={busy}
+    <SectionEditor key={section.id} section={section} index={index} total={sections.length} locale={locale} busy={busy} report={report}
       onSave={(title,note)=>runAction('section-'+section.id,{action:'sectionSave',board:id,section:section.id,revision,title,note})}
       onMove={direction=>moveSection(index,direction)} onRemove={()=>onRemove(section)}/>)}
   </div>
 })
 
-function NewSection({board,locale,busy,limits,runAction}:{
-  board:Board;locale:Locale;busy:boolean;limits:BoardList['limits'];runAction:BoardAction
+function NewSection({board,locale,busy,limits,report,runAction}:{
+  board:Board;locale:Locale;busy:boolean;limits:BoardList['limits'];report:ReportDraft;runAction:BoardAction
 }) {
   const words = boardWords(locale)
   const [title,setTitle] = useState('')
   const [note,setNote] = useState('')
+  useReportDraft('new-section', !!(title.trim()||note.trim()), report)
   const disabled = busy||board.sections.length>=limits.sections
   async function submit(event:FormEvent) {
     event.preventDefault()
@@ -189,8 +206,8 @@ function NewSection({board,locale,busy,limits,runAction}:{
   </form>
 }
 
-function ItemNote({item,locale,limit,busy,onSaveNote}:{
-  item:BoardItem;locale:Locale;limit:number;busy:boolean;onSaveNote:(note:string)=>Promise<boolean>
+function ItemNote({item,locale,limit,busy,report,onSaveNote}:{
+  item:BoardItem;locale:Locale;limit:number;busy:boolean;report:ReportDraft;onSaveNote:(note:string)=>Promise<boolean>
 }) {
   const words = boardWords(locale)
   const [note,setNote] = useState(item.note)
@@ -200,6 +217,7 @@ function ItemNote({item,locale,limit,busy,onSaveNote}:{
     if (item.note!==lastServer) { setNote(item.note);setLastServer(item.note);setState('idle') }
   },[item.note,lastServer])
   const dirty = note.trim()!==lastServer
+  useReportDraft('note-'+item.id, dirty, report)
   async function save() {
     if (busy||!dirty) return
     setState('saving')
@@ -221,9 +239,10 @@ function ItemNote({item,locale,limit,busy,onSaveNote}:{
 }
 
 const ItemEditor = memo(function ItemEditor({
-  item, index, board, locale, noteLimit, busy, selected, onSelect, onCoverSaved, runAction,
+  item, index, board, locale, noteLimit, busy, selected, report, onSelect, onCoverSaved, runAction,
 }:{
   item:BoardItem;index:number;board:Board;locale:Locale;noteLimit:number;busy:boolean;selected:boolean
+  report:ReportDraft
   onSelect:(id:string,checked:boolean)=>void;onCoverSaved:(result:Board)=>void;runAction:BoardAction
 }) {
   const words = boardWords(locale)
@@ -278,7 +297,7 @@ const ItemEditor = memo(function ItemEditor({
       </div>
     </div>
     {warning&&<p className="pb-item-warning">{warning}</p>}
-    <ItemNote item={item} locale={locale} busy={busy} limit={noteLimit}
+    <ItemNote item={item} locale={locale} busy={busy} limit={noteLimit} report={report}
       onSaveNote={note=>runAction('note-'+item.id,{...ref,action:'itemSave',note},words.noteSaved)}/>
   </article>
 })
@@ -300,6 +319,19 @@ export function BoardEditor({
   const shareArea = useRef<HTMLElement>(null)
   const settingsArea = useRef<HTMLElement>(null)
   const [copiedUrl,setCopiedUrl] = useState('')
+  const drafts = useRef(new Set<string>())
+  const [,setDraftVersion] = useState(0)
+  const reportDraft = useCallback<ReportDraft>((key,dirty)=>{
+    const had = drafts.current.has(key)
+    if (had===dirty) return
+    if (dirty) drafts.current.add(key); else drafts.current.delete(key)
+    setDraftVersion(value=>value+1)
+  },[])
+  const [leave,setLeave] = useState<Leave|null>(null)
+  const leaveAction = useRef<(kind:Leave)=>void>(()=>{})
+  const leaveFocus = useRef<HTMLElement|null>(null)
+  const leaveScroll = useRef({x:0,y:0})
+  const restoreLeave = useRef<{focus:HTMLElement|null;x:number;y:number}|null>(null)
   const confirmSection = useCallback((section:BoardSection)=>setConfirm({kind:'section',section}),[])
   const loadExport = useCallback(()=>api<BoardExport>('/api/boards',{action:'export',id,locale,origin:location.origin},account),[id,locale,account])
 
@@ -344,7 +376,7 @@ export function BoardEditor({
     } catch (caught) {
       const conflict = caught instanceof ApiIssue && caught.status===409
       setNotice({tone:'error',text:noticeMessage(locale,caught,words.saveError),
-        retry:conflict ? ()=>void loadBoard() : ()=>{void run(label,body,success,after)}})
+        retry:conflict ? ()=>leaveAction.current('reload') : ()=>{void run(label,body,success,after)}})
       return false
     } finally {
       busyRef.current=false;setBusy('')
@@ -369,15 +401,33 @@ export function BoardEditor({
       const copy = await api<Board>('/api/boards',{action:'duplicate',id:detail.id},account)
       onOpenCopy(copy.id)
     } catch (caught) {
-      setNotice({tone:'error',text:noticeMessage(locale,caught,words.saveError),retry:()=>void duplicateBoard()})
+      setNotice({tone:'error',text:noticeMessage(locale,caught,words.saveError),retry:()=>leaveAction.current('duplicate')})
     } finally { busyRef.current=false;setBusy('') }
   }
+
+  const unsaved = (!!detail && metaChanged(meta,detail)) || drafts.current.size>0
+
+  // The modal dialog locks body scrolling, which can clamp the page to the top.
+  // Keep the draft where the user left it when they return to editing.
+  useEffect(()=>{
+    if (leave===null||unsaved) return
+    restoreLeave.current={focus:leaveFocus.current,...leaveScroll.current}
+    leaveFocus.current=null
+    setLeave(null)
+  },[leave,unsaved])
+  useEffect(()=>{
+    if (leave!==null||!restoreLeave.current) return
+    const saved=restoreLeave.current
+    restoreLeave.current=null
+    if (saved.focus?.isConnected) saved.focus.focus({preventScroll:true})
+    if (saved.y||saved.x) window.scrollTo(saved.x,saved.y)
+  },[leave])
 
   if (loading) return <div className="pb-root"><div className="pb-state" role="status"><span className="pb-spinner" aria-hidden/><p>{words.loading}</p></div></div>
   if (loadError||!detail) return <div className="pb-root"><div className="pb-state" role="alert"><p>{noticeMessage(locale,loadError,words.loadError)}</p><GlassButton size="sm" onClick={()=>void loadBoard()}>{words.retry}</GlassButton></div></div>
 
   const current = detail
-  const dirty = meta.title!==detail.title||meta.description!==detail.description||meta.theme!==detail.theme||meta.coverRef!==detail.coverRef
+  const dirty = metaChanged(meta,detail)
   const shareUrl = (()=>{
     if (detail.visibility!=='public'||!detail.sharePath) return ''
     try {
@@ -387,6 +437,35 @@ export function BoardEditor({
     } catch { return '' }
   })()
   const shareCopied = !!shareUrl && copiedUrl===shareUrl
+
+  function openLeave(kind:Leave) {
+    if (busyRef.current&&kind!=='back') return
+    if (!unsaved) {
+      if (kind==='back') onBack()
+      else if (kind==='duplicate') void duplicateBoard()
+      else void loadBoard()
+      return
+    }
+    const active = document.activeElement
+    leaveFocus.current = active instanceof HTMLElement ? active : null
+    leaveScroll.current = {x:window.scrollX,y:window.scrollY}
+    setLeave(kind)
+  }
+  leaveAction.current = openLeave
+  function cancelLeave() {
+    restoreLeave.current={focus:leaveFocus.current,...leaveScroll.current}
+    leaveFocus.current = null
+    setLeave(null)
+  }
+  function confirmLeave() {
+    const kind = leave
+    leaveFocus.current = null
+    restoreLeave.current = null
+    setLeave(null)
+    if (kind==='back') onBack()
+    else if (kind==='duplicate') void duplicateBoard()
+    else void loadBoard()
+  }
 
   async function saveMeta(event:FormEvent) {
     event.preventDefault()
@@ -425,7 +504,7 @@ export function BoardEditor({
   const counts = detail.counts
   return <div className="pb-root pb-editor">
     <div className="pb-editor-top">
-      <GlassButton size="sm" className="pb-back" icon={<Icon name="back"/>} iconPosition="start" onClick={onBack}>{words.back}</GlassButton>
+      <GlassButton size="sm" className="pb-back" icon={<Icon name="back"/>} iconPosition="start" onClick={()=>openLeave('back')}>{words.back}</GlassButton>
       <div className="pb-editor-status" aria-live="polite">
         {busy?<span className="pb-saving"><span className="pb-spinner" aria-hidden/>{words.saving}</span>:notice?.tone==='ok'?<span className="pb-saved-mark"><Icon name="check" size={14}/>{notice.text}</span>:null}
       </div>
@@ -449,7 +528,7 @@ export function BoardEditor({
           <Icon name="edit" size={16}/>
         </GlassButtonGroupItem>
         <GlassButtonGroupSeparator/>
-        <GlassButtonGroupItem className="pb-duplicate" aria-label={words.duplicate} title={words.duplicate} disabled={!!busy} onClick={()=>void duplicateBoard()}>
+        <GlassButtonGroupItem className="pb-duplicate" aria-label={words.duplicate} title={words.duplicate} disabled={!!busy} onClick={()=>openLeave('duplicate')}>
           <Icon name="works" size={15}/><span className="pb-duplicate-label">{busy==='duplicate'?words.saving:words.duplicate}</span>
         </GlassButtonGroupItem>
         <GlassButtonGroupItem className="pb-icon pb-remove-link" disabled={!!busy}
@@ -496,7 +575,7 @@ export function BoardEditor({
             }}>
               {detail.items.map((item,index)=>
               <ItemEditor key={item.id} item={item} index={index} board={detail} locale={locale} noteLimit={limits.itemNote}
-                busy={!!busy} selected={selection.has(item.id)} onSelect={selectItem} onCoverSaved={coverSaved} runAction={runAction}/>)}
+                busy={!!busy} selected={selection.has(item.id)} report={reportDraft} onSelect={selectItem} onCoverSaved={coverSaved} runAction={runAction}/>)}
             </ItemList>
             <p className="pb-limit-copy">
               <span>{counts.items}/{limits.items} {words.itemsCount}</span>
@@ -511,8 +590,8 @@ export function BoardEditor({
 
         <section className="pb-sections-panel">
           <div className="pb-panel-head"><h3>{words.sections}</h3><span>{detail.sections.length}/{limits.sections}</span></div>
-          {detail.sections.length>0&&<SectionList board={detail} locale={locale} busy={!!busy} runAction={runAction} onRemove={confirmSection}/>}
-          <NewSection board={detail} locale={locale} busy={!!busy} limits={limits} runAction={runAction}/>
+          {detail.sections.length>0&&<SectionList board={detail} locale={locale} busy={!!busy} report={reportDraft} runAction={runAction} onRemove={confirmSection}/>}
+          <NewSection board={detail} locale={locale} busy={!!busy} limits={limits} report={reportDraft} runAction={runAction}/>
         </section>
 
         <section className="pb-editor-export sn-rail">
@@ -569,6 +648,13 @@ export function BoardEditor({
     </div>
     {catalogOpen&&<CatalogDialog detail={detail} locale={locale} account={account} busy={busy} maxItems={limits.items}
       onAdd={addFromCatalog} onClose={()=>setCatalogOpen(false)}/>}
+    {leave&&<ConfirmDialog
+      title={leave==='reload'?words.reloadTitle:words.leaveTitle}
+      text={leave==='reload'?words.reloadText:words.leaveText}
+      confirm={leave==='reload'?words.reloadConfirm:words.discardChanges}
+      cancel={words.keepEditing}
+      onClose={cancelLeave}
+      onConfirm={confirmLeave}/>}
     {confirm&&<ConfirmDialog
       title={confirm.kind==='board'?words.deleteTitle:confirm.kind==='items'?words.removeItemsTitle:words.removeSectionTitle}
       text={confirm.kind==='board'?words.deleteText:confirm.kind==='items'?words.removeItemsText:words.removeSectionText}
