@@ -4,6 +4,12 @@
 
 Preview an opaque HEX foreground and background pair across headings, body text, and buttons, with live WCAG 2.1 contrast ratio, AA/AAA indicators, swap, reset, presets, and separate copy buttons.
 
+![Blue coast preview](../../docs/images/contrast-pair/desktop.png)
+
+[Mobile light](../../docs/images/contrast-pair/mobile.png) · [Mobile dark](../../docs/images/contrast-pair/mobile-dark.png) · [Desktop dark](../../docs/images/contrast-pair/desktop-dark.png)
+
+The coastal illustration uses only the selected pair. The heading, body and sample button update together. The sample button illustrates contrast and does not navigate. Select a swatch to pick a color, or use the icon beside the HEX value to copy it. Use the paired arrows to swap colors and the curved arrow to reset.
+
 ## Run the Demo
 
 Import the `src` folder into Swan Studio and select [index.tsx](src/index.tsx) as the entry point. The default `Demo` export requires no props, depends only on React, imports [style.css](src/style.css), and makes zero external network requests.
@@ -32,6 +38,10 @@ Import `ContrastPair` and `ContrastPairProps` from `src/index.tsx`:
 | `onCopyColor` | `(hex: string) => Promise<void> \| void` | Built-in `document.execCommand('copy')` via a temporary read-only textarea (restores button focus) | Custom copy handler with retry feedback on failure |
 | `sampleHeading` | `string` | Built-in text | Preview heading copy |
 | `sampleBody` | `string` | Built-in text | Preview body copy |
-| `sampleAction` | `string` | `'主要操作按钮'` | Preview button copy |
+| `sampleAction` | `string` | `'查看行程'` | Preview button copy |
+
+The demo starts with a blue coastal palette and includes four other presets. The named component still defaults to black on white and four presets. Grades use the unrounded ratio. The displayed ratio uses up to two decimal places.
+
+Original component by [zhuzhuc](https://github.com/zhuzhuc). The new illustration uses inline SVG without external assets. Swatch interaction references include [HeroUI Color Swatch Picker](https://21st.dev/@hero_ui/components/heroui-color-swatch-picker) and [Cromia Swatches](https://21st.dev/@arikchakma/components/cromia-swatches).
 
 See [Design & Acceptance](../../docs/design.en.md) · [Manifest](component.json) · [MIT License](../LICENSE)

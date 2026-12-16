@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { GlassButton, GlassButtonGroupItem } from '@/components/liquid-glass'
 import { PortalInput } from './portal'
 import type { Locale } from '../i18n'
@@ -134,6 +134,11 @@ export function ProjectBoards({locale,account}:{locale:Locale;account:string}) {
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState('')
   const [selected,setSelected] = useState<string|null>(null)
+  const view = useRef(0)
+  const go = useCallback((next:string|null)=>{
+    view.current += 1
+    setSelected(next)
+  },[])
   const [busyId,setBusyId] = useState('')
   const load = useCallback(async()=>{
     setLoading(true);setError('')
@@ -144,17 +149,22 @@ export function ProjectBoards({locale,account}:{locale:Locale;account:string}) {
   useEffect(()=>{void load()},[load])
   async function create(input:{title:string;description:string;theme:BoardTheme}) {
     const board = await api<Board>('/api/boards',{action:'create',...input},account)
-    setSelected(board.id)
+    go(board.id)
   }
   async function duplicate(id:string) {
+    const started = view.current
     setBusyId(id)
     try {
       const copy = await api<Board>('/api/boards',{action:'duplicate',id},account)
-      setSelected(copy.id)
+      if (view.current === started) go(copy.id)
     } finally { setBusyId('') }
   }
-  if (selected) return <BoardEditor key={selected} id={selected} locale={locale} account={account}
-    limits={data!.limits} onBack={()=>{setSelected(null);void load()}} onOpenCopy={setSelected}/>
+  if (selected) {
+    const token = view.current
+    return <BoardEditor key={selected} id={selected} locale={locale} account={account}
+      limits={data!.limits} onBack={()=>{go(null);void load()}}
+      onOpenCopy={id=>{if (view.current === token) go(id)}}/>
+  }
   return <BoardHome locale={locale} data={data} loading={loading} error={error} busyId={busyId}
-    onRetry={()=>void load()} onOpen={setSelected} onCreate={create} onDuplicate={duplicate}/>
+    onRetry={()=>void load()} onOpen={id=>go(id)} onCreate={create} onDuplicate={duplicate}/>
 }
