@@ -5,7 +5,7 @@ import { SwanSelect } from '@/site/controls/choice'
 import { useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { GlassButton, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
-import { buildGrid, groups, pageSize, type Filter, type Result } from './grid'
+import { buildGrid, groups, pageSize, unavailableSources, type Filter, type Result } from './grid'
 import { useBrowse } from './browse'
 import { column } from '../chrome'
 import { usePublication } from '../publication'
@@ -62,7 +62,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   // after hydration so selected menus never disagree with the server HTML.
   const search = hydrated ? locatedSearch : emptySearch
   const navigate = useNavigate()
-  const {query:q, setQuery, state} = useLocalSearch({section,search})
+  const {query:q, setQuery, state, ready:searchReady} = useLocalSearch({section,search})
   const visual = useVisualFinder(isLibrary && hydrated)
   const visualActive = visual.active
   // The filter controls and result counts share the same location snapshot.
@@ -75,9 +75,10 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const cat = categoryKeys.find(key=>key===search.category)
   const number = Number(search.page)
   const requested = Number.isSafeInteger(number) && number>0 ? number : 1
-  const searching = !!q.trim() || visualActive
-  const preview = selected==='21st' && Number(search.preview)===1
-  const remote = useBrowse(isLibrary && hydrated && !searching && !advancedVisible,{group:selected,category:cat,sort,page:requested,preview})
+  const migratingQuery = typeof search.q === 'string' && !!search.q.trim()
+  const searching = !!q.trim() || visualActive || migratingQuery
+  const requestedPreview = selected==='21st' && Number(search.preview)===1
+  const remote = useBrowse(isLibrary && hydrated && !searching && !advancedVisible,{group:selected,category:cat,sort,page:requested,preview:requestedPreview})
   const direct = remote.data
   const wantsLocal = hydrated && (searching || advancedVisible || !isLibrary || remote.failed)
   const creators = useSearchWorks(wantsLocal && !(isLibrary && visualActive))
@@ -88,27 +89,28 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const popularity = usePopularity(wantsLocal && sort==='popular' && isLibrary)
   const ranking = popularity.data ?? emptyRanking
   const editorial = useMemo(()=>arranged(picks.data).map(row=>row.id),[picks.data])
-  const hasCreators = posts.some(p=>p.entry.work.kind==='component')
-  // A query with no matches and a failed or pending index are never evidence
-  // that a catalogue source has disappeared.
-  const staleSource = hydrated && isLibrary && selected!=='all' && !searching && (direct ? direct.sources[selected]===0 :
-    !wantsLocal ? false : selected==='21st' ? !snapshot.loading && !snapshot.failed && !snapshot.entries.length :
-    selected==='creator' ? !!creators.data&&!hasCreators : !visible.some(e=>e.kind===selected))
+  const unavailable = useMemo(() => !isLibrary || visualActive ? [] : unavailableSources({
+    totals: direct?.sources,
+    archiveSize: wantsLocal && !snapshot.loading && !snapshot.failed ? snapshot.entries.length : undefined,
+    works: creators.data,
+    builtins: wantsLocal ? visible : undefined,
+  }), [isLibrary, visualActive, direct?.sources, wantsLocal, snapshot.loading, snapshot.failed, snapshot.entries.length, creators.data, visible])
+  const staleSource = unavailable.includes(selected)
+  // Do not flash an obsolete preview toggle and filter row while adopting a
+  // saved search. On small screens those two controls can shift every card.
+  const checkingSource = isLibrary && searching && !visualActive &&
+    ((selected === '21st' && snapshot.loading) || (selected === 'creator' && creators.loading))
+  const preview = !staleSource && requestedPreview
   const group=staleSource?'all':selected
   const category=staleSource?undefined:cat
   const platform = search.platform === 'web' || search.platform === 'mobile' ? search.platform : 'allScenes'
-  useEffect(() => {
-    if (!staleSource) return
-    const nextSearch: Record<string, unknown> = { ...search, group: undefined, category: undefined, page: undefined, preview:undefined }
-    void navigate({ to: '.', search: nextSearch, replace: true, resetScroll: false })
-  }, [staleSource, search, navigate])
   function update(next: Record<string, string | number | undefined>, resetScroll = true) {
     const nextSearch: Record<string, unknown> = { ...search, q:undefined, page:undefined, ...next }
     void navigate({ to: '.', search: nextSearch, state, replace: true, resetScroll })
   }
   const ownDiscovery = encodeDiscoveryFilters(discovery)
   useEffect(() => {
-    if (!hydrated) return
+    if (!searchReady) return
     const discoveryDirty = isLibrary && (['stack','effect','license'] as const).some(key => {
       const raw = search[key]
       if (raw === undefined) return false
@@ -118,13 +120,14 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     const foreignDiscovery = !isLibrary && (search.stack!==undefined||search.effect!==undefined||search.license!==undefined)
     const platformDirty = isLibrary ? search.platform!==undefined :
       search.platform!==undefined&&search.platform!=='web'&&search.platform!=='mobile'
-    if (!discoveryDirty && !foreignDiscovery && !platformDirty) return
-    const next: Record<string, unknown> = { ...search }
+    if (!staleSource && !discoveryDirty && !foreignDiscovery && !platformDirty) return
+    const next: Record<string, unknown> = { ...search, q:undefined }
+    if (staleSource) Object.assign(next, {group:undefined, category:undefined, page:undefined, preview:undefined})
     if (isLibrary && discoveryDirty) Object.assign(next, ownDiscovery)
     if (foreignDiscovery) { next.stack=undefined; next.effect=undefined; next.license=undefined }
     if (platformDirty) next.platform=undefined
-    void navigate({ to: '.', search: next, replace: true, resetScroll: false })
-  }, [hydrated, isLibrary, search.stack, search.effect, search.license, search.platform])
+    void navigate({ to: '.', search: next, state, replace: true, resetScroll: false })
+  }, [searchReady, staleSource, isLibrary, search, state.localSearch, navigate])
   // Picture search only indexes components with locally rendered covers. When
   // it starts from another source filter, return to the combined catalogue so
   // the matching covers are not hidden behind an incompatible tab.
@@ -168,7 +171,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     ?filterDiscovery(baseGrid.filtered,discovery,declared.facts)
     :{rows:baseGrid.filtered,counts:emptyCounts},
     [isLibrary,advancedVisible,baseGrid.filtered,discovery,declared.loading,declared.failed,declared.facts])
-  const validationReady = advancedVisible && deferred === q.trim() && !snapshot.loading && !snapshot.failed &&
+  const validationReady = searchReady && !staleSource && advancedVisible && deferred === q.trim() && !snapshot.loading && !snapshot.failed &&
     !creators.loading && !creators.failed && !declared.loading && !declared.failed
   const usableDiscovery = useMemo(
     () => (validationReady && advancedActive ? availableDiscoveryFilters(discovery, baseGrid.filtered, declared.facts) : discovery),
@@ -194,7 +197,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   // as remote indexes settle changed the sidebar height and produced a late
   // layout shift for users who had chosen the compact four-column density.
   const available = categoryKeys
-  const sourceGroups = groups
+  const sourceGroups = groups.filter(key => !unavailable.includes(key))
   const filtered:Result[]=isLibrary?grid.filtered:flows
   const total=direct?.total??remote.previous?.total??filtered.length
   const totalPages=Math.max(1,Math.ceil(total/pageSize))
@@ -283,6 +286,9 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
         <div className="sw-filter-panel">
           <FacetTabs label={sourceLabel} value={group} onValueChange={source}
             options={sourceGroups.map(value => ({ value, label: groupName(value), count: sourceCount(value) }))} />
+          {unavailable.map(key => <div key={key} className="sw-facet-label sw-missing-source" aria-disabled="true">
+            <span>{groupName(key)}</span><span>0</span>
+          </div>)}
           <p>{t.categories}</p>
           <FacetTabs label={t.categories} value={category ?? 'all'}
             onValueChange={value => update({ category: value === 'all' || category === value ? undefined : value })}
@@ -313,7 +319,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
             failed={declared.failed} retry={declared.reload}
             density={density} onDensity={setDensity} onToggle={toggleFact}
             onClear={()=>update({stack:undefined,effect:undefined,license:undefined},false)}/>}
-          {isLibrary&&group==='21st'&&<GlassButton size="sm" tempo="quick" material="tinted"
+          {isLibrary&&!checkingSource&&group==='21st'&&<GlassButton size="sm" tempo="quick" material="tinted"
             className={'sw-ready-only ' + (preview ? 'bg-foreground text-background' : 'bg-surface text-foreground')} aria-pressed={preview}
             onClick={()=>update({preview:preview?undefined:1})}>
             <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -336,7 +342,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
               ? (cards.length ? copy.incomplete + ' ' + total : failed ? copy.incomplete : '…') : total}
           </span>
         </div>
-        {chips.length > 0 && <div className="sw-active-filters" aria-label={filterText.active}>
+        {!checkingSource && chips.length > 0 && <div className="sw-active-filters" aria-label={filterText.active}>
           <span>{filterText.active}</span>
           <div className="sw-active-chips">
             {chips.map(chip => <GlassButtonGroupItem key={chip.key} onClick={chip.remove}

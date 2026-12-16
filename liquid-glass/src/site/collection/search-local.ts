@@ -140,5 +140,7 @@ export function useLocalSearch({ section, search }: { section: SearchSection; se
     }
   }
 
-  return { query, setQuery, state: { localSearch: token.current } }
+  // Wait for bookmark migration before a page normalises other query params.
+  const ready = hydrated && !navigating && !legacy && !foreign && token.current === own && ownsLocation(pathname, section)
+  return { query, setQuery, state: { localSearch: token.current }, ready }
 }

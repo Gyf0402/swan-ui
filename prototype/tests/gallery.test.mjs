@@ -11,7 +11,7 @@ import {requiredInputs} from '../src/preview-inputs.mjs'
 import {tileHash,tileRoot} from '../src/gallery-tiles.mjs'
 import {canGzip} from '../src/compression.mjs'
 import {buildRelatedIndex} from '../src/recommendations.mjs'
-import {buildGrid} from '../../liquid-glass/src/site/collection/grid.ts'
+import {buildGrid,unavailableSources} from '../../liquid-glass/src/site/collection/grid.ts'
 import {DatabaseSync} from 'node:sqlite'
 import {createCanvas} from '@napi-rs/canvas'
 
@@ -55,6 +55,22 @@ async function trial(t,count=53) {
   })
   return {request,json,load,rows,index,library,tag,file}
 }
+
+test('空来源依据完整目录判断，未知库存和关键词零命中不移除来源',()=>{
+  assert.deepEqual(unavailableSources({}),[])
+  assert.deepEqual(unavailableSources({totals:{'21st':0,all:0}}),['21st'])
+  assert.deepEqual(unavailableSources({archiveSize:0,works:[{kind:'inspiration'}]}),['creator','21st'])
+  assert.deepEqual(unavailableSources({archiveSize:1,works:[{kind:'component'}],builtins:[{kind:'glass'}]}),['community'])
+  assert.deepEqual(unavailableSources({archiveSize:1,works:[{kind:'component'}]}),[])
+})
+
+test('浏览无匹配的分类时仍保留有内容的来源，空投稿来源可移除',async t=>{
+  const {json}=await trial(t,2)
+  const page=await json('/api/gallery?group=21st&category=ai&preview=1&page=2')
+  assert.equal(page.total,0)
+  assert.equal(page.sources['21st'],2)
+  assert.deepEqual(unavailableSources({totals:page.sources}),['creator'])
+})
 
 test('浏览 53 个组件只下发当前页，分页、分类、来源、压缩和本地搜索顺序保持一致',async t=>{
   const {request,json,index}=await trial(t)

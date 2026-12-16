@@ -49,6 +49,9 @@
 }
 .sw-facet-label { display: flex; align-items: center; justify-content: space-between; gap: 6px }
 .sw-facet-label > :last-child { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; text-align: end }
+/* Match the 35px control and its gap without putting empty sources in the
+   glass tab's focus or pointer order. The categories below keep their place. */
+.sw-missing-source { min-height: calc(35px + .25rem); padding-inline: calc(10px + .25rem); color: var(--sw-quiet); font-size: 13px; opacity: .76 }
 /* The kit reserves the vertical drag axis for its lens. Tall lists must
    still let a finger scroll the filter panel or the page. */
 .sw-facet [role=radiogroup], .sw-steps [role=radiogroup] { touch-action: pan-y pinch-zoom !important }
