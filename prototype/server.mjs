@@ -493,7 +493,7 @@ function sourceList(value, name) {
   return enabled
 }
 
-function readiness(files, dist, publicUrl, store) {
+function readiness(files, dist, publicUrl, store, developmentReady) {
   const required = ['/', '/components', '/sites', '/inspiration', '/docs/ai', '/admin', '/community', '/privacy', '/copyright',
     '/r/button.json', '/llms.txt', '/sitemap.xml', '/robots.txt']
   // The film is optional. A release that includes it must include the poster and all captions.
@@ -504,6 +504,7 @@ function readiness(files, dist, publicUrl, store) {
   return async () => {
     try {
       store.check()
+      if (developmentReady) return (await developmentReady()) === true
       const assets = required.map(route => files.get(route)?.path)
       if (assets.some(path => !path)) return false
       const info = await Promise.all([...assets, join(dist,'dashboard.html')].map(file => stat(file)))
@@ -529,11 +530,15 @@ export function createSwanServer({
   motionFile = process.env.SWAN_MOTION || (database === ':memory:' ? ':memory:' : join(dirname(database), 'motion.db')),
   roadmap = join(import.meta.dirname, 'roadmap.json'),
   accessReader,
+  developmentReady,
   dist = join(import.meta.dirname, 'dist'),
   site = join(dist, '../../liquid-glass/.output/public')
 } = {}) {
   const publicUrl=publicOrigin ? new URL(publicOrigin) : null
   if(demo&&(publicUrl||cookieName!=='swan_demo'||import.meta.main||process.env.NODE_ENV==='production'))throw Error('演示功能只允许独立本机体验服务。')
+  if (developmentReady !== undefined && (!demo || typeof developmentReady !== 'function')) {
+    throw Error('开发就绪检查仅供本机演示使用。')
+  }
   if (publicUrl && (publicUrl.protocol!=='https:' || publicUrl.origin!==publicOrigin.replace(/\/$/,'') ||
       /^(?:127\.|0\.0\.0\.0$|\[::1\]$|\[::\]$)|(?:^|\.)localhost\.?$/i.test(publicUrl.hostname))) {
     throw new Error('SWAN_PUBLIC_ORIGIN 必须是对外提供服务的 HTTPS 网站根地址')
@@ -552,7 +557,7 @@ export function createSwanServer({
     libraryFile,motionFile,accessReader)
   const { library, motion } = store.publishing
   const {files, redirects} = publishedSite(site)
-  const ready = readiness(files,dist,publicUrl,store)
+  const ready = readiness(files,dist,publicUrl,store,developmentReady)
   const status=serviceStatus({database,opsFile,ready})
   const ai = createAI({ library, motion, site, publicUrl, publicSources, publication:store.publishing })
   const upstream = upstreamMonitor({
@@ -670,6 +675,8 @@ export function createSwanServer({
           const runtime=await status.sample()
           result.runtime=runtime
           result.entries.push(
+            developmentReady ? {id:'health',title:'本地开发服务与数据库',status:runtime.healthy?'pass':'blocked',
+              info:runtime.healthy?'Vite 正在监听，页面入口可用，演示双库读取正常。静态产物需构建后另行验证。':'请检查 Vite 服务、页面入口和演示双库。'} :
             {id:'health',title:'核心页面与数据库',status:runtime.healthy?'pass':'blocked',
               info:runtime.healthy?'核心页面、媒体、账号与运营库读取正常。':'请检查构建文件、工作台、站点地图域名和双库读取。'},
             {id:'disk',title:'数据盘剩余空间',status:runtime.free===null||runtime.low?'review':'pass',
