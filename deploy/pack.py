@@ -9,6 +9,10 @@ root = Path(__file__).resolve().parent.parent
 output = root / "swan-ui-deploy.zip"
 paths = {root / item for item in (
     "LICENSE", "components/LICENSE", "THIRD_PARTY_NOTICES.md",
+    # The access and entitlement tests use synthetic fixtures from these tools.
+    "docs/pilot/53.md", "tools/pilot/roadmap/routes.mjs",
+    "tools/pilot/access/run.mjs", "tools/pilot/access/scenarios.mjs",
+    "tools/pilot/entitlements/report.mjs", "tools/pilot/entitlements/samples.mjs",
     "Dockerfile", ".dockerignore", "compose.yaml", "deploy/Caddyfile",
     "deploy/.env.example", "deploy/README.md", "deploy/pack.py",
     "deploy/上游更新.md", "deploy/运营手册.md", ".github/workflows/liquid-glass-upstream.yml",
@@ -129,6 +133,12 @@ with TemporaryDirectory(dir=root) as tmp:
     with ZipFile(staged) as archive:
         required = {
             *deployment_files, "compose.yaml", "Dockerfile", ".dockerignore",
+            "docs/pilot/53.md", "tools/pilot/roadmap/routes.mjs",
+            "tools/pilot/access/run.mjs", "tools/pilot/access/scenarios.mjs",
+            "tools/pilot/entitlements/report.mjs", "tools/pilot/entitlements/samples.mjs",
+            "prototype/src/compile-service.mjs", "prototype/src/compile-worker.mjs",
+            "prototype/src/generation.mjs", "prototype/src/generation-model.mjs",
+            "liquid-glass/src/site/space/lab-compile.ts", "liquid-glass/src/site/space/lab-generation.tsx",
             "prototype/package.json", "prototype/roadmap.json",
             "prototype/src/workspace-items.ts", "prototype/src/preview-globals.js", "prototype/src/preview-theme.css",
             "liquid-glass/package.json", "liquid-glass/pnpm-workspace.yaml", "liquid-glass/upstream.json",

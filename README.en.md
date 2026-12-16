@@ -22,6 +22,8 @@ Explore working components, try full pages, then remix them in the live editor.
 
 <p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen">Find&nbsp;a&nbsp;task</a> · <a href="docs/develop.en.md">Run&nbsp;locally</a> · <a href="CONTRIBUTING.en.md">Contribute</a></strong></p>
 
+<p align="center">Contributor snapshot · <strong>16 Dec 2026</strong> · <a href="docs/sync-2026-12-16.en.md">Sync and verify</a></p>
+
 ## Explore the site
 
 <p align="center">

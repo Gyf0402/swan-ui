@@ -22,6 +22,8 @@
 
 <p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen">查找任务</a>　·　<a href="docs/develop.md">本地开发</a>　·　<a href="CONTRIBUTING.md">共创指南</a></strong></p>
 
+<p align="center">共创同步点　<strong>2026.12.16</strong>　·　<a href="docs/sync-2026-12-16.md">同步代码与查看验收</a></p>
+
 ## 站点巡览
 
 <p align="center">
