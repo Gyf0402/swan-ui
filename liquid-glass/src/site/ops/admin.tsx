@@ -333,7 +333,7 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
           page==='roles'?<Roles account={user.id} owner={owner} refresh={refresh} changed={changed} notify={notify}/>:
           page==='settings' ? <Configuration account={user.id} refresh={refresh} onSaved={changed} notify={notify}/> :
             <Tables key={page} account={user.id} page={page} refresh={refresh} role={owner?'owner':'editor'}
-              editable={page==='resources'?can(user,'content.edit'):page==='users'?can(user,'members.manage'):page==='audit'}
+              editable={page==='resources'?can(user,'content.edit'):page==='users'?owner&&can(user,'members.manage'):page==='audit'}
               onChanged={changed} notify={notify}/>}
       </div>
     </main>
