@@ -16,6 +16,7 @@ type Props={
   activeCount:number
   loading:boolean
   failed:boolean
+  factsFiltered?:boolean
   retry:()=>void
   density:DiscoveryDensity
   onDensity:(value:DiscoveryDensity)=>void
@@ -52,6 +53,7 @@ export function DiscoveryFilterControls(props:Props){
     }
   }
   const summary=activeCount?`${t.advanced} · ${activeCount}`:t.advanced
+  const failedText=activeCount>0&&(props.factsFiltered??true)?t.failedFiltered:t.failed
   return <>
     <GlassButtonGroup size="sm" tempo="quick" className="sw-search-tools bg-surface text-foreground" aria-label={t.open}>
       {props.visual}
@@ -79,7 +81,7 @@ export function DiscoveryFilterControls(props:Props){
           </GlassButtonGroup>
         </header>
         {(loading||failed)&&<div className={'sw-facts-status'+(failed?' is-failed':'')} role={failed?'alert':'status'}>
-          <span>{failed?t.failed:t.loading}</span>
+          <span>{failed?failedText:t.loading}</span>
           {failed&&<GlassButton size="sm" onClick={retry}>{t.retry}</GlassButton>}
         </div>}
         <div className="sw-advanced-groups">

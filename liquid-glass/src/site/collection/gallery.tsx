@@ -211,12 +211,15 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const totalPages=Math.max(1,Math.ceil(total/pageSize))
   const page=direct?.page??Math.min(totalPages,staleSource?1:requested)
   const cards=useMemo(()=>direct?.cards??filtered.slice((page-1)*pageSize,page*pageSize),[direct,filtered,page])
-  const needsArchive=isLibrary && (group==='all'||group==='21st'||visualActive)
+  const needsArchive=!!(isLibrary && (group==='all'||group==='21st'||visualActive))
+  const unknownSnapshots=useMemo(()=>needsArchive&&library.some(entry=>entry.kind==='snapshot'&&!declared.facts.has(entry.id)),
+    [needsArchive,library,declared.facts])
   const needsPosts=isLibrary ? (!visualActive && (group==='all'||group==='creator')) : platform==='allScenes'
-  const pending=(needsArchive&&snapshot.loading)||(needsPosts&&creators.loading)||(advancedVisible&&declared.loading)||deferred!==q.trim()||visual.pending
+  const factsLoading=advancedActive&&declared.loading&&unknownSnapshots
+  const pending=(needsArchive&&snapshot.loading)||(needsPosts&&creators.loading)||factsLoading||deferred!==q.trim()||visual.pending
   const failed=(needsArchive&&snapshot.failed)||(needsPosts&&creators.failed)||visual.failed
-  const partialFacts=advancedVisible&&declared.failed
-  const pendingFacts=advancedVisible&&declared.loading&&discoveryCount>0&&!advancedOpen
+  const partialFacts=advancedActive&&declared.failed&&unknownSnapshots
+  const pendingFacts=factsLoading&&!advancedOpen
   const loading=!!((isLibrary && (!hydrated||remote.loading||staleSource)) || (pending&&!cards.length))
   const partial=!!((loading&&!remote.previous)||pending||failed||partialFacts)
   const filteredView = isLibrary ? !!category||group!=='all'||preview||advancedActive : platform!=='allScenes'
@@ -240,7 +243,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
       complete: relaxComplete,
     })
   }, [relaxComplete, cards.length, deferred, library, group, category, preview, discovery, declared.facts])
-  useSearchMeasure(q,total,hydrated && !visualActive && !pending && !failed && !loading)
+  useSearchMeasure(q,total,hydrated && !visualActive && !pending && !failed && !loading && !partialFacts)
   const sourceCount=(key:Filter)=>(loading&&!remote.previous ||
     (key==='all'||key==='21st')&&(snapshot.loading||snapshot.failed) ||
     (key==='all'||key==='creator')&&(creators.loading||creators.failed)) ? '–' : sources[key]
@@ -293,7 +296,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   }
   const failures = [
     {failed:remote.failed && location.protocol!=='file:', message:copy.browseFailed, retry:remote.retry},
-    {failed:partialFacts&&!advancedOpen, message:filterText.failed, retry:declared.reload},
+    {failed:partialFacts&&!advancedOpen, message:filterText.failedFiltered, retry:declared.reload},
     {failed:snapshot.failed, message:t.indexError, retry:snapshot.reload},
     {failed:creators.failed, message:copy.creatorFailed, retry:creators.retry},
     {failed:popularity.failed, message:copy.rankingFailed, retry:popularity.retry},
@@ -301,7 +304,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   ]
   return (
     <main className={column + ' sw-gallery'} data-view={section} data-density={isLibrary?density:undefined}>
-      {isLibrary && compact !== true && <aside className="sw-filters" aria-label={t.filter} aria-busy={partial || undefined}>
+      {isLibrary && compact !== true && <aside className="sw-filters" aria-label={t.filter} aria-busy={loading || pending || undefined}>
         <div className="sw-filter-panel">
           <FacetTabs label={sourceLabel} value={group} onValueChange={source}
             options={sourceGroups.map(value => ({ value, label: groupName(value), count: sourceCount(value) }))} />
@@ -335,7 +338,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
             visual={<VisualFinder locale={locale} finder={visual}/>}
             filters={discovery} options={options} activeCount={discoveryCount}
             loading={declared.loading || (advancedVisible && ((needsArchive && snapshot.loading) || (needsPosts && creators.loading)))}
-            failed={declared.failed} retry={declared.reload}
+            failed={declared.failed} factsFiltered={partialFacts} retry={declared.reload}
             density={density} onDensity={setDensity} onToggle={toggleFact}
             onClear={()=>update({stack:undefined,effect:undefined,license:undefined},false)}/>}
           {isLibrary&&!checkingSource&&group==='21st'&&<GlassButton size="sm" tempo="quick" material="tinted"
@@ -358,7 +361,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
           {isLibrary&&sort==='popular'&&<a className="sw-link" href={localizedPath('/community?tab=hot',locale)}>{communityText.hot} ↗</a>}
           <span className={'sw-current' + (searching || partial ? ' sw-search-count' : '')} role="status" aria-atomic="true">
             {isLibrary ? (visualActive ? copy.visualResults : category ? categories[category][locale] : groupName(group)) : t[platform]} · {partial
-              ? (cards.length ? copy.incomplete + ' ' + total : failed ? copy.incomplete : '…') : total}
+              ? (cards.length ? copy.incomplete + ' ' + total : failed||partialFacts ? copy.incomplete : '…') : total}
           </span>
         </div>
         {!checkingSource && chips.length > 0 && <div className="sw-active-filters" aria-label={filterText.active}>
@@ -388,7 +391,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
             <div className="sw-caption sw-loading-copy"><div><i/><i/></div><span/><span/></div>
           </div>)}
         </div> : cards.length ? <EntryCards entries={cards} locale={locale} from={section} /> :
-          failed ? null :
+          failed || partialFacts ? null :
           <div className="sw-none" role="status">
             <p>{visualActive ? copy.visualEmpty : t.empty}</p>
             <div className="sw-none-actions">

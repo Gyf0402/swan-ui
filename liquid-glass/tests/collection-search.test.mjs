@@ -293,15 +293,16 @@ test('高级筛选加载或失败时不把未筛选卡片当命中，保留选�
   assert.equal(failureStatus().children[0], filterLabels('en').loading)
   assert.equal(reloads, 0)
 
-  // Failure: keep the selected filter and show explanation plus retry.
+  // Failure: keep the selected filter and show explanation plus retry,
+  // without treating missing facts as a definite empty result.
   loading = false
   failed = true
   render()
   assert.equal(gallery.find('cards'), undefined)
-  assert.ok(gallery.byClass('sw-none'))
+  assert.equal(gallery.byClass('sw-none'), undefined)
   assert.ok(gallery.all('item').some(el => String(el['aria-label'] || '').includes('GSAP')))
   const status = failureStatus()
-  assert.equal(status.children[0], filterLabels('en').failed)
+  assert.equal(status.children[0], filterLabels('en').failedFiltered)
   assert.equal(status.role, 'alert')
   status.children.find(child => child?.type === 'button').onClick()
   assert.equal(reloads, 1)
@@ -311,4 +312,187 @@ test('高级筛选加载或失败时不把未筛选卡片当命中，保留选�
   render()
   assert.equal(declaredCalls.at(-1), false)
   assert.equal(snapshotCalls.at(-1), false)
+})
+
+test('高级筛选失败时暂停空结果与命中统计，原词重试成功后保留条件和其他来源', async () => {
+  const empty = () => ({})
+  const info = { id:'21st-dddddddddddddddddddd', title:'Pulse Snapshot', category:'buttons', author:'Author', tags:[], image:true, count:1, tile:'cover' }
+  const snapshot = { kind:'snapshot', id:info.id, info, document:snapshotDocument(info) }
+  const work = { id:'creator-pulse', kind:'component', origin:'original', title:'Pulse Creator', credit:'Maker', author:'Maker', description:'', tags:'', category:'buttons',
+    source:'mirror', changes:'', license:'MIT', format:'html', ai:true, published:0, picture:false, creator:'u1' }
+  let facts = new Map()
+  let failed = true
+  let reloads = 0
+  const measures = []
+  const gallery = await fixture('gallery.tsx', 'Gallery', {
+    ...grid, ...filters, categories, collection:[], indexCreators,
+    labels:empty, searchLabels:empty, filterLabels, communityWords:empty, siteWords:empty,
+    usePublication: () => ({ hidden:new Set() }), useDiscoveryDensity: () => ['a'], useCompactFilters: () => false,
+    useLocation: ({ select }) => select({ search:{ group:'all', license:'mit' } }), useNavigate: () => () => {},
+    useLocalSearch: () => ({ query:'Pulse', ready:true, state:{} }), useDeferredValue: value => value, useEffect: fn => fn(),
+    useVisualFinder:empty, useBrowse:empty, useSearchWorks: () => ({ data:[work] }),
+    useSearchMeasure: (term, hits, ready) => measures.push({ term, hits, ready }),
+    useSnapshot: () => ({ entries:[snapshot], loading:false, failed:false }),
+    useDeclaredFacts: () => ({ facts, loading:false, failed, reload: () => { reloads++ } }),
+    useDiscovery:empty, usePopularity:empty, arranged: () => [],
+    asEntry: work => ({ id:work.id, kind:'creator', work, slug:work.id, title:{ zh:work.title, en:work.title, ko:work.title, ja:work.title, tr:work.title } }),
+    column:'',
+    searchCatalog, FacetTabs:'facet', SearchField:'field', DiscoveryFilterControls:'controls',
+    VisualFinder:'visual', FeedbackLink:'feedback', EntryCards:'cards', CatalogPager:'pager',
+    SwanSelect:'select', GlassButtonGroup:'group', localizedPath: path => path,
+  })
+  const render = () => gallery.render({ section:'components', locale:'en' })
+  const cards = () => gallery.find('cards')?.entries.map(entry => entry.id) ?? []
+  const status = () => gallery.all('p').find(el => el.className?.split(' ').includes('sw-search-status'))
+
+  render()
+  assert.deepEqual(cards(), ['creator-pulse'])
+  assert.ok(gallery.all('item').some(el => String(el['aria-label'] || '').includes('MIT')))
+  assert.equal(gallery.find('controls').factsFiltered, true)
+  assert.equal(status().children[0], filterLabels('en').failedFiltered)
+  assert.equal(status().role, 'alert')
+  assert.equal(measures.at(-1).term, 'Pulse')
+  assert.equal(measures.at(-1).ready, false)
+
+  status().children.find(child => child?.type === 'button').onClick()
+  assert.equal(reloads, 1)
+  facts = new Map([[info.id, declaredDetails('MIT',['react','gsap'])]])
+  failed = false
+  render()
+  assert.deepEqual(cards().sort(), ['creator-pulse', info.id].sort())
+  assert.ok(gallery.all('item').some(el => String(el['aria-label'] || '').includes('MIT')))
+  assert.equal(gallery.find('controls').factsFiltered, false)
+  assert.equal(status(), undefined)
+  assert.equal(measures.at(-1).term, 'Pulse')
+  assert.equal(measures.at(-1).ready, true)
+  assert.ok(measures.at(-1).hits >= 1)
+})
+
+test('高级面板打开或条件清空时 21st 卡片保持可见，失败时不误称结果隐藏', async () => {
+  const empty = () => ({})
+  const info = { id:'21st-eeeeeeeeeeeeeeeeeeee', title:'Plain Snapshot', category:'buttons', author:'Author', tags:[], image:true, count:1, tile:'cover' }
+  const snapshot = { kind:'snapshot', id:info.id, info, document:snapshotDocument(info) }
+  const measures = []
+  let search = { group:'21st' }
+  let loading = true
+  let failed = false
+  const gallery = await fixture('gallery.tsx', 'Gallery', {
+    ...grid, ...filters, categories, collection:[], indexCreators,
+    labels:empty, searchLabels:empty, filterLabels, communityWords:empty, siteWords:empty,
+    usePublication: () => ({ hidden:new Set() }), useDiscoveryDensity: () => ['a'], useCompactFilters: () => false,
+    useLocation: ({ select }) => select({ search }), useNavigate: () => () => {},
+    useLocalSearch: () => ({ query:'Plain', ready:true, state:{} }), useDeferredValue: value => value, useEffect: fn => fn(),
+    useVisualFinder:empty, useBrowse:empty, useSearchWorks: () => ({ data:[] }),
+    useSearchMeasure: (term, hits, ready) => measures.push({ term, hits, ready }),
+    useSnapshot: () => ({ entries:[snapshot], loading:false, failed:false }),
+    useDeclaredFacts: () => ({ facts:new Map(), loading, failed, reload(){} }),
+    useDiscovery:empty, usePopularity:empty, arranged: () => [], asEntry: entry => entry, column:'',
+    searchCatalog, FacetTabs:'facet', SearchField:'field', DiscoveryFilterControls:'controls',
+    VisualFinder:'visual', FeedbackLink:'feedback', EntryCards:'cards', CatalogPager:'pager',
+    SwanSelect:'select', GlassButtonGroup:'group', localizedPath: path => path,
+  })
+  const render = () => gallery.render({ section:'components', locale:'en' })
+  const status = () => gallery.all('p').find(el => el.className?.split(' ').includes('sw-search-status'))
+
+  // Facts loading with no active discovery filters keeps the 21st grid and stats complete.
+  render()
+  assert.deepEqual(gallery.find('cards').entries.map(entry => entry.id), [info.id])
+  assert.equal(gallery.byClass('sw-loading'), undefined)
+  assert.equal(gallery.find('controls').loading, true)
+  assert.equal(gallery.find('controls').factsFiltered, false)
+  assert.equal(measures.at(-1).ready, true)
+
+  loading = false
+  failed = true
+  render()
+  assert.deepEqual(gallery.find('cards').entries.map(entry => entry.id), [info.id])
+  assert.equal(status(), undefined)
+  assert.equal(gallery.find('controls').failed, true)
+  assert.equal(gallery.find('controls').factsFiltered, false)
+  assert.equal(measures.at(-1).ready, true)
+
+  // Opening the panel without conditions keeps cards and neutral copy.
+  gallery.find('controls').onOpenChange(true)
+  render()
+  assert.deepEqual(gallery.find('cards').entries.map(entry => entry.id), [info.id])
+  assert.equal(gallery.find('controls').factsFiltered, false)
+  assert.equal(status(), undefined)
+
+  // Adding an active condition makes the missing 21st facts relevant again.
+  search = { group:'21st', effect:'gsap' }
+  render()
+  assert.equal(gallery.find('cards'), undefined)
+  assert.equal(gallery.byClass('sw-none'), undefined)
+  assert.equal(gallery.find('controls').factsFiltered, true)
+  assert.equal(measures.at(-1).ready, false)
+
+  // Clearing conditions restores the 21st cards and neutral failure copy.
+  search = { group:'21st' }
+  render()
+  assert.deepEqual(gallery.find('cards').entries.map(entry => entry.id), [info.id])
+  assert.equal(gallery.find('controls').factsFiltered, false)
+  assert.equal(gallery.byClass('sw-none'), undefined)
+  assert.equal(status(), undefined)
+  assert.equal(measures.at(-1).ready, true)
+})
+
+test('当前范围不包含未知 21st 快照时，事实失败不阻断空结果与统计', async () => {
+  const empty = () => ({})
+  const info = { id:'21st-ffffffffffffffffffff', title:'Relevant Snapshot', category:'buttons', author:'Author', tags:[], image:true, count:1, tile:'cover' }
+  const snapshot = { kind:'snapshot', id:info.id, info, document:snapshotDocument(info) }
+  const work = { id:'creator-pulse', kind:'component', origin:'original', title:'Pulse Creator', credit:'Maker', author:'Maker', description:'', tags:'', category:'buttons',
+    source:'mirror', changes:'', license:'MIT', format:'html', ai:true, published:0, picture:false, creator:'u1' }
+  const measures = []
+  const gallery = await fixture('gallery.tsx', 'Gallery', {
+    ...grid, ...filters, categories, collection:[], indexCreators,
+    labels:empty, searchLabels:empty, filterLabels, communityWords:empty, siteWords:empty,
+    usePublication: () => ({ hidden:new Set() }), useDiscoveryDensity: () => ['a'], useCompactFilters: () => false,
+    useLocation: ({ select }) => select({ search:{ group:'creator', stack:'vue' } }), useNavigate: () => () => {},
+    useLocalSearch: () => ({ query:'', ready:true, state:{} }), useDeferredValue: value => value, useEffect: fn => fn(),
+    useVisualFinder:empty, useBrowse:empty, useSearchWorks: () => ({ data:[work] }),
+    useSearchMeasure: (term, hits, ready) => measures.push({ term, hits, ready }),
+    useSnapshot: () => ({ entries:[snapshot], loading:false, failed:false }),
+    useDeclaredFacts: () => ({ facts:new Map(), loading:false, failed:true, reload(){} }),
+    useDiscovery:empty, usePopularity:empty, arranged: () => [],
+    asEntry: work => ({ id:work.id, kind:'creator', work, slug:work.id, title:{ zh:work.title, en:work.title, ko:work.title, ja:work.title, tr:work.title } }),
+    column:'',
+    searchCatalog, FacetTabs:'facet', SearchField:'field', DiscoveryFilterControls:'controls',
+    VisualFinder:'visual', FeedbackLink:'feedback', EntryCards:'cards', CatalogPager:'pager',
+    SwanSelect:'select', GlassButtonGroup:'group', localizedPath: path => path,
+  })
+  const render = () => gallery.render({ section:'components', locale:'en' })
+  render()
+  assert.equal(gallery.find('cards'), undefined)
+  assert.ok(gallery.byClass('sw-none'))
+  assert.equal(gallery.all('p').some(el => el.className?.split(' ').includes('sw-search-status')), false)
+  assert.equal(gallery.find('controls').failed, true)
+  assert.equal(gallery.find('controls').factsFiltered, false)
+  assert.equal(measures.at(-1).ready, true)
+})
+
+test('高级筛选失败文案按范围与生效条件区分并覆盖五语', async () => {
+  const cases = [
+    [0, false, 'failed'],
+    [1, false, 'failed'],
+    [1, true, 'failedFiltered'],
+    [0, true, 'failed'],
+  ]
+  for (const locale of LOCALES) {
+    const labels = filterLabels(locale)
+    const controls = await fixture('search-advanced.tsx', 'DiscoveryFilterControls', {
+      filterLabels, GlassButtonGroup:'group', GlassButtonGroupSeparator:'sep',
+    })
+    for (const [activeCount, factsFiltered, key] of cases) {
+      controls.render({
+        locale, visual:null, open:true, onOpenChange() {},
+        filters:{ stack:[], effect:[], license:[] }, options:{ stack:[], effect:[], license:[] },
+        activeCount, loading:false, failed:true, factsFiltered, retry() {}, density:'a', onDensity() {}, onToggle() {}, onClear() {},
+      })
+      const status = controls.byClass('sw-facts-status')
+      assert.equal(status.children[0].children[0], labels[key])
+      assert.notEqual(labels.failed, labels.failedFiltered)
+      assert.ok(!labels.failed.includes('21st'), locale)
+      assert.ok(labels.failedFiltered.includes('21st'), locale)
+    }
+  }
 })
