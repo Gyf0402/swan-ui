@@ -6,15 +6,19 @@ Start with something that got in your way while using the site. We welcome impro
 
 ## Claim an issue before starting work
 
+See [issue assignment and PR checks](docs/actions.en.md) for simultaneous claims, missing bot responses and failed CI checks.
+
 **Every change starts with an issue in this repository.** This includes typos, broken links, translations and edits to existing components. Maintainers follow the same steps.
 
 1. **Check for duplicates.** Search [open issues](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) and [open PRs](https://github.com/ithtelab/swan-ui/pulls). If someone is already working on it, agree on roles in the original issue first.
-2. **Comment to claim.** Describe your scope and first step in the existing issue. If there’s no match, [open an issue](https://github.com/ithtelab/swan-ui/issues/new/choose) with the scope and acceptance criteria, then post a comment to claim it.
-3. **Wait for assignment.** A maintainer adds you to the issue’s **Assignees**. Wait until your account appears there before starting work or opening a draft PR. Filing the issue, commenting or seeing a `claimed` label alone is insufficient.
+2. **Pick an issue.** Use an existing issue, preferably [one marked `ready`](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready). If there’s no matching issue, [open one](https://github.com/ithtelab/swan-ui/issues/new/choose) with the scope and acceptance criteria. You can claim your new issue even before it has a label.
+3. **Comment to claim.** Post `/claim` or `认领` on its own in the open issue. GitHub Actions automatically assigns an unassigned issue to the first person to claim it and marks it `claimed`. Existing assignees keep their assignments. **Start work or open a draft PR as soon as you see your name under Assignees.** If assignment fails, ask a maintainer for help on the issue.
 
-> **Sample claim**　I’d like to handle keyboard navigation in mobile search. I’ll reproduce the focus issue at 390 pixels wide and add a regression test.
+> **Command format**　Use one command per comment. Only leading and trailing whitespace is allowed. Describe your scope and first step in a separate comment.
 
-Browse [`ready` issues](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready) for ideas. Once a maintainer assigns the issue, they replace `ready` with `claimed`. After seven days without progress, a maintainer checks in. If you step aside or another three days pass without a reply, they make the task available again and preserve the discussion and work so far.
+To step aside, post `/unclaim` or `释放` on its own. This removes only your assignment. The issue returns to `ready` when the last assignee leaves.
+
+After seven days without progress, a maintainer checks in. If you step aside or another three days pass without a reply, they remove your assignment and preserve the discussion and work so far.
 
 ## Choose a template for a new issue
 

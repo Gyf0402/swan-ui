@@ -1,12 +1,28 @@
 name: Swan UI production rehearsal
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.dockerignore'
+      - 'Dockerfile'
+      - 'compose.yaml'
+      - 'deploy/Caddyfile*'
+      - 'deploy/pack.py'
+      - 'deploy/release-gate-checks.py'
+      - '.github/workflows/swan-production.yml'
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
 jobs:
   rehearse:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.repository == 'ithtelab/swan-ui' &&
+       (github.event_name != 'release' || !github.event.release.prerelease))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -35,4 +51,23 @@ jobs:
       - name: Report application failures
         if: failure()
         run: |
-          cd "$RUNNER_TEMP/release" && docker compose logs --tail=80 app
+          if test -f "$RUNNER_TEMP/release/compose.yaml"; then
+            cd "$RUNNER_TEMP/release"
+            docker compose logs --tail=80 app
+          fi
+      - name: 记录容器演练结果
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          {
+            echo "### 生产环境演练 · $RESULT"
+            echo
+            echo '仅在临时运行器中核对归档、Caddy 配置、容器健康、启动自检及静态链接。不会部署网站或申请证书。'
+            if test "$RESULT" != success; then
+              echo
+              cat <<'EOF'
+          展开上方首个失败步骤查看日志。在本地从 `python3 deploy/pack.py` 和 `sha256sum -c swan-ui-deploy.zip.sha256` 开始，后续容器命令需在解压目录执行。
+          EOF
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -8,7 +8,7 @@ import type {Locale} from '../i18n'
 import {ResourceCard,titleFor} from '../space/tile'
 import {useData,type Resource} from '../space/model'
 import {SaveComponent} from '../account'
-import {applyRecommendationControls,useRecommendationPreferences} from './search-preferences'
+import {applyRecommendationControls,useRecommendationPreferences,type RecommendationView} from './search-preferences'
 import './related.css'
 
 const copy={
@@ -74,7 +74,7 @@ function useRelatedSignals(ready:boolean,recent:boolean,signature:string) {
 
 export function Related({id,locale,fallback}:{id:string;locale:Locale;fallback?:ReactNode}){
   const {data,failed}=useData<Response>('/api/related?id='+encodeURIComponent(id))
-  const [view,change]=useState<'auto'|'new'>('auto')
+  const [view,change]=useState<RecommendationView>('auto')
   const [open,setOpen]=useState(false)
   const [lastHidden,setLastHidden]=useState<{id:string;title:string}|null>(null)
   const rec=useRecommendationPreferences()
@@ -84,7 +84,7 @@ export function Related({id,locale,fallback}:{id:string;locale:Locale;fallback?:
   const t=copy[locale]
   const recent=!!data?.recent.length&&view==='new'
   const source=recent?data?.recent??[]:data?.items??[]
-  const controlled=applyRecommendationControls(source,rec.prefs)
+  const controlled=applyRecommendationControls(source,rec.prefs,recent?'new':'auto')
   const visible=controlled.items
   const grid=useRelatedSignals(visible.length>0,recent,visible.map(row=>row.item.id).join(','))
   function escape(event:KeyboardEvent){
