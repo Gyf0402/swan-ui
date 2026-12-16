@@ -102,8 +102,9 @@ async function post(path:string, body:object, account?:string):Promise<Session> 
     method:'POST', mode:'same-origin', redirect:'error',
     headers:{'Content-Type':'application/json', ...(account?{'X-Swan-Account':account}:{})}, body:JSON.stringify(body),
   })
-  const result = await response.json()
-  if (!response.ok) throw new Error(result.error || '请稍后重试')
+  const result = await response.json().catch(() => null)
+  if (!response.ok) throw new Error((result && typeof result === 'object' && 'error' in result && typeof result.error === 'string' && result.error) || '请稍后重试')
+  if (result === null) throw new Error('请稍后重试')
   return result
 }
 function Brand() {

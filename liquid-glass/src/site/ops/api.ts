@@ -4,14 +4,15 @@ export async function request<T>(path:string, data?:unknown, account?:string): P
     ...(data === undefined ? {} : {method:'PATCH', body:JSON.stringify(data),
       headers:{'Content-Type':'application/json','X-Swan-Account':account ?? ''}}),
   })
-  const result = await response.json()
+  const result = await response.json().catch(() => null)
   if (!response.ok) {
     if (response.status === 401 || ([403,409].includes(response.status) && path.startsWith('/api/admin/'))) {
-      window.dispatchEvent(new Event('swan-role-check'))
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('swan-role-check'))
     }
-    throw new Error(result.error || '服务暂时不可用')
+    throw new Error((result && typeof result === 'object' && 'error' in result && typeof result.error === 'string' && result.error) || '服务暂时不可用')
   }
-  return result
+  if (result === null) throw new Error('服务暂时不可用')
+  return result as T
 }
 
 export function createAdminSessionGuard<T>(
