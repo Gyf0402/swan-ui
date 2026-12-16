@@ -100,8 +100,8 @@
  .ws-top nav a{padding-inline:10px}
  .ws-top-right{gap:6px}
 }
-@media(max-width:950px){.ws-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:880px){
+@media(max-width:950px){
+ .ws-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
  .ws-top>div{display:flex;justify-content:space-between}
  .ws-top nav{display:none}
  .ws-main{padding-top:26px}

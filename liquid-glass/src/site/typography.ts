@@ -34,7 +34,11 @@ function ensureSync() {
   if (synced || typeof window === 'undefined') return
   synced = true
   window.addEventListener('storage', (event) => {
-    if (event.key === FONT_KEY) {
+    if (event.key === null) {
+      applyFont('default')
+      applySize('default')
+      notify()
+    } else if (event.key === FONT_KEY) {
       applyFont(fontFamilyFrom(event.newValue))
       notify()
     } else if (event.key === FONT_SIZE_KEY) {

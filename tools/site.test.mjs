@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {PAGES} from '../liquid-glass/src/docs/directory.ts'
@@ -85,8 +86,6 @@ test('字体与字号偏好覆盖五语词条、校验回退及防闪烁脚本',
 
   const script=headScript()
   assert.ok(script.startsWith('(function(){try{var t=localStorage'))
-  assert.ok(script.includes(FONT_KEY)&&script.includes(FONT_SIZE_KEY))
-  assert.ok(script.includes('data-font')&&script.includes('data-font-size'))
 
   for(const locale of LOCALES){
     const typo=UI[locale].typography
@@ -94,4 +93,24 @@ test('字体与字号偏好覆盖五语词条、校验回退及防闪烁脚本',
     for(const family of FONT_FAMILIES)assert.ok(typo.fonts[family],locale+':'+family)
     for(const size of FONT_SIZES)assert.ok(typo.sizes[size],locale+':'+size)
   }
+})
+
+test('首屏仅在前台和工作台应用有效的字体与字号，不影响运营后台',()=>{
+  function initial(pathname,font,size){
+    const attrs={}
+    const values=new Map([[FONT_KEY,font],[FONT_SIZE_KEY,size]])
+    runInNewContext(headScript(),{
+      location:{pathname},
+      localStorage:{getItem:key=>values.get(key)??null},
+      matchMedia:()=>({matches:false}),
+      document:{documentElement:{style:{},setAttribute:(key,value)=>{attrs[key]=value}},addEventListener(){}},
+    })
+    return attrs
+  }
+  for(const path of ['/','/en/components','/dashboard']){
+    assert.deepEqual(initial(path,'serif','comfortable'),{'data-theme':'light','data-font':'serif','data-font-size':'comfortable'})
+  }
+  for(const path of ['/admin','/admin/'])assert.deepEqual(initial(path,'mono','compact'),{'data-theme':'light'})
+  assert.deepEqual(initial('/dashboard','unknown','huge'),{'data-theme':'light'})
+  assert.deepEqual(initial('/dashboard','default','default'),{'data-theme':'light'})
 })

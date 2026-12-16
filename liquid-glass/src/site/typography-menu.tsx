@@ -67,10 +67,10 @@ export function TypographyMenu({
       >
         <TypographyIcon />
       </GlassDropdownMenuTrigger>
-      <GlassDropdownMenuContent align="end" className="min-w-44!">
+      <GlassDropdownMenuContent align="end" className="min-w-44! preference-menu">
         <div className="px-3.5 pt-1.5 pb-1 text-caption font-medium text-current/55 select-none">{t.font}</div>
         {FONT_FAMILIES.map((item) => (
-          <GlassDropdownMenuItem key={item} onSelect={() => setFont(item)} className="justify-between text-body-sm">
+          <GlassDropdownMenuItem key={item} aria-current={item === font} onSelect={() => setFont(item)} className="justify-between text-body-sm">
             <span style={FONT_PREVIEW[item] ? { fontFamily: FONT_PREVIEW[item] } : undefined}>{t.fonts[item]}</span>
             {item === font && <CheckIcon />}
           </GlassDropdownMenuItem>
@@ -78,7 +78,7 @@ export function TypographyMenu({
         <GlassDropdownMenuSeparator />
         <div className="px-3.5 pt-1.5 pb-1 text-caption font-medium text-current/55 select-none">{t.size}</div>
         {FONT_SIZES.map((item) => (
-          <GlassDropdownMenuItem key={item} onSelect={() => setSize(item)} className="justify-between text-body-sm">
+          <GlassDropdownMenuItem key={item} aria-current={item === size} onSelect={() => setSize(item)} className="justify-between text-body-sm">
             <span>{t.sizes[item]}</span>
             {item === size && <CheckIcon />}
           </GlassDropdownMenuItem>
@@ -93,7 +93,7 @@ export function TypographyPanel({ locale }: { locale: Locale }) {
   const [size, setSize] = useFontSize()
   const t = UI[locale].typography
   const pill =
-    'inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border px-3 text-ui font-medium transition-colors duration-150'
+    'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border px-1 py-1 text-ui [overflow-wrap:anywhere] font-medium transition-colors duration-150'
   return (
     <div className="flex flex-col gap-4 border-t border-rail pt-5">
       <div className="flex flex-col gap-2">
@@ -115,7 +115,7 @@ export function TypographyPanel({ locale }: { locale: Locale }) {
       </div>
       <div className="flex flex-col gap-2">
         <p className="px-3 text-caption font-medium text-muted-foreground">{t.size}</p>
-        <div role="group" aria-label={t.size} className="grid grid-cols-3 gap-1.5 px-3">
+        <div role="group" aria-label={t.size} className="grid grid-cols-3 gap-1.5 px-3 max-[400px]:grid-cols-1">
           {FONT_SIZES.map((item) => (
             <button
               key={item}

@@ -43,6 +43,12 @@ html[data-font='mono'] {
 }
 html[data-font-size='compact'] { font-size: 93.75%; }
 html[data-font-size='comfortable'] { font-size: 106.25%; }
+.preference-menu [data-glass-list] {
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.preference-menu [role=menuitem] { flex-shrink: 0; }
 html:is(:lang(zh), :lang(ja), :lang(ko)) .font-display {
   font-weight: 650;
   line-height: 1.2;

@@ -6,8 +6,8 @@ import { GlassButton } from '@/components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator } from '@/components/liquid-glass/glass-dropdown-menu'
 import { brand, localizedPath, localeFromParam, LOCALES, LOCALE_KEY, type Locale } from '../i18n'
 import { turnTheme, useTheme } from '../theme'
-import { FONT_FAMILIES, FONT_SIZES, useFontFamily, useFontSize } from '../typography'
-import { CheckIcon, GlobeIcon, TypographyIcon, TypographyMenu } from '../typography-menu'
+import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { CheckIcon, GlobeIcon, TypographyMenu, TypographyPanel } from '../typography-menu'
 import { UI } from '../ui'
 import { SignIn } from '../sign-in'
 import { useWalkthrough } from '../walkthrough'
@@ -58,8 +58,7 @@ export function Workspace() {
   const [editorVisit,visit]=useState(0)
   const [route,go]=useState<ReturnType<typeof getRoute>>({tab:'saved',make:false,boards:false,edit:undefined,remix:undefined,area:undefined,workId:undefined,privacyCase:false,boardToken:undefined})
   const [theme]=useTheme()
-  const [font,setFont]=useFontFamily()
-  const [fontSize,setFontSize]=useFontSize()
+  const [preferences,setPreferences]=useState(false)
   const {generation}=usePublication()
   const demo=useWalkthrough()
   const version=useRef(0)
@@ -88,9 +87,9 @@ export function Workspace() {
     }else try { setLocale(localeFromParam(localStorage.getItem(LOCALE_KEY)??undefined)||'zh') } catch {}
     function read(){ go(getRoute());visit(n=>n+1);window.scrollTo({top:0,behavior:'instant'}) }
     function syncLocale(event:StorageEvent){
-      if(event.key!==LOCALE_KEY)return
+      if(event.key!==LOCALE_KEY&&event.key!==null)return
       const next=localeFromParam(event.newValue??undefined)
-      if(next)setLocale(next)
+      if(next)applyLocale(next)
     }
     read()
     window.addEventListener('hashchange',read)
@@ -98,14 +97,17 @@ export function Workspace() {
     return ()=>{window.removeEventListener('hashchange',read);window.removeEventListener('storage',syncLocale)}
   },[])
   function switchLocale(next:Locale){
-    setLocale(next)
+    applyLocale(next)
     try { localStorage.setItem(LOCALE_KEY, next) } catch {}
+  }
+  function applyLocale(next:Locale){
+    setLocale(next)
     const query=new URLSearchParams(location.search)
     if(query.has('lang')){
       if(next==='zh')query.delete('lang')
       else query.set('lang',next)
       const search=query.toString()
-      history.replaceState(null,'',location.pathname+(search?'?'+search:'')+location.hash)
+      history.replaceState(history.state,'',location.pathname+(search?'?'+search:'')+location.hash)
     }
   }
   useEffect(()=>{
@@ -192,9 +194,7 @@ export function Workspace() {
   const dark=theme==='dark'
   const bw=boardWords(locale)
   const ui=UI[locale]
-  const nextLocale=LOCALES[(LOCALES.indexOf(locale)+1)%LOCALES.length]
-  const nextFont=FONT_FAMILIES[(FONT_FAMILIES.indexOf(font)+1)%FONT_FAMILIES.length]
-  const nextFontSize=FONT_SIZES[(FONT_SIZES.indexOf(fontSize)+1)%FONT_SIZES.length]
+  const preferenceTitle=ui.lang.label+' · '+ui.typography.label
   return <div className="ws-shell" lang={locale}>
     <header className="ws-top"><div>
       <a className="ws-brand" href={home} aria-label={brand(locale)}><img src="/swan.svg" width="29" height="29" alt=""/><span>{brand(locale)}</span></a>
@@ -217,7 +217,7 @@ export function Workspace() {
           </GlassDropdownMenuTrigger>
           <GlassDropdownMenuContent align="end" className="min-w-40!">
             {LOCALES.map(l=>(
-              <GlassDropdownMenuItem key={l} onSelect={()=>switchLocale(l)} className="justify-between text-body-sm">
+              <GlassDropdownMenuItem key={l} aria-current={l===locale} onSelect={()=>switchLocale(l)} className="justify-between text-body-sm">
                 <span lang={l}>{ui.lang[l]}</span>
                 {l===locale&&<CheckIcon />}
               </GlassDropdownMenuItem>
@@ -230,7 +230,7 @@ export function Workspace() {
         </GlassButton>
         {desk&&<GlassDropdownMenu tempo="quick">
           <GlassDropdownMenuTrigger aria-label={desk.user.name} className="ws-user"><Avatar name={desk.user.name} photo={desk.access.avatar}/><Icon name="down" size={13}/></GlassDropdownMenuTrigger>
-          <GlassDropdownMenuContent align="end">
+          <GlassDropdownMenuContent align="end" className="preference-menu">
             <GlassDropdownMenuItem onSelect={()=>change('profile')}><Icon name="profile" size={16}/>{c.profile}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem onSelect={()=>change('security')}><Icon name="security" size={16}/>{c.security}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem onSelect={()=>change('feedback')}><Icon name="feedback" size={16}/>{c.feedback}</GlassDropdownMenuItem>
@@ -242,15 +242,30 @@ export function Workspace() {
             {(desk.user.role==='owner'||desk.user.role==='editor'||demo)&&<GlassDropdownMenuItem onSelect={()=>location.assign(demo?'/admin#manage':'/admin')}><Icon name="stats" size={16}/>{t.admin}</GlassDropdownMenuItem>}
             {demo&&desk.user.role==='owner'&&<GlassDropdownMenuItem onSelect={()=>void session('demo')}><Icon name="play" size={16}/>{t.demo}</GlassDropdownMenuItem>}
             <GlassDropdownMenuSeparator/>
-            <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>switchLocale(nextLocale)}><GlobeIcon />{ui.lang.label} · {ui.lang[locale]}</GlassDropdownMenuItem>
-            <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>setFont(nextFont)}><TypographyIcon />{ui.typography.font} · {ui.typography.fonts[font]}</GlassDropdownMenuItem>
-            <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>setFontSize(nextFontSize)}><TypographyIcon />{ui.typography.size} · {ui.typography.sizes[fontSize]}</GlassDropdownMenuItem>
+            <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>setPreferences(true)}><GlobeIcon />{preferenceTitle}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>turnTheme(dark?'light':'dark',document.querySelector('.ws-user')!)}><HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={16}/>{t.dark}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem onSelect={()=>void session('logout')}><HugeiconsIcon icon={Logout01Icon} size={16}/>{t.logout}</GlassDropdownMenuItem>
           </GlassDropdownMenuContent>
         </GlassDropdownMenu>}
       </div>
     </div></header>
+    <Sheet open={preferences} onOpenChange={setPreferences}>
+      <SheetContent side="bottom" aria-describedby={undefined} className="max-h-[90dvh] gap-4 overflow-y-auto rounded-t-3xl p-4"
+        onCloseAutoFocus={event=>{
+          event.preventDefault()
+          document.querySelector<HTMLElement>('.ws-user')?.focus()
+        }}>
+        <div className="flex items-center justify-between gap-2 px-3">
+          <SheetTitle>{preferenceTitle}</SheetTitle>
+          <SheetClose className="min-h-10 shrink-0 px-2 text-ui">{ui.nav.close}</SheetClose>
+        </div>
+        <div role="group" aria-label={ui.lang.label} className="grid grid-cols-2 gap-1.5 px-3">
+          {LOCALES.map(l=><button key={l} type="button" lang={l} aria-pressed={locale===l} onClick={()=>switchLocale(l)}
+            className="min-h-10 rounded-lg border border-border text-ui aria-pressed:bg-muted">{ui.lang[l]}</button>)}
+        </div>
+        <TypographyPanel locale={locale}/>
+      </SheetContent>
+    </Sheet>
     {error&&<div className="ws-notice" role="alert">{error} <button className="sn-button" onClick={()=>void refresh()}>{t.retry}</button></div>}
     {boardToken?<main className="ws-main ws-board-public-page"><PublicProjectBoard token={boardToken} locale={locale} account={desk?.user.id}/></main>:desk===undefined? <main className="ws-wait" aria-busy="true">{!error&&t.loading}</main>:!desk?
       <main className="ws-gate"><section>

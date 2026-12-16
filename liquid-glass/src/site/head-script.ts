@@ -19,10 +19,11 @@ export function headScript(): string {
     `var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});` +
     'if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";' +
     'document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t;' +
+    'if(location.pathname!=="/admin"&&location.pathname!=="/admin/"){' +
     `var f=localStorage.getItem(${JSON.stringify(FONT_KEY)});` +
     `if(${JSON.stringify(customFonts)}.includes(f))document.documentElement.setAttribute("data-font",f);` +
     `var s=localStorage.getItem(${JSON.stringify(FONT_SIZE_KEY)});` +
-    `if(${JSON.stringify(customSizes)}.includes(s))document.documentElement.setAttribute("data-font-size",s);` +
+    `if(${JSON.stringify(customSizes)}.includes(s))document.documentElement.setAttribute("data-font-size",s);}` +
     // The browser's bars follow the chosen theme, not only the system's (the metas come after this script).
     `document.addEventListener("DOMContentLoaded",function(){var m=document.querySelectorAll('meta[name="theme-color"]');for(var j=0;j<m.length;j++)m[j].setAttribute("content",t==="dark"?${JSON.stringify(BAR.dark)}:${JSON.stringify(BAR.light)})});` +
     `try{if(sessionStorage.getItem(${JSON.stringify(ENTERED_KEY)}))document.documentElement.setAttribute("data-entered","")}catch(e){}` +
