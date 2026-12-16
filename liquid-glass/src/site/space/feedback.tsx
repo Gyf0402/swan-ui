@@ -13,6 +13,7 @@ import { Avatar, Dialog } from './preview'
 import { copyFor } from './lex'
 import { words } from './words'
 import { categories, feedbackWords } from './feedback-words'
+import { buildFeedbackQuery, nextStaffSelectionAfterAction, type StaffFeedbackAction } from './feedback-selection'
 import './feedback.css'
 
 type Link={id:string;title:string;path:string}
@@ -146,10 +147,9 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
   const list=useRef<HTMLDivElement>(null)
   const frame=useInboxHeight()
   const base=staff?'/api/admin/feedback':'/api/feedback'
-  const params=new URLSearchParams({scope:start||scope,page:String(page),q:query})
-  const listKey=params.toString()
-  if(item)params.set('item',item)
-  const {data,failed,retry}=useData<Results>(base+'?'+params,staff?.refresh)
+  const listKey=buildFeedbackQuery(start||scope,page,query,'')
+  const requestQuery=buildFeedbackQuery(start||scope,page,query,item)
+  const {data,failed,retry}=useData<Results>(base+'?'+requestQuery,staff?.refresh)
   // Keep list scroll and keyboard focus while a different thread loads.
   const [cached,remember]=useState<{key:string;rows:Omit<Results,'selected'>}>()
   useLayoutEffect(()=>{
@@ -198,13 +198,24 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
     if(staff)location.hash='manage/feedback/all'
   }
   function refreshThread(row:Discussion){
-    if(staff){choose('');staff.changed()}
-    else {
-      // A follow-up can move the thread out of Replied or Closed.
-      if(scope!=='all')filter('all')
-      select(row.id)
+    if(staff){
+      const {nextPicked,needsRetry}=nextStaffSelectionAfterAction(picked,row.id,'reply')
+      choose(nextPicked)
+      staff.changed()
+      if(needsRetry)retry()
+      return
     }
+    // A follow-up can move the thread out of Replied or Closed.
+    if(scope!=='all')filter('all')
+    select(row.id)
     retry()
+  }
+  function afterAssign(row:Discussion,action:'claim'|'release'){
+    if(!staff)return
+    const {nextPicked,needsRetry}=nextStaffSelectionAfterAction(picked,row.id,action)
+    choose(nextPicked)
+    staff.changed()
+    if(needsRetry)retry()
   }
   const empty=rows?.total===0
   const filtered=!!query||(staff?start!=='all':scope!=='all')
@@ -273,7 +284,7 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
       <div className="fb-pane" ref={target} tabIndex={-1}>
         {item&&<button type="button" className="fb-text fb-back" data-failed={failed} onClick={()=>select()}><Icon name="back" size={15}/>{title}</button>}
         {selected?<Conversation key={account+':'+selected.id} drafts={drafts} row={selected} staff={staff} member={member}
-          locale={locale} account={account} reload={retry} after={()=>refreshThread(selected)}/>:
+          locale={locale} account={account} reload={retry} onAssign={action=>afterAssign(selected,action)} after={()=>refreshThread(selected)}/>:
           !data?<State locale={locale} failed={failed} retry={retry}/>:
           <div className="fb-empty">
             <span><Icon name={query?'search':staff?'check':'feedback'} size={25}/></span>
@@ -319,7 +330,7 @@ function StaffContext({row}:{row:Discussion}){
   </dl>
 }
 
-type PaneProps=DeskProps&{row:Discussion;after:()=>void;reload:()=>void}
+type PaneProps=DeskProps&{row:Discussion;after:()=>void;reload:()=>void;onAssign?:(action:'claim'|'release')=>void}
 const MessageLog=memo(function MessageLog({staff,locale,row,member}:Pick<PaneProps,'staff'|'locale'|'row'|'member'>){
   const t=feedbackWords(locale)
   const log=useRef<HTMLDivElement>(null)
@@ -372,7 +383,7 @@ const prompts=[
   ['相关链接','请提供相关页面的公开链接，方便我们核对。'],
 ]
 
-function Conversation({staff,member,locale,row,account,after,reload,drafts}:PaneProps){
+function Conversation({staff,member,locale,row,account,after,reload,onAssign,drafts}:PaneProps){
   const t=feedbackWords(locale),w=words(locale)
   // Drafts live only in the mounted inbox. Never send one with an assignment.
   const key=account+':'+row.id
@@ -399,7 +410,10 @@ function Conversation({staff,member,locale,row,account,after,reload,drafts}:Pane
       const assignment=action==='claim'||action==='release'
       await api(url,{id:row.id,action,revision:row.revision,...!assignment&&{message:note.trim()}},account)
       staff?.notify(({claim:'已接手',release:'已退回',accept:'已加入候选池',reply:'回复已发送',resolve:'已回复并结束'} as Record<string,string>)[action])
-      if(assignment)reload()
+      if(assignment){
+        if(onAssign)onAssign(action as Extract<StaffFeedbackAction,'claim'|'release'>)
+        else reload()
+      }
       else {write('');after()}
     }catch(e){
       const issue=e instanceof ApiIssue?e:null
