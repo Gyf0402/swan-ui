@@ -444,15 +444,18 @@ export function arcHtml(locale: Locale): string {
         }
         return points;
       }
+      function searchKey(value) {
+        return value.normalize('NFC').toLocaleLowerCase(locale);
+      }
       function currentEpisodes() {
         var rows = data.episodes.map(function (item, index) {
           return { item: item, index: index, listens: Math.round(daily(item.show, 8 + index) * item.lift * (state.range / 7) * 1.4), completion: Math.round(64 + item.lift * 12 + (index % 4) * 2) };
         });
-        var q = state.query.trim().toLowerCase();
+        var q = searchKey(state.query.trim());
         rows = rows.filter(function (row) {
           if (state.show !== 'all' && row.item.show !== Number(state.show)) return false;
           if (state.status !== 'all' && row.item.status !== state.status) return false;
-          if (q && (row.item.title + ' ' + data.shows[row.item.show].name).toLowerCase().indexOf(q) === -1) return false;
+          if (q && searchKey(row.item.title + ' ' + data.shows[row.item.show].name).indexOf(q) === -1) return false;
           return true;
         });
         rows.sort(function (a, b) { return state.sort === 'date' ? b.item.date.localeCompare(a.item.date) : b.listens - a.listens; });
