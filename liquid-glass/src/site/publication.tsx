@@ -10,12 +10,13 @@ type Publication = {
   inviteOnly: boolean
   analytics: boolean
   announcement: string
+  demo: boolean
   revision?: number
   generation: number
 }
 
 const initial: Publication = {
-  hidden: new Set(), registration: false, inviteOnly:false, analytics: false, announcement: '', generation: 0,
+  hidden: new Set(), registration: false, inviteOnly:false, analytics: false, announcement: '', demo: false, generation: 0,
 }
 const Context = createContext(initial)
 
@@ -42,10 +43,11 @@ export function PublicationProvider({ children }: { children: ReactNode }) {
           const inviteOnly = registration && data.inviteOnly === true
           const analytics = data.analytics === true
           const announcement = typeof data.announcement === 'string' ? data.announcement.trim() : ''
-          if (!changed && prev.registration === registration && prev.inviteOnly === inviteOnly && prev.analytics === analytics && prev.announcement === announcement) return prev
+          const demo = data.demo === true
+          if (!changed && prev.registration === registration && prev.inviteOnly === inviteOnly && prev.analytics === analytics && prev.announcement === announcement && prev.demo === demo) return prev
           return {
             hidden: changed ? new Set<string>(data.hidden) : prev.hidden,
-            revision: data.revision, registration, inviteOnly, analytics, announcement,
+            revision: data.revision, registration, inviteOnly, analytics, announcement, demo,
             // Initial index requests already read the active revision.
             generation: prev.generation + (changed && prev.revision !== undefined ? 1 : 0),
           }

@@ -225,7 +225,7 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
   const ops = openOperations({ db, file:opsFile, check, hooks })
   const traffic = openTraffic(db)
   const studio = openStudio(db,ops,check,hooks)
-  const publishing = publication(ops, rawLibrary, rawMotion, studio)
+  const publishing = publication(ops, rawLibrary, rawMotion, studio, demo)
   const rankings = charts(db,publishing)
   const proxy=secure&&process.env.SWAN_TRUST_CADDY==='1'
   const guard=authGuard(check)
