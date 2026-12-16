@@ -1,7 +1,8 @@
 .swan-slide-navigator-demo {
   box-sizing: border-box;
   width: 100%;
-  max-width: 56rem;
+  min-width: 0;
+  max-width: min(100%, 100vw, 56rem);
   margin-inline: auto;
   padding: 1rem;
 }
