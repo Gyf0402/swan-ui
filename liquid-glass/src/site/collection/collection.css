@@ -15,7 +15,8 @@
 .sw-filter-panel { position: sticky; top: 64px; max-height: calc(100dvh - 64px); overflow-y: auto; padding: 38px 6px 36px 0 }
 .sw-mobile-filters { display: none }
 .sw-pages { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; margin-top: 42px }
-.sw-pages .swan-choice { color: var(--foreground); background: var(--background); font: inherit; padding: 6px; font-variant-numeric: tabular-nums }
+.sw-pages .swan-choice { position: relative; justify-content: center; height: 32px; padding: 0 24px; color: var(--foreground); background: var(--background); font: inherit; font-variant-numeric: tabular-nums }
+.sw-pages .swan-choice .swan-chevron { position: absolute; right: 8px; top: 50%; translate: 0 -50%; }
 .sw-note button { text-decoration: underline; text-underline-offset: 3px }
 .sw-archive img { display: block; width: 100%; height: 100%; object-fit: contain }
 .sw-card:has(.sw-archive) .sw-caption > div:first-child { min-width: 0 }
