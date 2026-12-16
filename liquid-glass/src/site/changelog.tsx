@@ -1,5 +1,5 @@
 import { SwanSelect } from '@/site/controls/choice'
-import { useNavigate } from '@tanstack/react-router'
+import { useHydrated, useNavigate } from '@tanstack/react-router'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ChevronRightIcon, FileTextIcon, Link02Icon } from '@hugeicons/core-free-icons'
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -17,9 +17,8 @@ import { DocLink } from './links'
 import { formatDate, KindPill } from './release'
 import { UI } from './ui'
 
-// Group Swan UI updates by date. Preserve the old fragment IDs for existing bookmarks.
-
 export type ChangelogSearch = { kind?: ChangeKind; c?: string }
+const unfiltered: ChangelogSearch = {}
 
 type KitStatus = {
   pin: string | null
@@ -118,8 +117,8 @@ function ReleaseHead({ r, locale, latest, level = 2 }: { r: Release; locale: Loc
   const H = level === 2 ? 'h2' : 'h3'
   return (
     <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <H className={`group/anchor flex items-center gap-1.5 font-semibold tracking-[-0.02em] text-foreground ${level === 2 ? 'text-title' : 'text-lead'}`}>
-        <a href={`#${r.anchor}`} className="tabular-nums">
+      <H className={`group/anchor flex min-w-0 items-center gap-1.5 font-semibold tracking-[-0.02em] text-foreground ${level === 2 ? 'text-title max-sm:text-lead' : 'text-lead'}`}>
+        <a href={`#${r.anchor}`} className="text-balance tabular-nums">
           {r.source === 'site' ? r.title[locale] : `${GLASS_PROJECT} v${r.version}`}
         </a>
         <a
@@ -149,7 +148,7 @@ function Patches({ releases, locale }: { releases: Release[]; locale: Locale }) 
   return (
     <ol className="relative mt-3 flex flex-col gap-8 pb-4">
       {releases.map((r) => (
-        <li key={r.anchor} id={r.anchor} className="relative scroll-mt-32 pl-8">
+        <li key={r.anchor} id={r.anchor} className="relative scroll-mt-32 pl-8 max-sm:scroll-mt-60">
           <span aria-hidden className="absolute top-[-14px] -left-[31px] h-[25px] w-[50px] rounded-bl-[6px] border-b border-l border-border-strong" />
           <ReleaseHead r={r} locale={locale} latest={false} level={3} />
           <p className="mt-1.5 max-w-[60ch] text-body-sm leading-relaxed text-pretty text-muted-foreground">{r.title[locale]}</p>
@@ -162,7 +161,9 @@ function Patches({ releases, locale }: { releases: Release[]; locale: Locale }) 
   )
 }
 
-export function ChangelogPage({ locale, search }: { locale: Locale; search: ChangelogSearch }) {
+export function ChangelogPage({ locale, search: requested }: { locale: Locale; search: ChangelogSearch }) {
+  // The static document contains the complete timeline even on a filtered deep link.
+  const search = useHydrated() ? requested : unfiltered
   const t = UI[locale].changelog
   const navigate = useNavigate()
   const filtering = !!(search.kind || search.c)
@@ -276,13 +277,14 @@ export function ChangelogPage({ locale, search }: { locale: Locale; search: Chan
                     {g.releases.map((r, index) => {
                       const latest = r.version === RELEASES[0].version
                       return (
-                        <li key={r.anchor} id={r.anchor} className="relative scroll-mt-32 pb-14 pl-9">
-                          {g.source === 'site' && <span id={`v${r.version}`} aria-hidden className="absolute top-0 scroll-mt-32" />}
+                        <li key={r.anchor} id={r.anchor} className="relative scroll-mt-32 pb-14 pl-9 max-sm:scroll-mt-60">
+                          {/* Older shared URLs used an internal number for each site update. */}
+                          {g.source === 'site' && <span id={`v${r.version}`} aria-hidden className="absolute top-0 scroll-mt-32 max-sm:scroll-mt-60" />}
                           <span
                             aria-hidden
                             className={`absolute top-[9px] left-0 size-2.5 rounded-full ${latest ? 'bg-foreground shadow-[0_0_0_4px_var(--background)]' : 'bg-background shadow-[0_0_0_4px_var(--background),inset_0_0_0_6px_var(--border-strong)]'}`}
                           />
-                          {index === 0 && g.source === 'site' && <span id={g.id} aria-hidden className="absolute top-0 scroll-mt-32" />}
+                          {index === 0 && g.source === 'site' && <span id={g.id} aria-hidden className="absolute top-0 scroll-mt-32 max-sm:scroll-mt-60" />}
                           <ReleaseHead r={r} locale={locale} latest={latest} />
                           {g.source === 'glass' && <p className="mt-2 max-w-[60ch] text-body leading-relaxed text-pretty text-foreground/80">{r.title[locale]}</p>}
                           <div className="mt-6">
@@ -296,7 +298,7 @@ export function ChangelogPage({ locale, search }: { locale: Locale; search: Chan
               const first = g.releases[0]
               const last = g.releases[g.releases.length - 1]
               return (
-                <li key={g.id} id={g.id} className="relative scroll-mt-32 pb-6 pl-9">
+                <li key={g.id} id={g.id} className="relative scroll-mt-32 pb-6 pl-9 max-sm:scroll-mt-60">
                   <span aria-hidden className="absolute top-[15px] left-[1px] size-2 rounded-full bg-background shadow-[0_0_0_4px_var(--background),inset_0_0_0_6px_var(--border-strong)]" />
                   <details className="disclose group">
                     <summary className="-ml-2 flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-muted/60">
