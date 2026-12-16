@@ -108,13 +108,18 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
       if(document.fullscreenElement===shell.current)await document.exitFullscreen()
       else if(document.fullscreenEnabled)await shell.current?.requestFullscreen()
       else (player.current as FilmElement|null)?.webkitEnterFullscreen?.()
-    }catch{allowFull(false)}
+    }catch(error){
+      const unsupported=!document.fullscreenEnabled&&!(player.current as FilmElement|null)?.webkitEnterFullscreen
+      if(unsupported||(error instanceof DOMException&&error.name==='NotSupportedError'))allowFull(false)
+    }
   }
   async function picture(){
     try{
       if(document.pictureInPictureElement)await document.exitPictureInPicture()
       else await player.current?.requestPictureInPicture()
-    }catch{allowPip(false)}
+    }catch(error){
+      if(!document.pictureInPictureEnabled||(error instanceof DOMException&&error.name==='NotSupportedError'))allowPip(false)
+    }
   }
   return <div className="swan-film" ref={shell} role="group" aria-label={title}
     data-awake={(!playing||awake)||undefined} onPointerMove={wake} onFocus={wake}
