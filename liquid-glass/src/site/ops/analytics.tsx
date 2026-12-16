@@ -111,8 +111,8 @@ function Pages({stats,detail,active,choose}:{
   </section>
 }
 
-export const Analytics=memo(function Analytics({days,period,detail,refresh,owner}:{
-  days:string;period:(v:string)=>void; detail:boolean; refresh:number;owner:boolean
+export const Analytics=memo(function Analytics({days,period,detail,refresh,owner,permissions}:{
+  days:string;period:(v:string)=>void; detail:boolean; refresh:number;owner:boolean;permissions?:string[]
 }) {
   const [overview,set]=useState<Overview>()
   const [active,choose]=useState<string>()
@@ -150,7 +150,7 @@ export const Analytics=memo(function Analytics({days,period,detail,refresh,owner
     </div>
     {error?<div role="alert">{error} <GlassButton size="sm" onClick={()=>again(n=>n+1)}>重试</GlassButton></div>:!overview||(!scope&&!missing)?<div role="status" className="op-placeholder">正在读取数据…</div>:
       <div className="ops-analytics" aria-busy={pending}>
-        {!detail&&<DailyStrip refresh={refresh} owner={owner}/>}
+        {!detail&&<DailyStrip refresh={refresh} owner={owner} permissions={permissions}/>}
         {missing?<section className="ops-box" role="status">
           <h2>当前 {days} 天无「{name}」单页明细</h2>
           <p>「{name}」（{active}）未进入近 {days} 天浏览量前 15 名，因此暂不展示或导出单页报表，也不会以全站数据替代。你可以切换回上榜统计周期，或清除筛选查看全站统计。</p>
