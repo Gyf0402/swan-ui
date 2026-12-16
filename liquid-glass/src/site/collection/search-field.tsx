@@ -134,12 +134,12 @@ export function SearchField({locale, section, value, onValueChange, placeholder,
       onFocus={display} onClick={display}
       onValueChange={next=>{highlight(-1);show(true);onValueChange(next)}}
       onKeyDown={e=>{
-        if (e.nativeEvent.isComposing || e.keyCode === 229) return
+        if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return
         if (e.key === 'Escape') {
           e.preventDefault()
           show(false)
           highlight(-1)
-          if (value) onValueChange('')
+          if (!expanded && !e.repeat && value) onValueChange('')
         } else if (e.key === 'Enter') {
           e.preventDefault()
           commit(expanded ? all[active] ?? value : value)

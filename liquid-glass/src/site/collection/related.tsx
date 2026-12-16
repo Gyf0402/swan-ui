@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,type ReactNode} from 'react'
+import {useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from 'react'
 import {measure,usePrivacy} from '../activity'
 import {usePublication} from '../publication'
 import {GlassButton,GlassButtonGroupItem,GlassTabs} from '@/components/liquid-glass'
@@ -80,7 +80,6 @@ export function Related({id,locale,fallback}:{id:string;locale:Locale;fallback?:
   const rec=useRecommendationPreferences()
   const panelId=useId()
   const toggle=useRef<HTMLButtonElement>(null)
-  const panel=useRef<HTMLDivElement>(null)
   const [theme]=useTheme()
   const t=copy[locale]
   const recent=!!data?.recent.length&&view==='new'
@@ -88,17 +87,13 @@ export function Related({id,locale,fallback}:{id:string;locale:Locale;fallback?:
   const controlled=applyRecommendationControls(source,rec.prefs)
   const visible=controlled.items
   const grid=useRelatedSignals(visible.length>0,recent,visible.map(row=>row.item.id).join(','))
-  useEffect(()=>{
-    if(!open)return
-    const node=panel.current
-    function escape(event:KeyboardEvent){
-      if(event.key==='Escape'&&!event.defaultPrevented){
-        event.preventDefault();setOpen(false);toggle.current?.focus()
-      }
+  function escape(event:KeyboardEvent){
+    if(open&&event.key==='Escape'&&!event.defaultPrevented&&!event.nativeEvent.isComposing){
+      event.preventDefault()
+      setOpen(false)
+      toggle.current?.focus()
     }
-    node?.addEventListener('keydown',escape)
-    return ()=>node?.removeEventListener('keydown',escape)
-  },[open])
+  }
   if(!data)return failed?fallback??null:null
   if(!data.items.length)return null
   function dismiss(item:Resource,title:string){

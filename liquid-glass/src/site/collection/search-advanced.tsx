@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, type KeyboardEvent, type ReactNode } from 'react'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import type { Locale } from '../i18n'
 import { filterLabels, type FilterLabels } from './search-filter-labels'
@@ -45,13 +45,19 @@ export function DiscoveryFilterControls(props:Props){
     onOpenChange(false)
     document.getElementById(trigger)?.focus()
   }
+  function escape(event:KeyboardEvent){
+    if(open&&event.key==='Escape'&&!event.defaultPrevented&&!event.nativeEvent.isComposing){
+      event.preventDefault()
+      close()
+    }
+  }
   const summary=activeCount?`${t.advanced} · ${activeCount}`:t.advanced
   return <>
     <GlassButtonGroup size="sm" tempo="quick" className="sw-search-tools bg-surface text-foreground" aria-label={t.open}>
       {props.visual}
       <GlassButtonGroupSeparator />
       <GlassButtonGroupItem id={trigger} className="sw-advanced-toggle" aria-expanded={open} aria-controls={id}
-        aria-label={summary} onClick={()=>onOpenChange(!open)}>
+        aria-label={summary} onClick={()=>onOpenChange(!open)} onKeyDown={escape}>
         <svg aria-hidden viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
           <path d="M2 6h3m4 0h9M2 14h9m4 0h3"/><circle cx="7" cy="6" r="2.15"/><circle cx="13" cy="14" r="2.15"/>
         </svg>
@@ -60,12 +66,7 @@ export function DiscoveryFilterControls(props:Props){
       </GlassButtonGroupItem>
     </GlassButtonGroup>
     <div id={id} className="sw-advanced" hidden={!open} data-density={density} role="region" aria-label={t.advanced}
-      onKeyDown={event=>{
-        if(event.key==='Escape'&&!event.defaultPrevented){
-          event.preventDefault()
-          close()
-        }
-      }}>
+      onKeyDown={escape}>
       {open&&<>
         <header className="sw-advanced-head">
           <h2>{t.advanced}</h2>
