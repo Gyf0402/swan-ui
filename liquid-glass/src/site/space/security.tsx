@@ -86,8 +86,7 @@ export function Recover({locale,back}:{locale:Locale;back:()=>void}){
   useEffect(()=>{setPending(readPending())},[])
   useEffect(()=>{
     if(done||!data)return
-    const timer=setTimeout(()=>firstField.current?.focus({preventScroll:true}),60)
-    return ()=>clearTimeout(timer)
+    firstField.current?.focus({preventScroll:true})
   },[offline,cancelMail,done,data,sent])
   function change(useOffline:boolean){
     clear();set(undefined);error(false);switchTo(useOffline)
