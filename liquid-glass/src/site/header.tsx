@@ -414,14 +414,18 @@ export function SiteHeader({ locale }: { locale: Locale }) {
   const solid = scrolled || !home
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-rail">
+    <header className={`sticky top-0 z-40 w-full ${solid ? 'shadow-[0_12px_28px_-22px_rgb(0_0_0/0.28)]' : ''}`}>
       {/* The material is a layer of its own: a backdrop-filter on the header itself would make
           the header the containing block of anything fixed inside it. */}
       <div
         aria-hidden
-        className={`absolute inset-0 -z-10 transition-[background-color] duration-200 ${
-          solid ? 'bg-background/80 backdrop-blur-xl backdrop-saturate-150' : 'bg-transparent'
+        className={`pointer-events-none absolute inset-0 -z-10 transition-[background-color] duration-200 ${
+          solid ? 'bg-background/45 backdrop-blur-xl backdrop-saturate-150' : 'bg-transparent'
         }`}
+        style={{
+          maskImage: 'linear-gradient(to bottom, #000 0%, #000 86%, rgba(0,0,0,.6) 95%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 86%, rgba(0,0,0,.6) 95%, transparent 100%)',
+        }}
       />
       {/* The header is part of the frame: its rails are the page's rails, its border the first divider. */}
       <div className={`${column} flex h-16 items-center gap-1 px-2 min-[370px]:px-4 sm:gap-5 sm:px-6`}>
