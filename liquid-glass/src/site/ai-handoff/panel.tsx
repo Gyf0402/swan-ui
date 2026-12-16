@@ -9,6 +9,7 @@ import { Glyph, Mark } from './icons'
 import type { AgentMenuProps } from './index'
 import { describe, download, preview, source, Unavailable } from './load'
 import { createLibrary } from './local-library'
+import { buildLocalLibraryItem } from './panel-save'
 import { words } from './words'
 import './panel.css'
 
@@ -156,20 +157,7 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
     warn('');markSaved(false)
     try{
       const store=createLibrary(window.localStorage)
-      store.add({
-        id:item.id,title:item.title,source:item.source,
-        ...(item.author?{author:item.author}:{}),
-        ...(item.originalAuthor?{originalAuthor:item.originalAuthor}:{}),
-        ...(item.license?{license:item.license}:{}),
-        ...(item.changes?{changes:item.changes}:{}),
-        ...(item.url?{url:item.url}:{}),
-        ...(item.registryPath?{registryPath:item.registryPath}:{}),
-        ...(item.path?{path:item.path}:{}),
-        ...(item.description?{description:item.description}:{}),
-        ...(item.files?.length?{files:item.files}:{}),
-        ...(item.entryFile?{entryFile:item.entryFile}:{}),
-        ...(item.dependencies!==undefined?{dependencies:item.dependencies as Parameters<typeof store.add>[0]['dependencies']}:{}),
-      })
+      store.add(buildLocalLibraryItem(item) as Parameters<typeof store.add>[0])
       window.dispatchEvent(new CustomEvent('swan-ai:library-changed'))
       markSaved(true)
     }catch{
