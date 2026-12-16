@@ -153,8 +153,10 @@ export function GlassArcPricing({ plans, locale = "zh", word, formatPrice = doll
           })}
         </ul>
         <div className="garc__billing">
-          <button type="button" role="switch" aria-checked={yearly} className="garc__switch" onClick={() => setYearly((y) => !y)} aria-labelledby={`${id}-yearly`}><i /></button>
-          <span id={`${id}-yearly`}>{t.annual}</span>
+          <label className="garc__billing-toggle">
+            <button type="button" role="switch" aria-checked={yearly} className="garc__switch" onClick={() => setYearly((y) => !y)} aria-labelledby={`${id}-yearly`}><i /></button>
+            <span id={`${id}-yearly`}>{t.annual}</span>
+          </label>
           {chosen && <span className="garc__amount" role="status">{chosen.name} · {yearly ? t.total : t.month} {total === 0 ? zero : formatPrice(total)}</span>}
         </div>
       </div>
@@ -296,7 +298,9 @@ const styles = `
 .garc :focus-visible { outline: 2px solid #a8dcee; outline-offset: 3px; }
 
 .garc__billing { position: relative; display: flex; align-items: center; gap: calc(7 * var(--u)); margin-top: calc(20 * var(--u)); font-size: calc(12.5 * var(--u)); color: #dadada; }
+.garc__billing-toggle { display: inline-flex; align-items: center; gap: calc(7 * var(--u)); min-height: 44px; cursor: pointer; user-select: none; }
 .garc__switch { position: relative; flex: none; width: calc(31.5 * var(--u)); height: calc(16 * var(--u)); padding: 0; border: 0; border-radius: 999px; background: #f4f4f4; cursor: pointer; }
+.garc__switch::after { content: ""; position: absolute; inset: -14px -8px; }
 .garc__switch i { position: absolute; top: calc(1.4 * var(--u)); left: calc(1.4 * var(--u)); width: calc(13.2 * var(--u)); height: calc(13.2 * var(--u)); border-radius: 50%; background: #050505; box-shadow: 0 0 0 calc(0.6 * var(--u)) #ffffff; transition: transform 240ms cubic-bezier(0.3, 1.3, 0.5, 1); }
 .garc__switch[aria-checked="true"] i { transform: translateX(calc(15.5 * var(--u))); }
 .garc__switch[aria-checked="false"] { background: #6b6b6b; }
