@@ -75,8 +75,9 @@
 }
 
 .swan-image-compare-demo .ic-demo-bar button {
-  min-height: 36px;
-  padding: 6px 12px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: 1px solid #c9d4de;
   border-radius: 10px;
   background: #f7f9fb;
@@ -183,6 +184,10 @@
   right: 12px;
 }
 
+.swan-image-compare[data-orientation="vertical"] .ic-badge {
+  max-width: calc(50% - 38px);
+}
+
 .swan-image-compare[data-orientation="vertical"] .ic-badge-after {
   top: auto;
   bottom: 12px;
@@ -245,6 +250,7 @@
   background: var(--ic-knob-bg);
   color: var(--ic-knob-ink);
   box-shadow: 0 6px 18px -4px #0b162266;
+  pointer-events: none;
 }
 
 .swan-image-compare .ic-handle:focus-visible {

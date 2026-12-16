@@ -1,6 +1,8 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import './style.css'
+
+const HANDLE_INSET = 26
 
 export type ImageCompareOrientation = 'horizontal' | 'vertical'
 
@@ -28,6 +30,28 @@ function cleanLabel(text: string | undefined) {
   return trimmed ? trimmed : undefined
 }
 
+function ratioFromHandleDrag(
+  pos: number,
+  startPos: number,
+  startRatio: number,
+  edgeStart: number,
+  size: number,
+) {
+  if (pos === startPos) return startRatio
+  const inset = Math.min(HANDLE_INSET, size / 2)
+  const edgeEnd = edgeStart + size
+  if (pos < startPos) {
+    if (startRatio <= 0) return 0
+    const minEdge = startPos > edgeStart + inset ? edgeStart + inset : edgeStart
+    const span = Math.max(1, startPos - minEdge)
+    return startRatio * ((pos - minEdge) / span)
+  }
+  if (startRatio >= 100) return 100
+  const maxEdge = startPos < edgeEnd - inset ? edgeEnd - inset : edgeEnd
+  const span = Math.max(1, maxEdge - startPos)
+  return startRatio + (100 - startRatio) * ((pos - startPos) / span)
+}
+
 export function ImageCompare({
   before,
   after,
@@ -49,6 +73,7 @@ export function ImageCompare({
     fromHandle: boolean
     startX: number
     startY: number
+    startRatio: number
     locked: boolean
   } | null>(null)
   const [innerValue, setInnerValue] = useState(() => clampPercent(defaultValue, 50))
@@ -63,6 +88,13 @@ export function ImageCompare({
   const vertical = orientation === 'vertical'
   const beforeText = cleanLabel(beforeLabel)
   const afterText = cleanLabel(afterLabel)
+
+  useEffect(() => {
+    if (disabled) {
+      gestureRef.current = null
+      setDragging(false)
+    }
+  }, [disabled])
 
   function commit(nextRaw: number) {
     if (disabled) return
@@ -80,8 +112,21 @@ export function ImageCompare({
     commit(raw)
   }
 
+  function updateFromHandleDrag(
+    clientX: number,
+    clientY: number,
+    gesture: NonNullable<typeof gestureRef.current>,
+  ) {
+    const rect = stageRef.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0 || rect.height <= 0) return
+    const raw = vertical
+      ? ratioFromHandleDrag(clientY, gesture.startY, gesture.startRatio, rect.top, rect.height)
+      : ratioFromHandleDrag(clientX, gesture.startX, gesture.startRatio, rect.left, rect.width)
+    commit(raw)
+  }
+
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (disabled || event.button > 0) return
+    if (disabled || event.button > 0 || gestureRef.current !== null) return
     const fromHandle = Boolean(handleRef.current?.contains(event.target as Node))
     const touch = event.pointerType !== 'mouse'
     const locked = !touch || fromHandle
@@ -92,13 +137,14 @@ export function ImageCompare({
       fromHandle,
       startX: event.clientX,
       startY: event.clientY,
+      startRatio: ratio,
       locked,
     }
 
     if (locked) {
       setDragging(true)
       event.currentTarget.setPointerCapture?.(event.pointerId)
-      updateFromPointer(event.clientX, event.clientY)
+      if (!fromHandle) updateFromPointer(event.clientX, event.clientY)
     }
   }
 
@@ -120,19 +166,27 @@ export function ImageCompare({
       event.currentTarget.setPointerCapture?.(event.pointerId)
     }
 
-    updateFromPointer(event.clientX, event.clientY)
+    if (gesture.fromHandle) updateFromHandleDrag(event.clientX, event.clientY, gesture)
+    else updateFromPointer(event.clientX, event.clientY)
   }
 
   function endDrag(event: PointerEvent<HTMLDivElement>) {
     const gesture = gestureRef.current
     if (!gesture || gesture.pointerId !== event.pointerId) return
-    const shouldTapUpdate = gesture.touch && !gesture.locked && event.type === 'pointerup'
+    const shouldTapUpdate = gesture.touch && !gesture.locked && !gesture.fromHandle && event.type === 'pointerup'
     gestureRef.current = null
     setDragging(false)
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
     if (shouldTapUpdate) updateFromPointer(event.clientX, event.clientY)
+  }
+
+  function onLostPointerCapture(event: PointerEvent<HTMLDivElement>) {
+    const gesture = gestureRef.current
+    if (!gesture || gesture.pointerId !== event.pointerId) return
+    gestureRef.current = null
+    setDragging(false)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -162,6 +216,8 @@ export function ImageCompare({
     : `inset(0 ${100 - ratio}% 0 0)`
 
   const dividerStyle = vertical ? { top: `${ratio}%` } : { left: `${ratio}%` }
+  const handleOffset = `clamp(min(${HANDLE_INSET}px, 50%), ${ratio}%, max(50%, calc(100% - ${HANDLE_INSET}px)))`
+  const handleStyle = vertical ? { top: handleOffset } : { left: handleOffset }
   const valueText = `${beforeText ?? '前层'} ${ratio}%，${afterText ?? '后层'} ${100 - ratio}%`
 
   return (
@@ -180,6 +236,7 @@ export function ImageCompare({
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onLostPointerCapture={onLostPointerCapture}
       >
         <div className="ic-layer ic-after" aria-labelledby={afterText ? afterBadgeId : undefined}>
           {after}
@@ -212,7 +269,7 @@ export function ImageCompare({
           id={handleId}
           type="button"
           className="ic-handle"
-          style={dividerStyle}
+          style={handleStyle}
           role="slider"
           aria-label={label}
           aria-orientation={orientation}
