@@ -298,18 +298,16 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
       if(resetting.get(owner)===attempt)resetting.delete(owner)
     }
   }
-  function cancelCloseCode(input,peer) {
+  async function cancelCloseCode(input,peer) {
     const address=mail.addressOf(input.address),name=normalize(input.name)
     const request=name&&get('SELECT * FROM ops.deletion_requests WHERE login=?',name)
     const linked=request&&mail.emailOf(request.owner)?.address
-    if(request&&request.due>now()&&linked===address){
-      const result=mail.issue('cancel',address,request.owner,peer,false)
-      audit({id:request.owner,name:request.name},'发送撤销注销验证码','账号安全','10 分钟有效，仅限一次')
-      return result
-    }
-    // Unknown pairs receive the same normal response so this endpoint cannot
-    // be used to discover whether an account has a pending deletion.
-    return {ok:true,expires:600,resend:60}
+    const matched=Boolean(request&&request.due>now()&&linked===address)
+    // Unknown pairs go through the same availability and rate-limit checks and
+    // receive the same public response so this endpoint cannot enumerate pending deletions.
+    const result=await mail.issue('cancel',address,matched?request.owner:'',peer,false)
+    if(matched)audit({id:request.owner,name:request.name},'请求发送撤销注销验证码','账号安全','已进入发信队列，10 分钟有效，仅限一次')
+    return result
   }
   function restore(input,peer) {
     if(input.action==='cancelCloseCode')return cancelCloseCode(input,peer)
