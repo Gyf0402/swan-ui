@@ -14,10 +14,11 @@ const userB = (saved = []) => ({
 
 function createHarness(initialProfile, responder) {
   let profile = initialProfile
+  const authGeneration = { current: 0 }
   const requests = []
   const modals = []
 
-  const controller = createAccountSessionController({
+  const host = {
     getProfile: () => profile,
     setProfile: next => {
       profile = next
@@ -29,10 +30,13 @@ function createHarness(initialProfile, responder) {
       requests.push({ accountId, action, slug })
       return responder(accountId, action, slug, requests.length)
     },
-  })
+  }
+  const render = () => createAccountSessionController(host, authGeneration)
 
   return {
-    controller,
+    controller: render(),
+    render,
+    cancelSignIn: () => { authGeneration.current++ },
     getProfile: () => profile,
     setProfile: next => {
       profile = next
@@ -41,6 +45,92 @@ function createHarness(initialProfile, responder) {
     modals,
   }
 }
+
+test('并发收藏失效只恢复最先返回的一次，跨渲染的迟到响应不会覆盖续做操作', async () => {
+  const late = Promise.withResolvers()
+  const h = createHarness(userA(['first']), (_id, _action, _slug, count) => {
+    if (count === 1) return late.promise
+    if (count === 2) return { status: 401, ok: false }
+    return { status: 200, ok: true, profile: userA([]) }
+  })
+  const pending = h.controller.change('bookmark', 'late')
+  await h.render().change('bookmark', 'first')
+  assert.equal(h.getProfile(), null)
+  late.resolve({ status: 409, ok: false })
+  await pending
+  assert.equal(h.modals.length, 1)
+
+  const signed = userA(['first'])
+  h.setProfile(signed)
+  h.modals[0](signed)
+  h.modals[0](signed)
+  assert.equal(h.requests.length, 3)
+  assert.deepEqual(h.requests[2], { accountId: 'acc-a', action: 'unsave', slug: 'first' })
+})
+
+test('取消登录后旧收藏的迟到 401 不再弹窗，已取消的回调失效', async () => {
+  const late = Promise.withResolvers()
+  const h = createHarness(userA(), (_id, _action, slug) =>
+    slug === 'late' ? late.promise : { status: 409, ok: false })
+  const pending = h.controller.change('bookmark', 'late')
+  await h.controller.change('bookmark', 'first')
+  h.cancelSignIn()
+  late.resolve({ status: 401, ok: false })
+  await pending
+  assert.equal(h.modals.length, 1)
+  const signed = userA()
+  h.setProfile(signed)
+  h.modals[0](signed)
+  assert.equal(h.requests.length, 2)
+})
+
+test('同一账号重登后，旧会话迟到的成功与失败都不能覆盖新状态', async () => {
+  const late = Promise.withResolvers()
+  const h = createHarness(userA(), (_id, _action, slug) => {
+    if (slug === 'first') return { status: 401, ok: false }
+    return late.promise.then(() => slug === 'old-save'
+      ? { status: 200, ok: true, profile: userA(['old-save']) }
+      : { status: 409, ok: false })
+  })
+  const oldSave = h.controller.change('bookmark', 'old-save')
+  const oldFailure = h.controller.change('bookmark', 'old-failure')
+  await h.render().change('bookmark', 'first')
+  const signed = userA(['first', 'new-save'])
+  h.setProfile(signed)
+  h.modals[0](signed)
+  late.resolve()
+  await Promise.all([oldSave, oldFailure])
+  assert.equal(h.modals.length, 1)
+  assert.deepEqual(h.getProfile(), signed)
+  assert.equal(h.requests.length, 3)
+})
+
+test('访问写入先失效不触发登录，旧会话的网络错误不再上报', async () => {
+  const late = Promise.withResolvers()
+  const h = createHarness(userA(), (_id, action) =>
+    action === 'visit' ? { status: 409, ok: false } : late.promise)
+  const pending = h.controller.change('bookmark', 'late')
+  await h.render().change('visit', 'card')
+  late.reject(new Error('offline'))
+  await pending
+  assert.equal(h.getProfile(), null)
+  assert.equal(h.modals.length, 0)
+  h.setProfile(userA())
+  await assert.rejects(h.controller.change('bookmark', 'new'), /offline/)
+})
+
+test('同一会话的访问记录与收藏成功响应可以分别合并', async () => {
+  const late = Promise.withResolvers()
+  const h = createHarness(userA(), (_id, action) =>
+    action === 'visit' ? late.promise : { status: 200, ok: true, profile: userA(['saved']) })
+  const pending = h.controller.change('visit', 'visited')
+  await h.render().change('bookmark', 'saved')
+  const visited = userA()
+  visited.state.recent.push('visited')
+  late.resolve({ status: 200, ok: true, profile: visited })
+  await pending
+  assert.deepEqual(h.getProfile().state, { saved: ['saved'], recent: ['visited'] })
+})
 
 test('收藏首次 401/409 后立即停止写入并最多打开一个登录框；取消或切号均不重放旧账号操作', async () => {
   const h = createHarness(userA([]), async () => ({ status: 401, ok: false }))

@@ -27,6 +27,8 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
   const profileRef = useRef<Profile | null>(null)
   const [open, setOpen] = useState(false)
   const version = useRef(0)
+  // Shared by all renders. Ordinary profile updates keep in-flight writes valid.
+  const authGeneration = useRef(0)
   const afterSignIn = useRef<((signed: Profile)=>void) | undefined>(undefined)
   function updateProfile(next: Profile | null) {
     profileRef.current = next
@@ -45,6 +47,7 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
       const data = await fetch('/api/me', { cache: 'no-store' })
         .then(response => response.ok ? response.json() : null).catch(() => null)
       if (version.current !== request) return
+      if (profileRef.current?.user.id !== data?.user?.id) authGeneration.current++
       updateProfile(data?.user ? data : null)
       if (show && data?.user) location.replace('/dashboard')
       else if (show) setOpen(true)
@@ -55,6 +58,7 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
     window.addEventListener('focus', refresh)
     return () => {
       version.current++
+      authGeneration.current++
       window.removeEventListener('pageshow', check)
       window.removeEventListener('focus', refresh)
     }
@@ -87,7 +91,10 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
 
   const sessionController = createAccountSessionController({
     getProfile: () => profileRef.current,
-    setProfile: updateProfile,
+    setProfile: next => {
+      if (!next) version.current++ // Discard /api/me requests started before expiry.
+      updateProfile(next)
+    },
     openSignIn: continuation => openSignInDialog(continuation),
     async patchState(accountId, action, slug) {
       const response = await fetch('/api/state', {
@@ -100,7 +107,7 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
       const result: Profile = await response.json()
       return { status: response.status, ok: true, profile: result }
     },
-  })
+  }, authGeneration)
 
   function change(operation: 'visit' | 'bookmark', slug: string, signed?: Profile) {
     return sessionController.change(operation, slug, signed)
@@ -108,9 +115,14 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
 
   return <Context.Provider value={{ profile, enter, change }}>
     {children}
-    {open && <Suspense fallback={null}><SignIn locale={locale} onClose={() => {afterSignIn.current=undefined;setOpen(false)}}
+    {open && <Suspense fallback={null}><SignIn locale={locale} onClose={() => {
+      authGeneration.current++
+      afterSignIn.current=undefined
+      setOpen(false)
+    }}
       onSuccess={data=>{
         const follow=afterSignIn.current
+        if (profileRef.current) authGeneration.current++
         if (!follow) { location.replace('/dashboard');return }
         afterSignIn.current=undefined
         version.current++

@@ -37,7 +37,10 @@ export type AccountSessionHost = {
   ) => Promise<{ status: number; ok: boolean; profile?: AccountProfile }>
 }
 
-export function createAccountSessionController(host: AccountSessionHost) {
+export function createAccountSessionController(
+  host: AccountSessionHost,
+  authGeneration = { current: 0 },
+) {
   async function execute(
     operation: 'visit' | 'bookmark',
     slug: string,
@@ -45,22 +48,33 @@ export function createAccountSessionController(host: AccountSessionHost) {
     explicitIntent?: BookmarkIntent,
     allowReauth = true,
   ): Promise<void> {
-    if (!signed) return
+    if (!signed || host.getProfile()?.user.id !== signed.user.id) return
     const accountId = signed.user.id
+    const generation = authGeneration.current
     const action: StatePatchAction =
       operation === 'visit'
         ? 'visit'
         : explicitIntent ?? bookmarkIntentFor(signed, slug)
 
-    const response = await host.patchState(accountId, action, slug)
+    function currentProfile() {
+      const current = host.getProfile()
+      return generation === authGeneration.current && current?.user.id === accountId ? current : null
+    }
+
+    let response
+    try {
+      response = await host.patchState(accountId, action, slug)
+    } catch (error) {
+      if (!currentProfile()) return
+      throw error
+    }
+    const current = currentProfile()
+    if (!current) return
 
     if (response.status === 401 || response.status === 409) {
-      const current = host.getProfile()
-      // Ignore stale 401/409 from a previous account once another account is active.
-      if (current && current.user.id !== accountId) return
-      if (current?.user.id === accountId) {
-        host.setProfile(null)
-      }
+      // Retire all writes from this session before opening a single recovery dialog.
+      const recovery = ++authGeneration.current
+      host.setProfile(null)
       if (operation === 'bookmark' && allowReauth) {
         const pending: PendingBookmark = {
           accountId,
@@ -68,6 +82,8 @@ export function createAccountSessionController(host: AccountSessionHost) {
           intent: action as BookmarkIntent,
         }
         host.openSignIn(nextSigned => {
+          if (authGeneration.current !== recovery) return
+          authGeneration.current++
           if (!shouldReplayBookmark(pending, nextSigned)) return
           void execute('bookmark', slug, nextSigned, pending.intent, false).catch(() => {})
         })
@@ -80,13 +96,10 @@ export function createAccountSessionController(host: AccountSessionHost) {
     }
 
     const key = operation === 'visit' ? 'recent' : 'saved'
-    const current = host.getProfile()
-    if (current?.user.id === accountId) {
-      host.setProfile({
-        ...current,
-        state: { ...current.state, [key]: response.profile.state[key] },
-      })
-    }
+    host.setProfile({
+      ...current,
+      state: { ...current.state, [key]: response.profile.state[key] },
+    })
   }
 
   return {
