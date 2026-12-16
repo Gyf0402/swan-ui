@@ -115,9 +115,13 @@ export function find(rows, query) {
 function newComponent(base, slug) {
   const folder=join(base,'components',slug)
   const parts=list(folder)
-  assert(parts.join('|')==='README.md|component.json|src','组件目录只放 README.md、component.json、src/')
+  assert(parts.filter(name=>name!=='README.en.md').join('|')==='README.md|component.json|src',
+    '组件目录只放 README.md、component.json、src/ 和可选的 README.en.md')
   const meta=validateMeta(JSON.parse(fileText(join(folder,'component.json'),12000)),slug,'component')
   assert(fileText(join(folder,'README.md')).trim().length>=80,'README 需要写清 API、用法与复验方式')
+  if(parts.includes('README.en.md')) {
+    assert(fileText(join(folder,'README.en.md')).trim().length>=80,'英文 README 需要写清 API、用法与复验方式')
+  }
   const files=sources(join(folder,'src'))
   const project={entry:meta.entry, files}
   const issue=projectIssue(project)

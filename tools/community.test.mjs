@@ -2,11 +2,32 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canonical, validateMeta, builtin, find, inspect, conflicts, compile } from './community.mjs'
 import { writeProject, readProject } from '../liquid-glass/src/site/space/lab-project.ts'
-import { readFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempDisposableSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const source=JSON.parse(readFileSync(new URL('../content/sources/wai-slider-pattern.json',import.meta.url)))
 const { rows }=inspect()
 const example=rows.find(r=>r.slug==='step-scrubber')
+
+test('组件允许可选的英文说明，导入工程只含源码', t=>{
+  const temp=mkdtempDisposableSync(join(tmpdir(),'swan-guide-'))
+  t.after(()=>temp.remove())
+  const base=temp.path
+  const dir=join(base,'components','step-scrubber')
+  mkdirSync(join(base,'content','sources'),{recursive:true})
+  cpSync(new URL('../components/step-scrubber/',import.meta.url),dir,{recursive:true})
+  const english=join(dir,'README.en.md')
+  const project=()=>inspect(base).rows.find(item=>item.slug==='step-scrubber').project
+  writeFileSync(english,'How to try the component. '.repeat(5))
+  assert.deepEqual(project(),example.project)
+  writeFileSync(english,' ')
+  assert.throws(project,/英文 README/)
+  unlinkSync(english)
+  assert.deepEqual(project(),example.project)
+  writeFileSync(join(dir,'other.md'),'extra')
+  assert.throws(project,/组件目录只放/)
+})
 
 test('站内检索复用五语、登录同义词与实际示例',()=>{
   for(const word of ['登录','登入','login','denglu']) {

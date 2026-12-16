@@ -60,6 +60,64 @@ test('reports missing, mis-cased, escaping and malformed links without leaking t
   assert.doesNotMatch(errors.join('\n'), /private-marker|missing\.png|bad%/)
 })
 
+test('checks bilingual navigation and single-image picture sources relative to their handbook', () => {
+  assert.deepEqual(check({
+    'README.md': '<a href="README.en.md#start">English</a>',
+    'README.en.md': [
+      '<a href="README.md">中文</a> <A HREF = \'./CONTRIBUTING.en.md?lang=en#start\'>Contribute</A>',
+      '<picture>',
+      '  <source media="(width > 640px)"',
+      '          srcset="./assets/%E5%A4%A9%E9%B9%85%20dark.svg?v=1#logo 2x" />',
+      '  <source srcset="assets/light.svg 600w">',
+      '  <img alt="preview > image" data-src="placeholder" SRC=assets/light.svg>',
+      '</picture>',
+      '<a href=docs/><img src="assets/天鹅 dark.svg" /></a>',
+    ].join('\r\n'),
+    'CONTRIBUTING.en.md': '<a title="href=ignore" href="docs/design.en.md">Design</a>',
+    'docs/design.en.md': '<img src="../assets/light.svg"> [Home](../README.en.md)',
+    'docs/local-only.md': 'No translation required.',
+    'assets/天鹅 dark.svg': '',
+    'assets/light.svg': '',
+  }), [])
+})
+
+test('reports the location of missing HTML attributes and English Markdown links without exposing URLs', () => {
+  const errors = check({
+    'README.md': '<a href="README.en.md">English</a><img src="absent.svg?private-marker=1">',
+    'README.en.md': '<picture>\r\n  <source\r\n    srcset="absent%20dark.svg#fragment" />\r\n</picture>',
+    'CONTRIBUTING.en.md': '<a data-href="README.md" href=\'readme.md\'>Home</a>',
+    'docs/design.en.md': '<img src="../bad%zz">',
+    'docs/content.en.md': '[link](../absent.md)',
+  })
+  assert.equal(errors.length, 5)
+  assert.match(errors[0], /"README\.md":1 .*HTML src /)
+  assert.match(errors[1], /"README\.en\.md":3 .*HTML srcset /)
+  assert.match(errors[2], /"CONTRIBUTING\.en\.md":1 .*HTML href /)
+  assert.match(errors[3], /"docs\/design\.en\.md":1 .*encoding/)
+  assert.match(errors[4], /"docs\/content\.en\.md":1 .*Markdown/)
+  assert.doesNotMatch(errors.join('\n'), /absent|bad%|private-marker/)
+  for (const name of ['README.en.md', 'CONTRIBUTING.en.md']) {
+    assert.equal(check({ [name]: '[broken](missing.md)' }).length, 1)
+  }
+})
+
+test('skips external URLs, multiple source candidates, code and HTML comments', () => {
+  assert.deepEqual(check({
+    'README.en.md': [
+      '<a href="#start">Start</a> <a href="?lang=en">English</a> <a href="/help">Help</a>',
+      '<a href="https://example.invalid/%zz"><img src="//cdn.invalid/asset"></a>',
+      '<source srcset="https://example.invalid/hero.svg"> <img src="data:image/png;base64,AAAA">',
+      '<source srcset="one.svg 1x, two.svg 2x">',
+      '<img alt="ignore src=absent.png" data-src="absent.svg">',
+      '<!-- <a href="missing">', '<img src="missing"> -->',
+      '\x60<img src="missing">\x60 <code><a href="missing"></a></code>',
+      '<pre>', '<source srcset="missing">', '</pre>',
+      '\x60\x60\x60html', '<img src="missing">', '\x60\x60\x60',
+      '~~~html', '<a href="missing">', '~~~',
+    ].join('\n'),
+  }), [])
+})
+
 test('personal paths report only file and line, while portable code is accepted', () => {
   for (const path of [
     ['C:', 'Users', 'private-marker', 'file'].join('\\'),

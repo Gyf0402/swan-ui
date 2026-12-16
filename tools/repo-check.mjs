@@ -8,7 +8,7 @@ const privateFile = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.gitcredentials|\.git-c
 const credentialFile = /(?:^|[._-])(?:credentials?|secrets?|service[-_]?account|private[-_]?key)(?:[._-]config)?\.(?:jsonc?|ya?ml|toml|ini|conf|env)$/i
 const runtimeConfig = /(?:^|[._-])(?:local|production|runtime|operations|ops)(?:[._-]config)?\.(?:jsonc?|ya?ml|toml|ini|conf|env)$/i
 const personalPath = /(?:\b[a-z]:[\\/]+(?:users|[^\\/\r\n]+[\\/]+(?:桌面|desktop))[\\/]+|(?:^|[\s"'=(])(?:file:\/\/)?\/(?:Users|home)\/[\w.-]+\/)/im
-const handbook = /^(?:(?:README|CONTRIBUTING)|(?:docs|components|content)\/.+)\.md$/i
+const handbook = /^(?:(?:README|CONTRIBUTING)(?:\.en)?|(?:docs|components|content)\/.+)\.md$/i
 
 function pathIssue({ path, mode, stage }, ignored) {
   if (stage !== '0') return 'resolve the Git conflict'
@@ -25,26 +25,61 @@ function pathIssue({ path, mode, stage }, ignored) {
 
 // Inline links and images, including <paths with spaces>, escaped punctuation and titles.
 const inlineLink = /\]\(\s*(?:<([^<>\n]+)>|((?:\\.|[^\\\s()]|\((?:\\.|[^\\()])*\))+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g
+const htmlTag = /<(a|img|source)(?=\s|\/?>)(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
+const htmlAttribute = /\s([^\s"'<>/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/g
+const linkAttribute = { a: 'href', img: 'src', source: 'srcset' }
 
-function checkLinks(path, text, paths, report) {
+function proseLines(text) {
   let fence
-  const lines = text.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' ')).split(/\r?\n/)
-  for (const [i, line] of lines.entries()) {
+  const mask = match => match.replace(/[^\n]/g, ' ')
+  const lines = text.replace(/<!--[\s\S]*?-->/g, mask)
+    .replace(/<(pre|code)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, mask)
+    .split(/\r?\n/)
+  return lines.map(line => {
     const marker = /^ {0,3}(\x60{3,}|~{3,})/.exec(line)?.[1]
     if (fence) {
       if (marker?.startsWith(fence) && line.trim() === marker) fence = undefined
-      continue
+      return ''
     }
-    if (marker) { fence = marker; continue }
-    const prose = line.replace(/(\x60+).*?\1/g, '')
+    if (marker) { fence = marker; return '' }
+    return line.replace(/(\x60+).*?\1/g, ' ')
+  })
+}
+
+function checkLinks(path, text, paths, report) {
+  function check(line, url, kind) {
+    const target = url.trim().split(/[?#]/, 1)[0]
+    if (!target || /^(?:[a-z][\w+.-]*:|\/)/i.test(target)) return
+    let relative
+    try { relative = decodeURIComponent(target) }
+    catch { report(line, 'invalid URL encoding in ' + kind + ' link'); return }
+    const resolved = posix.join(posix.dirname(path), relative).replace(/\/$/, '')
+    if (!paths.has(resolved)) report(line, 'relative ' + kind + ' link has no tracked target')
+  }
+
+  const lines = proseLines(text)
+  for (const [i, prose] of lines.entries()) {
     for (const [, angle, plain] of prose.matchAll(inlineLink)) {
-      const target = (angle ?? plain).split(/[?#]/, 1)[0]
-      if (!target || /^(?:[a-z][\w+.-]*:|\/)/i.test(target)) continue
-      let relative
-      try { relative = decodeURIComponent(target.replace(/\\(.)/g, '$1')) }
-      catch { report(i + 1, 'invalid URL encoding in Markdown link'); continue }
-      const resolved = posix.join(posix.dirname(path), relative).replace(/\/$/, '')
-      if (!paths.has(resolved)) report(i + 1, 'relative Markdown link has no tracked target')
+      check(i + 1, (angle ?? plain).replace(/\\(.)/g, '$1'), 'Markdown')
+    }
+  }
+
+  // Tags may span lines. Track the attribute's location without logging its value.
+  const prose = lines.join('\n')
+  let offset = 0, line = 1
+  for (const tag of prose.matchAll(htmlTag)) {
+    const name = linkAttribute[tag[1].toLowerCase()]
+    for (const attr of tag[0].matchAll(htmlAttribute)) {
+      if (attr[1].toLowerCase() !== name) continue
+      let url = (attr[2] ?? attr[3] ?? attr[4]).trim().replaceAll('&amp;', '&')
+      if (name === 'srcset') {
+        if (url.includes(',')) continue // Only single-candidate picture sources.
+        url = url.replace(/\s+(?:\d+w|\d+(?:\.\d+)?x)$/i, '')
+      }
+      const position = tag.index + attr.index + 1
+      line += prose.slice(offset, position).split('\n').length - 1
+      offset = position
+      check(line, url, 'HTML ' + name)
     }
   }
 }
