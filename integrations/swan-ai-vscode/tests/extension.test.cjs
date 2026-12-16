@@ -4,8 +4,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { activateWith } = require('../extension.js')
-const { LIBRARY_KEY } = require('../lib/constants.cjs')
-const { addItem, emptyLibrary, updateItem } = require('../lib/library.cjs')
+const { LIBRARY_KEY, MAX_IMPORT_BYTES } = require('../lib/constants.cjs')
+const { addItem, emptyLibrary, parseLibraryBackup, updateItem } = require('../lib/library.cjs')
 const { createMockVscode } = require('./mock-vscode.cjs')
 const { startApiFixture } = require('./fixture-server.cjs')
 
@@ -481,6 +481,40 @@ test('export and import validate local JSON backups with merge or replace confir
   assert.equal(await invalidImporter.vscode.commands.executeCommand('swanUi.importLibrary'), false)
   assert.match(invalidImporter.state.notifications.at(-1).message, /not a valid Swan UI AI library backup/)
   assert.deepEqual(invalidImporter.globalState.get(LIBRARY_KEY).items.map(item => item.id), ['first'])
+})
+
+test('merging two valid backups over 2 MiB preserves the stored library', async () => {
+  const backup = start => Buffer.from(JSON.stringify({
+    schema: 'swan-ai-library:1',
+    items: Array.from({ length: 100 }, (_, i) => ({
+      id: `i${start + i}`,
+      title: 'X',
+      source: 'glass',
+      pinned: false,
+      addedAt: '2026-12-16T00:00:00.000Z',
+      note: '中'.repeat(3600),
+    })),
+    settings: {},
+  }) + '\n')
+  const first = backup(100)
+  const second = backup(200)
+  assert.ok(first.byteLength < MAX_IMPORT_BYTES && second.byteLength < MAX_IMPORT_BYTES)
+  const existing = parseLibraryBackup(first.toString('utf8'))
+  const openUris = path.resolve('incoming.json')
+  const mock = createMockVscode({
+    globals: { [LIBRARY_KEY]: existing },
+    configuration: { locale: 'en' },
+    openUris,
+    onMessage(record) {
+      if (record.modal) return record.buttons.find(button => /Merge/.test(button))
+    },
+  })
+  mock.state.savedFiles.set(openUris, second)
+  boot(mock)
+  assert.equal(await mock.vscode.commands.executeCommand('swanUi.importLibrary'), false)
+  assert.equal(mock.state.notifications.at(-1).type, 'error')
+  assert.match(mock.state.notifications.at(-1).message, /resulting library exceeds 2 MiB.*unchanged/)
+  assert.deepEqual(mock.globalState.get(LIBRARY_KEY), existing)
 })
 
 test('clear library requires explicit modal confirmation and cancel preserves data', async () => {

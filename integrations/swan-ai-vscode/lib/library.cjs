@@ -811,17 +811,16 @@ function mergeLibraries(currentInput, incomingInput, { now } = {}) {
   if (current.items.length + additions.length > MAX_LIBRARY_ITEMS) {
     throw new LibraryError('too-many-items', 'Merged library would exceed the item limit')
   }
-  return {
+  return ensureExportable({
     ...current,
     updatedAt: timestamp(now),
     items: [...current.items, ...additions],
     settings: { ...incoming.settings, ...current.settings },
-  }
+  })
 }
 
 function replaceLibrary(incomingInput, { now } = {}) {
-  const incoming = normalizeLibrary(incomingInput, { strict: true, now })
-  return { ...incoming, updatedAt: timestamp(now) }
+  return ensureExportable(normalizeLibrary(incomingInput, { strict: true, now }))
 }
 
 function canonicalItemFromInternal(item) {
@@ -919,26 +918,48 @@ function canonicalItemFromInternal(item) {
   return output
 }
 
+function canonicalFromNormalized(current, settings = current.settings) {
+  return {
+    schema: CANONICAL_LIBRARY_SCHEMA,
+    items: current.items.map(canonicalItemFromInternal),
+    settings,
+  }
+}
+
 function toCanonicalLibrary(library, { now, settings } = {}) {
   const current = normalizeLibrary(library, { strict: true, now })
   const merged = cleanSettings({
     ...current.settings,
     ...(settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {}),
   }, true)
-  return {
-    schema: CANONICAL_LIBRARY_SCHEMA,
-    items: current.items.map(canonicalItemFromInternal),
-    settings: merged,
-  }
+  return canonicalFromNormalized(current, merged)
+}
+
+function serializeBackup(canonical, indent) {
+  const text = JSON.stringify(canonical, null, indent) + '\n'
+  return Buffer.byteLength(text, 'utf8') <= MAX_IMPORT_BYTES ? text : null
+}
+
+function compactBackup(canonical) {
+  const text = serializeBackup(canonical)
+  if (!text) throw new LibraryError('too-large', 'Backup exceeds 2 MB')
+  return text
+}
+
+function ensureExportable(normalized) {
+  // Measure the portable backup since globalState includes extra internal fields.
+  compactBackup(canonicalFromNormalized(normalized))
+  return normalized
 }
 
 function exportLibrary(library, options = {}) {
   const canonical = toCanonicalLibrary(library, options)
-  const pretty = JSON.stringify(canonical, null, 2) + '\n'
-  if (Buffer.byteLength(pretty, 'utf8') <= MAX_IMPORT_BYTES) return pretty
-  const compact = JSON.stringify(canonical) + '\n'
-  if (Buffer.byteLength(compact, 'utf8') <= MAX_IMPORT_BYTES) return compact
-  throw new LibraryError('too-large', 'Backup exceeds 2 MB')
+  if (!canonical.settings.target && TARGET_SET.has(options.fallbackTarget)) {
+    // Only the runtime default is optional. Never drop a saved setting to fit.
+    const preferred = { ...canonical, settings: { ...canonical.settings, target: options.fallbackTarget } }
+    return serializeBackup(preferred, 2) || serializeBackup(preferred) || compactBackup(canonical)
+  }
+  return serializeBackup(canonical, 2) || compactBackup(canonical)
 }
 
 function parseText(text) {
@@ -992,7 +1013,7 @@ async function readStoredLibrary(storage, { key = LIBRARY_KEY, now } = {}) {
 }
 
 async function writeStoredLibrary(storage, library, { key = LIBRARY_KEY, now } = {}) {
-  const normalized = normalizeLibrary(library, { strict: true, now })
+  const normalized = ensureExportable(normalizeLibrary(library, { strict: true, now }))
   try {
     await storage.update(key, normalized)
   } catch {

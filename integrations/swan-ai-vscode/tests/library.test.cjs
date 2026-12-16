@@ -7,6 +7,7 @@ const {
   LIBRARY_VERSION,
   LIBRARY_KEY,
   CANONICAL_LIBRARY_SCHEMA,
+  MAX_IMPORT_BYTES,
   MAX_LIBRARY_ITEMS,
 } = require('../lib/constants.cjs')
 const {
@@ -171,6 +172,34 @@ test('library is capped at 200 items including merge', () => {
   )
   const extra = { schema: LIBRARY_SCHEMA, version: LIBRARY_VERSION, items: [{ id: 'extra', title: 'Extra', source: 'community' }] }
   assert.throws(() => mergeLibraries(full, extra), error => error.code === 'too-many-items')
+})
+
+test('merge and storage use the final canonical bytes, including normalized fields', async () => {
+  const raw = JSON.stringify({
+    schema: CANONICAL_LIBRARY_SCHEMA,
+    settings: {},
+    items: Array.from({ length: 200 }, (_, i) => ({
+      id: `i${100 + i}`,
+      title: 'X',
+      source: 'glass',
+      addedAt: '2026-12-16T00:00:00.000Z',
+      note: '中'.repeat(3461),
+    })),
+  })
+  // Adding the default pinned flag during normalization pushes this backup over the limit.
+  assert.ok(Buffer.byteLength(raw) < MAX_IMPORT_BYTES)
+  const candidate = parseLibraryBackup(raw)
+  assert.ok(Buffer.byteLength(JSON.stringify(toCanonicalLibrary(candidate)) + '\n') > MAX_IMPORT_BYTES)
+  const first = { ...candidate, items: candidate.items.slice(0, 100) }
+  const second = { ...candidate, items: candidate.items.slice(100) }
+  assert.throws(() => replaceLibrary(candidate), { code: 'too-large' })
+  assert.throws(() => mergeLibraries(first, second), { code: 'too-large' })
+  assert.equal(mergeLibraries(first, first).items.length, 100)
+
+  let writes = 0
+  const storage = { async update() { writes++ } }
+  await assert.rejects(writeStoredLibrary(storage, candidate), { code: 'too-large' })
+  assert.equal(writes, 0)
 })
 
 test('stored globalState adapter recovers corrupt data without overwriting it', async () => {
