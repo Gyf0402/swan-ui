@@ -496,7 +496,7 @@ function Grid({ account, page, role, editable, refresh, onChanged, notify }: Pro
         </tr></thead>
         <tbody inert={busy}>
           {rows.map(item => 'role' in item ?
-            <UserRow key={item.id} item={item} account={account} editable={canEdit} confirm={setChange} notify={notify} /> :
+            <UserRow key={item.id} item={item} account={account} editable={canEdit && role === 'owner'} confirm={setChange} notify={notify} /> :
             'published' in item ? <ResourceRow key={item.id} item={item} editable={canEdit} confirm={setChange}
               selected={selectedIds.has(item.id)} toggle={toggle} /> :
               <AuditRow key={item.id} item={item} />)}
