@@ -341,12 +341,16 @@ if (-not $failed) {
     }
 }
 
+# Pass the same quoted pattern to Node in both modes. Node 24 expands it itself,
+# including newly added files and file names containing spaces.
+$frontendTestArguments = @('--test', 'tests/*.test.mjs')
+$frontendTestDescription = 'node {0} "{1}"' -f $frontendTestArguments[0], $frontendTestArguments[1]
 if ($DryRun -and -not $failed) {
     $steps.Add((Invoke-PlannedStep 'frontend-build' 'pnpm build with SWAN_PUBLIC_ORIGIN'))
     $steps.Add((Invoke-PlannedStep 'typecheck' 'pnpm exec tsc --noEmit --pretty false'))
     $steps.Add((Invoke-PlannedStep 'file-build' 'node scripts/file-build.mjs'))
     $steps.Add((Invoke-PlannedStep 'prototype-tests' 'npm test'))
-    $steps.Add((Invoke-PlannedStep 'frontend-tests' 'node --test tests/upstream.test.mjs tests/async-glass.test.mjs'))
+    $steps.Add((Invoke-PlannedStep 'frontend-tests' $frontendTestDescription))
     $steps.Add((Invoke-PlannedStep 'static-origin' 'verify robots, sitemap and production origin'))
     $steps.Add((Invoke-PlannedStep 'release-archive' 'python deploy/pack.py'))
     $steps.Add((Invoke-PlannedStep 'archive-audit' 'verify checksum, required files, private data and secrets'))
@@ -362,7 +366,7 @@ if ($DryRun -and -not $failed) {
         @{ id = 'typecheck'; exe = $pnpm; args = @('exec', 'tsc', '--noEmit', '--pretty', 'false'); cwd = $liquid; env = $originEnvironment },
         @{ id = 'file-build'; exe = $node; args = @('scripts/file-build.mjs'); cwd = $liquid; env = $originEnvironment },
         @{ id = 'prototype-tests'; exe = $npm; args = @('test'); cwd = $prototype; env = @{} },
-        @{ id = 'frontend-tests'; exe = $node; args = @('--test', 'tests/upstream.test.mjs', 'tests/async-glass.test.mjs'); cwd = $liquid; env = @{} },
+        @{ id = 'frontend-tests'; exe = $node; args = $frontendTestArguments; cwd = $liquid; env = @{} },
         @{ id = 'static-origin'; exe = $python; args = @((Join-Path $rootPath 'deploy/release-gate-checks.py'), 'static', '--dir', (Join-Path $liquid '.output/public'), '--origin', $parsedOrigin.Value); cwd = $rootPath; env = @{} },
         @{ id = 'release-archive'; exe = $python; args = @((Join-Path $rootPath 'deploy/pack.py')); cwd = $rootPath; env = @{} }
     )
