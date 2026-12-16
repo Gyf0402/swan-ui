@@ -208,8 +208,11 @@ export function SlideNavigator({
   });
 
   const lastValidIndexRef = useRef<number>(0);
+  const railRef = useRef<HTMLElement | null>(null);
   const thumbRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const shouldFocusThumbRef = useRef<boolean>(false);
+  const hasMountedRef = useRef<boolean>(false);
+  const prevAnnouncedIdRef = useRef<string | undefined>(undefined);
   const [announcement, setAnnouncement] = useState<string>('');
 
   const candidateId = isControlled ? controlledValue : internalId;
@@ -231,15 +234,46 @@ export function SlideNavigator({
     }
   }, [isControlled, activeId, internalId]);
 
-  // 当前页变化时，自动将对应缩略图滚入可见区域；若由键盘触发则同步焦点
+  // 仅按实际生效页播报，受控模式下父层未采纳 onChange 时不会误报
   useEffect(() => {
+    if (!hasMountedRef.current) {
+      prevAnnouncedIdRef.current = activeId;
+      return;
+    }
+    if (activeSlide && activeId !== prevAnnouncedIdRef.current) {
+      prevAnnouncedIdRef.current = activeId;
+      setAnnouncement(`第 ${activeIndex + 1} / ${slides.length} 页：${activeSlide.title}`);
+    } else if (!activeSlide) {
+      prevAnnouncedIdRef.current = undefined;
+    }
+  }, [activeId, activeIndex, activeSlide, slides.length]);
+
+  const scrollThumbIntoRail = (button: HTMLButtonElement) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const focusPadding = 6;
+    const itemLeft = button.offsetLeft;
+    const itemRight = itemLeft + button.offsetWidth;
+    const viewLeft = rail.scrollLeft;
+    const viewRight = viewLeft + rail.clientWidth;
+    if (itemLeft - focusPadding < viewLeft) {
+      rail.scrollLeft = Math.max(0, itemLeft - focusPadding);
+    } else if (itemRight + focusPadding > viewRight) {
+      rail.scrollLeft = itemRight + focusPadding - rail.clientWidth;
+    }
+  };
+
+  // 仅在挂载后翻页时横向滚动缩略图轨道，不改变外层页面滚动
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
     if (!activeId) return;
     const button = thumbRefs.current.get(activeId);
     if (!button) return;
 
-    if (typeof button.scrollIntoView === 'function') {
-      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
+    scrollThumbIntoRail(button);
     if (shouldFocusThumbRef.current) {
       shouldFocusThumbRef.current = false;
       button.focus({ preventScroll: true });
@@ -252,27 +286,40 @@ export function SlideNavigator({
     const target = slides[clamped];
     if (!target) return;
 
-    shouldFocusThumbRef.current = moveFocusToThumb;
     lastValidIndexRef.current = clamped;
 
+    if (target.id === activeId) {
+      if (moveFocusToThumb) {
+        const button = thumbRefs.current.get(target.id);
+        if (button) {
+          scrollThumbIntoRail(button);
+          button.focus({ preventScroll: true });
+        }
+      }
+      return;
+    }
+
+    shouldFocusThumbRef.current = moveFocusToThumb;
     if (!isControlled) {
       setInternalId(target.id);
     }
-    if (target.id !== activeId) {
-      onChange?.(target.id);
-    }
-    setAnnouncement(`第 ${clamped + 1} / ${slides.length} 页：${target.title}`);
+    onChange?.(target.id);
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>, fromThumb: boolean) => {
+  const handleKeyDown = (
+    event: KeyboardEvent<HTMLElement>,
+    fromThumb: boolean,
+    focusedIndex?: number
+  ) => {
     if (slides.length <= 1) return;
+    const baseIndex = fromThumb && focusedIndex !== undefined ? focusedIndex : activeIndex;
     const { key } = event;
     if (key === 'ArrowRight' || key === 'ArrowDown') {
       event.preventDefault();
-      selectIndex(activeIndex + 1, fromThumb);
+      selectIndex(baseIndex + 1, fromThumb);
     } else if (key === 'ArrowLeft' || key === 'ArrowUp') {
       event.preventDefault();
-      selectIndex(activeIndex - 1, fromThumb);
+      selectIndex(baseIndex - 1, fromThumb);
     } else if (key === 'Home') {
       event.preventDefault();
       selectIndex(0, fromThumb);
@@ -356,9 +403,9 @@ export function SlideNavigator({
 
         {total > 0 && (
           <nav
+            ref={railRef}
             className="swan-slide-navigator__rail"
             aria-label="幻灯片缩略图列表"
-            onKeyDown={(e) => handleKeyDown(e, true)}
           >
             <ol className="swan-slide-navigator__thumbs">
               {slides.map((slide, index) => {
@@ -374,12 +421,14 @@ export function SlideNavigator({
                         }
                       }}
                       type="button"
+                      tabIndex={isCurrent ? 0 : -1}
                       className={`swan-slide-navigator__thumb-btn ${
                         isCurrent ? 'is-current' : ''
                       }`}
                       aria-current={isCurrent ? 'step' : undefined}
                       aria-controls={stageId}
                       onClick={() => selectIndex(index, false)}
+                      onKeyDown={(e) => handleKeyDown(e, true, index)}
                     >
                       <span className="swan-slide-navigator__thumb-num">
                         {String(index + 1).padStart(2, '0')}
