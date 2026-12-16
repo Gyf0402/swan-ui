@@ -48,6 +48,7 @@ class QualityError extends Error {
     super(message)
     this.name = 'QualityError'
     this.status = status
+    this.expose = true
   }
 }
 const fallbackCheck = (ok, message, status = 400) => {

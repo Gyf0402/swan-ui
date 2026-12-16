@@ -64,6 +64,7 @@ class GovernanceError extends Error {
     super(message)
     this.name = 'GovernanceError'
     this.status = status
+    this.expose = true
   }
 }
 const fallbackCheck = (ok, message, status = 400) => {

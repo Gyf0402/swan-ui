@@ -28,7 +28,7 @@ export function boundedWork(work,{concurrency=4,waiting=32}={}){
     }
     if(active<concurrency)run()
     else if(queue.length<waiting)queue.push(run)
-    else reject(Object.assign(new Error('请求较多，请稍后再试。'),{status:503}))
+    else reject(Object.assign(new Error('请求较多，请稍后再试。'),{status:503,expose:true}))
   })
 }
 const scryptWork=boundedWork(hash,{concurrency:Math.max(1,Math.min(4,Math.floor(availableParallelism()/2))),waiting:32})
