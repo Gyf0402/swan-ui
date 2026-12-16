@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="liquid-glass/public/changelog.md"><img alt="Swan UI v3.5.1" height="24" src="docs/images/badges/version.svg"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready"><img alt="可认领的任务" height="22" src="https://img.shields.io/github/issues/ithtelab/swan-ui/ready?label=%E5%8F%AF%E8%AE%A4%E9%A2%86&amp;color=1c7b61&amp;labelColor=303746&amp;style=flat"></a>
+  <a href="liquid-glass/public/changelog.md"><img alt="天鹅 UI · 开发中" height="24" src="docs/images/badges/development-zh.svg"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready"><img alt="可认领的任务" height="22" src="https://img.shields.io/github/issues/ithtelab/swan-ui/ready?label=%E5%8F%AF%E8%AE%A4%E9%A2%86&amp;color=1c7b61&amp;labelColor=303746&amp;style=flat"></a>
   <a href="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml"><img alt="构建与测试" height="22" src="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml/badge.svg?branch=main"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/stargazers"><img alt="GitHub Stars" height="22" src="https://img.shields.io/github/stars/ithtelab/swan-ui?style=flat&amp;logo=github&amp;label=Stars&amp;color=2765dc"></a>
 </p>
 

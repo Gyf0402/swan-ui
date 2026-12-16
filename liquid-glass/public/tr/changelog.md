@@ -1,10 +1,10 @@
-# Sürüm notları
+# Değişiklik günlüğü
 
-## v3.5
+Tarihe göre Swan UI geliştirme notları ve Liquid Glass UI sürüm geçmişi.
 
-### v3.5.1 — 2026-12-16
+## Swan UI · 2026-12-16
 
-Filtreler ve çalışma alanları
+### Filtreler ve çalışma alanları
 
 **İyileştirildi**
 
@@ -14,12 +14,13 @@ Filtreler ve çalışma alanları
 
 **Düzeltildi**
 
+- Site güncellemeleri artık tarihe göre listeleniyor. Sürüm numaraları Liquid Glass UI sürümlerine ait.
 - Bazı hesap pencerelerinde kaybolabilen gönderme düğmeleri düzeltildi. Seçilen topluluk sekmesi küçük ekranlarda da görünür kalır.
 - Kayıt ekranındaki onay kutusu, dar ekranlarda da sözleşme metninin ilk satırıyla hizalanır.
 
-### v3.5.0 — 2026-12-15
+## Swan UI · 2026-12-15
 
-Swan UI 3.5 · Bileşenleri bulun ve projenizde kullanın
+### Swan UI 3.5 · Bileşenleri bulun ve projenizde kullanın
 
 **Yeni**
 
@@ -35,79 +36,65 @@ Swan UI 3.5 · Bileşenleri bulun ve projenizde kullanın
 - Ana sayfa yüklenirken aktarılan veri yaklaşık 2,5 MB’tan 0,8 MB’ın altına indi. Kuğu dokusunun dosya boyutu %93 küçüldü. Arama sonuçları, topluluk sayfaları ve site örnekleri yüklenirken içerik daha az kayıyor. Mobil filtreler ilk açılışta daha okunaklı. Sayfa bulunamadığında gösterilen mesaj artık beş dili de destekliyor.
 - Hesabınızı kurtarabilir, silme talebinde bulunabilir ve gizlilik veya telif hakkı başvurularınızın durumunu takip edebilirsiniz. E-posta gönderimi etkin olan sitelerde adresinizi doğrulayabilirsiniz. Yöneticiler göreve göre yetki verebilir, içerik kalitesini, yedekleri ve sitenin çalışma durumunu denetleyebilir.
 
-## v3.4
+## Swan UI · 2026-12-14
 
-### v3.4.22 — 2026-12-14
-
-Etkileşimli çalışmalar doğrudan açılır
+### Etkileşimli çalışmalar doğrudan açılır
 
 **İyileştirildi**
 
 - Düzenleyici, yeniden düzenleme, inceleme ve topluluk ayrıntıları çalıştırılabilir kaynağı otomatik derleyip canlı önizleme açar. Gerekirse sonraki derlemeleri duraklatıp tek tıkla sürdürün. Galeri kartları hafif kapakları kullanmaya devam eder.
 
-### v3.4.21 — 2026-12-14
-
-Bileşenleri telefonda önizleyin
+### Bileşenleri telefonda önizleyin
 
 **Düzeltildi**
 
 - [GlassCard](/tr/docs/card.md) · Mobil önizleme, menü ve iletişim kutularını dikey telefon ekranı içinde açar. Hava durumu ve takvim kartları dar ekranlarda alt alta görünür.
 
-### v3.4.20 — 2026-12-13
+## Swan UI · 2026-12-13
 
-Swan UI için yeni ana sayfa
+### Swan UI için yeni ana sayfa
 
 **İyileştirildi**
 
 - Bileşen galerisine kaydırın veya sitelere ve tasarım akışlarına göz atın. Liquid Glass UI için yazar ve kaynak depo bağlantıları eklendi.
 
-### v3.4.19 — 2026-12-13
-
-Swan UI belgelerini sitede okuyun
+### Swan UI belgelerini sitede okuyun
 
 **İyileştirildi**
 
 - Yapay zekâ kurulum kılavuzunu okuyun, kaynak dizininde arama yapın ve belgeleri bölüm bölüm inceleyin. Asistanlar özgün dosyalara erişebilir.
 
-### v3.4.18 — 2026-12-13
-
-Yapay zekâ araçlarında sitenin alan adını kullanın
+### Yapay zekâ araçlarında sitenin alan adını kullanın
 
 **İyileştirildi**
 
 - Kurulum sayfası yayından sonra HTTPS alan adınızı kullanır. Yerel test için ayrı bir düğme vardır.
 
-### v3.4.17 — 2026-12-13
-
-Asistanınızı Swan UI’a bağlayın
+### Asistanınızı Swan UI’a bağlayın
 
 **İyileştirildi**
 
 - [Yapay zekâ entegrasyonu](/tr/docs/ai.md) · Bileşenleri, siteleri ve tasarım akışlarını aynı MCP araçları veya HTTP API ile arayın.
 
-### v3.4.16 — 2026-12-13
-
-Uzun siteleri tam genişlikte inceleyin
+### Uzun siteleri tam genişlikte inceleyin
 
 **İyileştirildi**
 
 - Uzun siteler önizleme alanının genişliğini doldurur. Sayfayı incelemek için önizlemenin içinde kaydırın. Tek ekranlı sahneler pencereye sığar.
 
-### v3.4.15 — 2026-12-13
-
-Önizleme ekrana sığar
+### Önizleme ekrana sığar
 
 **İyileştirildi**
 
 - Site örnekleri doğrudan önizlemede açılır. Sayfayı ekrana sığdırın, gerçek boyutta görüntüleyin veya tam ekrana geçin. Sık kullanılan betikler ve yazı tipleri yerel olarak yüklenir.
 
-### v3.4.14 — 2026-12-13
-
-Yerel kitaplıkta bileşen önizlemeleri
+### Yerel kitaplıkta bileşen önizlemeleri
 
 **İyileştirildi**
 
 - 21st kartlarında bileşenleri önizleyin. Bir kartı açarak bileşeni deneyebilir ve özgün koduna geçebilirsiniz. Önizleme çalışmazsa kartta varsa kaynak koddan bir bölüm gösterilir.
+
+## Liquid Glass UI · v3.4
 
 ### v3.4.13 — 2026-12-12
 
@@ -246,7 +233,7 @@ Sweep ve Button için düzeltmeler.
 - Camın büktüğü ve bir Sweep öncesinde sayfanın eğilirken kullandığı sayfa resmi artık bir kutunun her köşesini sayfanın yuvarladığı gibi yuvarlıyor ve tek bir gradyandan oluşan maskeyi görüyor. Yalnızca bir yanı yuvarlak bir şekil (bir kubbe, bir kâse) sayfa eğilirken hapa ya da kareye dönmüyor; kademeli bir bulanıklık da tek bir bulanık kutu yerine kendi bantlarını koruyor: ikisi de tema değiştirilirken bir Carousel üzerinde görünüyordu. Dört köşesi aynı olan ve px ile verilmiş kutular ve böyle maskesi olmayan sayfalar önceki gibi, piksel piksel aynı resmediliyor.
 - Sitenin Doküman paneli: llms.txt üstündeki çizgi iki ucunda kıvrılıyordu, çünkü altındaki yuvarlak köşeli bağlantının üst kenarıydı. Artık düz bir çizgi.
 
-## v3.2
+## Liquid Glass UI · v3.2
 
 ### v3.2.13 — 2026-12-10
 
@@ -370,7 +357,7 @@ Date Reel: savrulunca süzülen ve bir girdiye inen makaralardan bir tarih ve sa
 
 - [GlassDateReel](/tr/docs/date-reel.md) · Date Reel, UI SDK'nın Date Input'u üzerinde bir tarih ve saat seçici: her segment bir makara ve input'u onun üstünde duruyor; böylece klavye, yazma ve form UI SDK'nın. Bir makarayı savur, süzülür ve bir girdiye iner; sonunun ötesine sürükle, esner ve geri gelir; bir girdiye dokun, şeride döner. Makaraların ortasından geçen şerit cam değil, düz bir dolgu. Hareketi Arc UI'ın Date reel'inde kare kare ölçüldü (`DATE_REEL`).
 
-## v3.1
+## Liquid Glass UI · v3.1
 
 ### v3.1.7 — 2026-12-07
 
@@ -442,7 +429,7 @@ Input: temizle düğmesi kendi damlası olan bir alan.
 
 - [GlassInput](/tr/docs/input.md) · Input, UI SDK'nın Input'u üzerinde buzlu camdan bir metin alanı. İçine yazınca temizle düğmesi ucundan bir damla olarak kopar; basınca yazı gider, imleç kalır ve damla geri erir. Kontrolden geçemeyen bir değer gönderilince alan sallanır, `GlassInputError` da altında bir hap olarak belirir ve iki saniye sonra yukarı çıkıp gider: kare kare Lué Studio'nun iletişim formu. Bir Field'ın etiketini, değerin etrafında metin ya da ikon (`start`, `end`), üç boyutu ve her yerel input prop'unu alır.
 
-## v3.0
+## Liquid Glass UI · v3.0
 
 ### v3.0.22 — 2026-12-06
 
@@ -681,7 +668,7 @@ Sweep: sayfa bir renk bandının ardında dönüyor.
 
 - [sweepPage](/tr/docs/sweep.md) · Dar ve uzun bir ekranda, kenara yakın bir kontrole göre ortalanan bant bir çizgi boyunca genişlik değiştiriyordu; artık kesintisiz ilerliyor. İlk kez çizilen bir simge, içe bükülen sayfanın resminde eksik kalıyordu (Sweep'te ve bir bildirimin gelişinde); simge hazır olur olmaz resim yeniden alınıyor.
 
-## v2.4
+## Liquid Glass UI · v2.4
 
 ### v2.4.8 — 2026-12-03
 
@@ -774,7 +761,7 @@ Toast.
 
 - [GlassToaster](/tr/docs/toast.md) · Toast: sayfaya gelen haber. Bildirimin duracağı yerin etrafındaki sayfa saniyenin üçte biri boyunca ona doğru içe bükülür, bildirim oradan Dialog'un panosunun yükseldiği yayla çıkar ve sayfa kendini bırakırken dışarı bir dalga yayılır. Bildirimler en yenisinin arkasında yığılır; yığına basınca, bir bildirim merkezindeki gibi iki cam butonlu bir başlığın altında listeye açılır: Daha az göster ve Temizle'ye açılan bir çarpı. Cam parmağı izlerken kaydırılarak gönderilirler; türlerinin ikonunu, bir eylemi ve köşede bir kapatma düğmesini taşır. Bükülme glimm'in sayfa efektinden taşındı ve sayfanın bir resmini hareket ettirir; yani WebGL2 olan her yerde çalışır. `gather={false}` sayfayı yerinde bırakır. Kuyruk, zamanlayıcılar, kaydırma, klavye ve duyurular UI SDK'dan gelir.
 
-## v2.3
+## Liquid Glass UI · v2.3
 
 ### v2.3.8 — 2026-12-02
 
@@ -878,7 +865,7 @@ Accordion.
 
 - [GlassButton](/tr/docs/button.md) · Berrak camın `tint`'i, cam bir resmin üstünde dururken de onu kenarına kadar örtüyor. Bir fotoğrafın ya da renkli bir bloğun üstünde kenar, camın altındakini komşu sanıp tint'in üstüne yansıtıyordu; yalnızca orta tint'li görünüyordu. Kenar artık camın üstünde durduğu şeyden farklı olanı yansıtıyor: yanındaki komşu eskisi gibi görünür, düz bir sayfadaki cam değişmedi.
 
-## v2.2
+## Liquid Glass UI · v2.2
 
 ### v2.2.2 — 2026-12-01
 
@@ -912,7 +899,7 @@ Dialog.
 
 - [GlassDialog](/tr/docs/dialog.md) · Dialog: bütün sayfanın üstüne yükselen bir cam pano. Sayfa kararıp bekler; pano ekranın ortasında Card'ın buzlu camıyla yükselir, boyunu biraz aşıp yerine oturur ve geldiğinden hızlı geri çekilir. Başlık, açıklama, alt satır ve Close parçalarıyla, geçerli olduklarında onu kapatan formlarla (`method="dialog"`), onu bir çerçevenin içinde tutan `inline` ile ve bir menü öğesinden ya da koddan açmak için bir controller ile gelir. Etkisiz sayfa, odak tuzağı, Escape, dışarı basma ve ARIA UI SDK'dan gelir.
 
-## v2.1
+## Liquid Glass UI · v2.1
 
 ### v2.1.2 — 2026-11-28
 
@@ -942,7 +929,7 @@ Search: birkaç katmanda arayan tek alan.
 
 - `GlassLayer` bir sıra damla çizer: birden fazla `data-glass-drop` çocuğu varsa gövdenin ucundan zincir hâlinde ayrılır, her biri kendi öğesinin durduğu yere gider (en fazla dört); her öğeye damlasının nerede olduğunu da söyler (`--glass-drop-x`, `--glass-drop-size`, `--glass-drop-out`), böylece içeriği camla birlikte gider. `restHeight`, büyüyen camı durduğu hâlin yüksekliğindeymiş gibi gölgelendirir; kenarı, bükmesi ve gölgesi aynı boyda kalır. `optics.outlineAlpha` (`outlineColor` ve `outlineWidth` ile) berrak camın en dış kenarına, kenar çizgisinin dışına ince bir çizgi çizer.
 
-## v2.0
+## Liquid Glass UI · v2.0
 
 ### v2.0.9 — 2026-11-28
 
@@ -1044,7 +1031,7 @@ Butonlar birbirine yaklaşınca kaynaşıyor.
 
 - [GlassButton](/tr/docs/button.md) · Şeffaf camın kenarı, çevresinin arada bir çekilen bir resmini yansıtır. Bu resim, bir komşu hâlâ basışın ışığıyla yanarken (ya da şişmişken) çekilirse, o ışık söndükten sonra da kenarda kalabiliyordu; imleç camın üzerine geri gelene kadar. Sayfada bir şey hareket ederken ya da yanarken cam artık elindeki resmi koruyor ve her şey durunca hemen yenisini çekiyor.
 
-## v1.7
+## Liquid Glass UI · v1.7
 
 ### v1.7.4 — 2026-11-24
 
@@ -1100,7 +1087,7 @@ Menu.
 
 - [GlassMenu](/tr/docs/menu.md) · `GlassPopup`'a üçüncü bir açılış geldi: `useGlassPopup({ opening: 'grow' })`, kontrolün camını açtığı yüzeye, yüzey nerede duruyorsa oraya doğru büyütür. Tek yay üzerinde tek şekil; etiket gittikten sonra tek bir tuval çizer, arkadaki sayfa da her açılışta bir kez okunur. Sayıları `engine.ts` içindeki `MENU` sabitindedir. Select, Dropdown Menu ve Popover kendi hareketlerini korur.
 
-## v1.6
+## Liquid Glass UI · v1.6
 
 ### v1.6.13 — 2026-11-24
 
@@ -1244,7 +1231,7 @@ Popover.
 - [GlassPopover](/tr/docs/popover.md) · `GlassPopup`'a ikinci bir açılış geldi: `useGlassPopup({ opening: 'morph' })`, kendi menün için herhangi bir kontrolü açtığı yüzeye dönüştürür. Popover bunun üstüne kurulu; Select ve Dropdown Menu esnemelerini korur.
 - [GlassPopover](/tr/docs/popover.md) · Popover kendi kapanışına tepki veriyor: yüzey geri girerken buton şişiyor, parlıyor ve yerine oturmadan önce ters yöne savruluyor. Işık etiketi ve içeriği de etkiliyor.
 
-## v1.5
+## Liquid Glass UI · v1.5
 
 ### v1.5.12 — 2026-11-23
 
@@ -1386,7 +1373,7 @@ Button Group ve Dropdown Menu.
 
 - Kare başına daha az iş. Fareyi oynatmak artık görünen her camın dokularını her karede yeniden yüklemiyor: yalnızca ışık yeniden hesaplanıyor. `live` bir Card arkasındaki sayfayı 120 Hz bir ekranın her karesinde değil, saniyede yaklaşık 60 kez okuyor ve görüntü aynıysa yüklemeyi atlıyor. Görünüm değişmedi.
 
-## v1.4
+## Liquid Glass UI · v1.4
 
 ### v1.4.2 — 2026-11-22
 
@@ -1413,7 +1400,7 @@ Select: butonundan esneyerek çıkan liste.
 - [GlassSelect](/tr/docs/select.md) · Select: liste butonun tamamından tek bir cam gövde olarak şişer, aralarında bir boyun esneyip kopar ve kapanış aynı hareketi tersine oynatır. Klavye, odak ve ARIA UI SDK'dan gelir.
 - [GlassSelect](/tr/docs/select.md) · Arkasındaki yapı taşı GlassPopup: aynı esnemeyi kendi menüne ya da popover'ına koy.
 
-## v1.3
+## Liquid Glass UI · v1.3
 
 ### v1.3.12 — 2026-11-22
 
@@ -1534,7 +1521,7 @@ Slider, Switch ve Checkbox geri döndü.
 - [Switch](/tr/docs/switch.md) · İlk önizlemelerdeki anahtar: topuzu rayı geçerken berrak cama şişer.
 - [Checkbox](/tr/docs/checkbox.md) · İlk önizlemelerdeki onay kutusu: hep berrak bir cam kapağın altında.
 
-## v1.2
+## Liquid Glass UI · v1.2
 
 ### v1.2.2 — 2026-11-19
 
@@ -1569,7 +1556,7 @@ Card radyal kenarına geri dönüyor.
 
 - [GlassCard](/tr/docs/card.md) · Card'ın camı yeniden ilk kartınki: kenar arkada kalanı merkeze doğru, derin ve geniş çeker; 5 px buz bükülmüş görüntüyü bulanıklaştırır; üstünde %70 ton (açık sayfada beyaz, koyu sayfada siyah) ve 1.3 px beyaz bir çizgi var. WebGL camla çizildiği için artık Safari'de, Firefox'ta ve telefonlarda da aynı görünür. `tint`, `blur` ve `optics` hâlâ bunun üstüne yazar.
 
-## v1.1
+## Liquid Glass UI · v1.1
 
 ### v1.1.4 — 2026-11-19
 
@@ -1639,7 +1626,7 @@ GlassCard geri döndü, 64 px cam buton ve daha sade bir site.
 - Telefonda menü, barın altında ince bir şerit olarak açılıyordu; artık yine tüm ekranı kaplıyor. Bileşen sayfalarındaki yenilikler satırı telefona sığıyor; tablet genişliğinde sürüm etiketi artık menünün altında kalmıyor.
 - Sürüm notlarındaki sürüm numaraları ve tarihler daha kolay okunuyor.
 
-## v1.0
+## Liquid Glass UI · v1.0
 
 ### v1.0.1 — 2026-11-18
 
@@ -1672,7 +1659,7 @@ Her biri tek fiilli beş bileşen; hepsini bağımlılıksız tek bir WebGL2 mot
 
 - 0.x önizlemelerindeki GlassCard, kaydırıcı ve form kontrolleri. Kit artık beş bileşen.
 
-## v0.3
+## Liquid Glass UI · v0.3
 
 ### v0.3.0 — 2026-11-01
 
@@ -1682,7 +1669,7 @@ Tarayıcı desteği notları ve telefonda daha hafif bir GlassCard.
 
 - GlassCard mobilde daha az kare çizer ve hangi tarayıcıların camı gördüğünü belgeler.
 
-## v0.2
+## Liquid Glass UI · v0.2
 
 ### v0.2.3 — 2026-10-30
 
@@ -1724,7 +1711,7 @@ Canlı sayfayı kıran cam.
 
 - Canlı DOM kırılmalı GlassCard: arkadaki sayfa merceğe boyanır.
 
-## v0.1
+## Liquid Glass UI · v0.1
 
 ### v0.1.0 — 2026-10-30
 

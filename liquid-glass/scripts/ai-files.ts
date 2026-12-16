@@ -7,7 +7,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join, normalize, relative } from 'node:path'
 
-import { CATALOG, CHANGE_KINDS, FRAMEWORKS, GROUPS, PAGES, REGISTRY, RELEASES, minorOf, pageBySlug, type Block, type DocPage, type RegistryItem } from '../src/docs/content'
+import { CATALOG, CHANGE_KINDS, FRAMEWORKS, GROUPS, PAGES, REGISTRY, RELEASES, changelogGroups, pageBySlug, type Block, type DocPage, type RegistryItem } from '../src/docs/content'
 import { GLASS_AUTHOR, GLASS_PROJECT, LOCALES, REPO_URL, SHADCN_VERSION, SITE_ORIGIN, SWAN_ORIGIN, brand, installCommand, localizedPath, type Locale } from '../src/site/i18n'
 import { UI } from '../src/site/ui'
 import { collection, entryPath } from '../src/site/collection/catalog'
@@ -219,25 +219,26 @@ function llmsFull(reader?: Locale): string {
   ].join('\n')
 }
 
-/** The release notes, newest first: a heading per version, its patch releases under it. */
+/** Match the public timeline. The only displayed versions belong to Liquid Glass UI. */
 function changelogToMarkdown(locale: Locale): string {
-  const lines = ['# ' + UI[locale].changelog.title, '']
-  let line = ''
-  for (const r of RELEASES) {
-    if (minorOf(r.version) !== line) {
-      line = minorOf(r.version)
-      lines.push(`## v${line}`, '')
-    }
-    lines.push(`### v${r.version} — ${r.date}`, '', r.title[locale], '')
-    for (const k of CHANGE_KINDS) {
-      const items = r.changes.filter((c) => c.kind === k)
-      if (!items.length) continue
-      lines.push(`**${UI[locale].changelog.kinds[k]}**`, '')
-      for (const c of items) {
-        const page = c.page ? pageBySlug(c.page) : undefined
-        lines.push(`- ${page ? `[${nameOf(page, locale)}](${localizedPath(`/docs/${page.slug}.md`, locale)}) · ` : ''}${c.text[locale]}`)
+  const t = UI[locale].changelog
+  const lines = ['# ' + t.title, '', t.description, '']
+  for (const group of changelogGroups(RELEASES)) {
+    const site = group.source === 'site'
+    lines.push(`## ${site ? brand(locale) : GLASS_PROJECT} · ${group.label}`, '')
+    for (const r of group.releases) {
+      if (site) lines.push(`### ${r.title[locale]}`, '')
+      else lines.push(`### v${r.version} — ${r.date}`, '', r.title[locale], '')
+      for (const k of CHANGE_KINDS) {
+        const items = r.changes.filter((c) => c.kind === k)
+        if (!items.length) continue
+        lines.push(`**${t.kinds[k]}**`, '')
+        for (const c of items) {
+          const page = c.page ? pageBySlug(c.page) : undefined
+          lines.push(`- ${page ? `[${nameOf(page, locale)}](${localizedPath(`/docs/${page.slug}.md`, locale)}) · ` : ''}${c.text[locale]}`)
+        }
+        lines.push('')
       }
-      lines.push('')
     }
   }
   return lines.join('\n')

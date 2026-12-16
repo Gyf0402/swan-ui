@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="24" viewBox="0 0 130 24" role="img" aria-label="天鹅 UI · 开发中">
+  <title>天鹅 UI · 开发中</title>
+  <clipPath id="shape"><rect width="130" height="24" rx="6"/></clipPath>
+  <g clip-path="url(#shape)">
+    <path fill="#222b3e" d="M0 0h76v24H0z"/>
+    <path fill="#215fc7" d="M76 0h54v24H76z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round">
+    <path d="m11.8 9-3 3 3 3m5.4-6 3 3-3 3M15.7 7.5l-2.4 9"/>
+  </g>
+  <g fill="#fff" font-size="12" font-family="system-ui, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-weight="600" text-anchor="middle">
+    <text x="47" y="16.2">天鹅 UI</text><text x="103" y="16.2">开发中</text>
+  </g>
+</svg>

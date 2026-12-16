@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { NumberPop } from '@/components/ui/number-pop'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { CATALOG, CHANGE_KINDS, RELEASES, minorOf, pageBySlug, type Change, type ChangeKind, type Release } from '@/docs/content'
+import { CATALOG, CHANGE_KINDS, RELEASES, changelogGroups, pageBySlug, type Change, type ChangeKind, type Release } from '@/docs/content'
 
 import { Inline } from './chrome'
 import { Toc } from './doc-page'
@@ -17,10 +17,7 @@ import { DocLink } from './links'
 import { formatDate, KindPill } from './release'
 import { UI } from './ui'
 
-// /changelog: every version on one rail. A version (v1.3) is what gets announced; its patch
-// releases (v1.3.1, v1.3.2…) hang under it as a folded tree, one elbow per patch. The latest
-// version shows its own notes open; older versions fold whole. Filters live in the URL, and a
-// filtered list is flat.
+// Group Swan UI updates by date. Preserve the old fragment IDs for existing bookmarks.
 
 export type ChangelogSearch = { kind?: ChangeKind; c?: string }
 
@@ -78,17 +75,6 @@ function KitSource({ locale }: { locale: Locale }) {
   )
 }
 
-function groupsOf(releases: Release[]) {
-  const out: { minor: string; releases: Release[] }[] = []
-  for (const r of releases) {
-    const m = minorOf(r.version)
-    const last = out[out.length - 1]
-    if (last?.minor === m) last.releases.push(r)
-    else out.push({ minor: m, releases: [r] })
-  }
-  return out
-}
-
 const matches = (c: Change, s: ChangelogSearch) => (!s.kind || c.kind === s.kind) && (!s.c || c.page === s.c)
 
 function ChangeList({ changes, locale }: { changes: Change[]; locale: Locale }) {
@@ -127,17 +113,17 @@ function ChangeList({ changes, locale }: { changes: Change[]; locale: Locale }) 
   )
 }
 
-function ReleaseHead({ r, locale, latest, level = 2, label = `v${r.version}` }: { r: Release; locale: Locale; latest: boolean; level?: 2 | 3; label?: string }) {
+function ReleaseHead({ r, locale, latest, level = 2 }: { r: Release; locale: Locale; latest: boolean; level?: 2 | 3 }) {
   const t = UI[locale].changelog
   const H = level === 2 ? 'h2' : 'h3'
   return (
     <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <H className={`group/anchor flex items-center gap-1.5 font-semibold tracking-[-0.02em] text-foreground ${level === 2 ? 'text-title' : 'text-lead'}`}>
-        <a href={`#v${r.version}`} className="tabular-nums">
-          {label}
+        <a href={`#${r.anchor}`} className="tabular-nums">
+          {r.source === 'site' ? r.title[locale] : `${GLASS_PROJECT} v${r.version}`}
         </a>
         <a
-          href={`#v${r.version}`}
+          href={`#${r.anchor}`}
           aria-hidden
           tabIndex={-1}
           className="text-faint opacity-0 transition-[opacity,translate] duration-150 group-hover/anchor:translate-x-0 group-hover/anchor:opacity-100 motion-safe:-translate-x-[3px]"
@@ -163,7 +149,7 @@ function Patches({ releases, locale }: { releases: Release[]; locale: Locale }) 
   return (
     <ol className="relative mt-3 flex flex-col gap-8 pb-4">
       {releases.map((r) => (
-        <li key={r.version} id={`v${r.version}`} className="relative scroll-mt-32 pl-8">
+        <li key={r.anchor} id={r.anchor} className="relative scroll-mt-32 pl-8">
           <span aria-hidden className="absolute top-[-14px] -left-[31px] h-[25px] w-[50px] rounded-bl-[6px] border-b border-l border-border-strong" />
           <ReleaseHead r={r} locale={locale} latest={false} level={3} />
           <p className="mt-1.5 max-w-[60ch] text-body-sm leading-relaxed text-pretty text-muted-foreground">{r.title[locale]}</p>
@@ -184,15 +170,15 @@ export function ChangelogPage({ locale, search }: { locale: Locale; search: Chan
 
   const groups = useMemo(() => {
     const visible = RELEASES.map((r) => ({ ...r, changes: r.changes.filter((c) => matches(c, search)) })).filter((r) => r.changes.length)
-    return groupsOf(visible)
+    return changelogGroups(visible)
   }, [search])
 
   const toc = useMemo(
     () =>
-      groups.flatMap((g, i) =>
-        filtering
-          ? g.releases.map((r) => ({ id: `v${r.version}`, label: `v${r.version}` }))
-          : [{ id: i === 0 ? `v${g.releases[g.releases.length - 1].version}` : `v${g.minor}`, label: `v${g.minor}` }],
+      groups.flatMap((g) =>
+        g.source === 'glass' && filtering
+          ? g.releases.map((r) => ({ id: r.anchor, label: `${GLASS_PROJECT} v${r.version}` }))
+          : [{ id: g.id, label: g.source === 'site' ? g.label : `${GLASS_PROJECT} ${g.label}` }],
       ),
     [groups, filtering],
   )
@@ -283,20 +269,22 @@ export function ChangelogPage({ locale, search }: { locale: Locale; search: Chan
           <ol className="relative mt-8">
             {/* The rail. */}
             <span aria-hidden className="absolute top-3 bottom-0 left-[4.5px] w-px bg-[linear-gradient(to_bottom,var(--border-strong)_85%,transparent)]" />
-            {groups.map((g, gi) => {
-              if (filtering)
+            {groups.map((g) => {
+              if (g.source === 'site' || filtering)
                 return (
-                  <Fragment key={g.minor}>
-                    {g.releases.map((r) => {
+                  <Fragment key={g.id}>
+                    {g.releases.map((r, index) => {
                       const latest = r.version === RELEASES[0].version
                       return (
-                        <li key={r.version} id={`v${r.version}`} className="relative scroll-mt-32 pb-14 pl-9">
+                        <li key={r.anchor} id={r.anchor} className="relative scroll-mt-32 pb-14 pl-9">
+                          {g.source === 'site' && <span id={`v${r.version}`} aria-hidden className="absolute top-0 scroll-mt-32" />}
                           <span
                             aria-hidden
                             className={`absolute top-[9px] left-0 size-2.5 rounded-full ${latest ? 'bg-foreground shadow-[0_0_0_4px_var(--background)]' : 'bg-background shadow-[0_0_0_4px_var(--background),inset_0_0_0_6px_var(--border-strong)]'}`}
                           />
+                          {index === 0 && g.source === 'site' && <span id={g.id} aria-hidden className="absolute top-0 scroll-mt-32" />}
                           <ReleaseHead r={r} locale={locale} latest={latest} />
-                          <p className="mt-2 max-w-[60ch] text-body leading-relaxed text-pretty text-foreground/80">{r.title[locale]}</p>
+                          {g.source === 'glass' && <p className="mt-2 max-w-[60ch] text-body leading-relaxed text-pretty text-foreground/80">{r.title[locale]}</p>}
                           <div className="mt-6">
                             <ChangeList changes={r.changes} locale={locale} />
                           </div>
@@ -307,38 +295,12 @@ export function ChangelogPage({ locale, search }: { locale: Locale; search: Chan
                 )
               const first = g.releases[0]
               const last = g.releases[g.releases.length - 1]
-              if (gi === 0) {
-                // The latest version: its own notes open, the patch releases after it folded.
-                const patches = g.releases.slice(0, -1)
-                return (
-                  <li key={g.minor} id={`v${last.version}`} className="relative scroll-mt-32 pb-10 pl-9">
-                    <span aria-hidden className="absolute top-[9px] left-0 size-2.5 rounded-full bg-foreground shadow-[0_0_0_4px_var(--background)]" />
-                    <ReleaseHead r={last} locale={locale} latest label={`v${g.minor}`} />
-                    <p className="mt-2 max-w-[60ch] text-body leading-relaxed text-pretty text-foreground/80">{last.title[locale]}</p>
-                    <div className="mt-6">
-                      <ChangeList changes={last.changes} locale={locale} />
-                    </div>
-                    {patches.length > 0 && (
-                      <details className="disclose group mt-8">
-                        <summary className="-ml-2 flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-muted/60">
-                          <span className="text-body font-semibold tracking-[-0.01em] text-foreground">{t.patches(patches.length)}</span>
-                          <span className="text-ui text-muted-foreground">
-                            {t.upTo} <span className="font-mono text-caption tabular-nums">v{first.version}</span> · {formatDate(first.date, locale)}
-                          </span>
-                          <HugeiconsIcon icon={ChevronRightIcon} aria-hidden className="ml-auto size-3.5 self-center text-faint group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-200" />
-                        </summary>
-                        <Patches releases={patches} locale={locale} />
-                      </details>
-                    )}
-                  </li>
-                )
-              }
               return (
-                <li key={g.minor} id={`v${g.minor}`} className="relative scroll-mt-32 pb-6 pl-9">
+                <li key={g.id} id={g.id} className="relative scroll-mt-32 pb-6 pl-9">
                   <span aria-hidden className="absolute top-[15px] left-[1px] size-2 rounded-full bg-background shadow-[0_0_0_4px_var(--background),inset_0_0_0_6px_var(--border-strong)]" />
                   <details className="disclose group">
                     <summary className="-ml-2 flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-muted/60">
-                      <span className="text-lead font-semibold tracking-[-0.02em] text-foreground tabular-nums">v{g.minor}</span>
+                      <span className="text-lead font-semibold tracking-[-0.02em] text-foreground tabular-nums">{GLASS_PROJECT} {g.label}</span>
                       <span className="text-ui text-muted-foreground">
                         {t.releases(g.releases.length)} ·{' '}
                         {first.date === last.date ? formatDate(first.date, locale) : `${formatDate(last.date, locale, 'short')} – ${formatDate(first.date, locale, 'short')}`}

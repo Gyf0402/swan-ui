@@ -3503,7 +3503,8 @@ export type Change = {
   text: L
 }
 
-export type Release = {
+type ChangeRecord = {
+  /** Translation key. Older site entries also use this value for incoming links. */
   version: string
   /** ISO date. */
   date: string
@@ -3513,14 +3514,25 @@ export type Release = {
   changes: Change[]
 }
 
+export type Release = ChangeRecord & { source: 'site' | 'glass'; anchor: string }
+
 export const CHANGE_KINDS: ChangeKind[] = ['new', 'improved', 'fixed', 'removed']
 
-const EVERY_RELEASE: Release[] = [
+// Site work is dated. Only the original library publishes numbered releases here.
+const SITE_UPDATES: (ChangeRecord & { anchor: string })[] = [
   {
+    anchor: 'filters-and-workspaces',
     version: '3.5.1',
     date: '2026-12-16',
     title: t('Filters and workspaces', 'Filtreler ve çalışma alanları'),
     changes: [
+      {
+        kind: 'fixed',
+        text: t(
+          'Site updates now use dates. Version numbers identify the original Liquid Glass UI releases.',
+          'Site güncellemeleri artık tarihe göre listeleniyor. Sürüm numaraları Liquid Glass UI sürümlerine ait.',
+        ),
+      },
       {
         kind: 'improved',
         text: t(
@@ -3559,6 +3571,7 @@ const EVERY_RELEASE: Release[] = [
     ],
   },
   {
+    anchor: 'find-and-reuse',
     version: '3.5.0',
     date: '2026-12-15',
     title: t('Swan UI 3.5 · Find and reuse components', 'Swan UI 3.5 · Bileşenleri bulun ve projenizde kullanın'),
@@ -3622,6 +3635,7 @@ const EVERY_RELEASE: Release[] = [
     ],
   },
   {
+    anchor: 'live-preview',
     version: '3.4.22',
     date: '2026-12-14',
     title: t('Interactive works open live', 'Etkileşimli çalışmalar doğrudan açılır'),
@@ -3632,6 +3646,7 @@ const EVERY_RELEASE: Release[] = [
     }],
   },
   {
+    anchor: 'mobile-preview',
     version: '3.4.21',
     date: '2026-12-14',
     title: t('Preview components on a phone', 'Bileşenleri telefonda önizleyin'),
@@ -3642,6 +3657,7 @@ const EVERY_RELEASE: Release[] = [
     }],
   },
   {
+    anchor: 'swan-home',
     version: '3.4.20',
     date: '2026-12-13',
     title: t('A new home for Swan UI', 'Swan UI için yeni ana sayfa'),
@@ -3652,6 +3668,7 @@ const EVERY_RELEASE: Release[] = [
     }],
   },
   {
+    anchor: 'ai-docs',
     version: '3.4.19',
     date: '2026-12-13',
     title: t('Read Swan UI documentation on the site', 'Swan UI belgelerini sitede okuyun'),
@@ -3662,6 +3679,7 @@ const EVERY_RELEASE: Release[] = [
     }],
   },
   {
+    anchor: 'ai-domain',
     version: '3.4.18',
     date: '2026-12-13',
     title: t('Use the published domain for AI tools', 'Yapay zekâ araçlarında sitenin alan adını kullanın'),
@@ -3672,6 +3690,7 @@ const EVERY_RELEASE: Release[] = [
     }],
   },
   {
+    anchor: 'ai-catalog',
     version: '3.4.17',
     date: '2026-12-13',
     title: t('Connect your assistant to Swan UI', 'Asistanınızı Swan UI’a bağlayın'),
@@ -3682,6 +3701,7 @@ const EVERY_RELEASE: Release[] = [
     }],
   },
   {
+    anchor: 'page-width',
     version: '3.4.16',
     date: '2026-12-13',
     title: t('Read long websites at full width', 'Uzun siteleri tam genişlikte inceleyin'),
@@ -3692,6 +3712,7 @@ const EVERY_RELEASE: Release[] = [
     }],
   },
   {
+    anchor: 'fit-preview',
     version: '3.4.15',
     date: '2026-12-13',
     title: t('Fit the preview to your screen', 'Önizleme ekrana sığar'),
@@ -3702,6 +3723,7 @@ const EVERY_RELEASE: Release[] = [
     }],
   },
   {
+    anchor: 'library-preview',
     version: '3.4.14',
     date: '2026-12-13',
     title: t('Preview components in the local library', 'Yerel kitaplıkta bileşen önizlemeleri'),
@@ -3715,6 +3737,9 @@ const EVERY_RELEASE: Release[] = [
       },
     ],
   },
+]
+
+const GLASS_RELEASES: ChangeRecord[] = [
   {
     version: '3.4.13',
     date: '2026-12-12',
@@ -7238,6 +7263,11 @@ const EVERY_RELEASE: Release[] = [
   },
 ]
 
+const EVERY_RELEASE: Release[] = [
+  ...SITE_UPDATES.map(r => ({ ...r, source: 'site' as const })),
+  ...GLASS_RELEASES.map(r => ({ ...r, source: 'glass' as const, anchor: 'v' + r.version })),
+]
+
 const held = (c: Change) => HELD.has(c.page ?? '')
 
 /** The releases the site tells: without what they say about a component held back. */
@@ -7250,11 +7280,20 @@ export const RELEASES: Release[] = EVERY_RELEASE.flatMap((r) => {
 localize(PAGES, RELEASES)
 export const LATEST = RELEASES[0]
 
-/** "1.3.2" → "1.3": the version people see. The third number is a patch release of it. */
+/** Group upstream patches under their original minor version. */
 export const minorOf = (version: string) => version.split('.').slice(0, 2).join('.')
 
-/** The version the site shows (header, footer): the current line, without the patch. */
-export const VERSION = minorOf(LATEST.version)
+export function changelogGroups(entries: Release[]) {
+  const out: { id: string; source: Release['source']; label: string; releases: Release[] }[] = []
+  for (const r of entries) {
+    const site = r.source === 'site'
+    const id = site ? 'day-' + r.date : 'v' + minorOf(r.version)
+    const last = out.at(-1)
+    if (last?.id === id) last.releases.push(r)
+    else out.push({ id, source: r.source, label: site ? r.date : id, releases: [r] })
+  }
+  return out
+}
 
 const isComponent = (slug?: string) => CATALOG.some((p) => p.slug === slug)
 
@@ -7263,12 +7302,12 @@ const isComponent = (slug?: string) => CATALOG.some((p) => p.slug === slug)
  * (2.0.0), is announced to visitors ("What's new", the New pills); everything shipped after
  * it is a patch release and lives in the changelog.
  */
-const isAnnounced = (r: Release) => /^\d+\.0\.0$/.test(r.version) || r.changes.some((c) => c.kind === 'new' && isComponent(c.page))
+const isAnnounced = (r: Release) => (r.source === 'glass' && /^\d+\.0\.0$/.test(r.version)) || r.changes.some((c) => c.kind === 'new' && isComponent(c.page))
 export const FEATURED = RELEASES.find(isAnnounced) ?? LATEST
 
 /** Changes about one docs page, newest first, each with its release. */
 export const newsOf = (slug: string) =>
-  RELEASES.flatMap((r) => r.changes.filter((c) => c.page === slug).map((c) => ({ ...c, version: r.version, date: r.date })))
+  RELEASES.flatMap((r) => r.changes.filter((c) => c.page === slug).map((c) => ({ ...c, version: r.version, date: r.date, source: r.source, anchor: r.anchor })))
 
 /** The releases of the current line: the announced one and the patches shipped after it. */
 const CURRENT = RELEASES.slice(0, RELEASES.indexOf(FEATURED) + 1)
