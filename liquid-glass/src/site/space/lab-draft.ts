@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formats, licenses, kinds, origins, type Fields } from './model'
 import { projectLimit } from './lab-project'
 
@@ -36,19 +36,19 @@ export function useLabDraft(account:string,keyPart:string,current:Draft,dirty:bo
   const discard=useRef('')
   const data=useRef(current)
   const {form,cover,amount,coverStatus}=current
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     data.current={form,cover,amount,coverStatus}
   },[form,cover,amount,coverStatus])
-  function persist(){
+  function persist(destination=key){
     if(discard.current===key||signedIn!==undefined&&signedIn!==account)return
     const {form,cover,amount,coverStatus}=data.current
     const {kind,origin,title,credit,author,description,tags,category,source,changes,license,format,ai,included,code}=form
     const fields={kind,origin,title,credit,author,description,tags,category,source,changes,license,format,ai,included,code}
     try{
-      sessionStorage.setItem(key,JSON.stringify({form:fields,cover,amount,coverStatus}))
+      sessionStorage.setItem(destination,JSON.stringify({form:fields,cover,amount,coverStatus}))
       return 'cached' as const
     }catch{
-      try{sessionStorage.setItem(key,JSON.stringify({form:fields,amount}))}catch{}
+      try{sessionStorage.setItem(destination,JSON.stringify({form:fields,amount}))}catch{}
       return 'cacheFailed' as const
     }
   }
@@ -59,13 +59,25 @@ export function useLabDraft(account:string,keyPart:string,current:Draft,dirty:bo
   },[dirty,form,cover,amount,coverStatus,locked,key])
   useEffect(()=>{
     if(!dirty||locked)return
+    // Only suppress cleanup of the discarded edit, never a later edit of the same work.
+    discard.current=''
     const save=()=>{persist()}
     window.addEventListener('pagehide',save)
     return ()=>{window.removeEventListener('pagehide',save);save()}
   },[dirty,locked,key])
-  return {recovery,status,close:()=>offer(undefined),clear:(done=true)=>{
-    discard.current=done?key:''
+  function clear(){
+    discard.current=key
     try{sessionStorage.removeItem(key)}catch{}
     offer(undefined);set(undefined)
-  }}
+  }
+  function saved(id:string,clean:boolean){
+    if(clean){clear();return}
+    // The request saved an older revision. Keep the latest edit recoverable
+    // under the URL about to be installed, even before the debounce runs.
+    const next=prefix+account+':work:'+id
+    const result=persist(next)
+    if(next!==key&&result==='cached')clear()
+    set(result)
+  }
+  return {recovery,status,close:()=>offer(undefined),clear,saved}
 }
