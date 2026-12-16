@@ -22,6 +22,8 @@ Explore working components, try full pages, then remix them in the live editor.
 
 <p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen">Find&nbsp;a&nbsp;task</a> · <a href="docs/develop.en.md">Run&nbsp;locally</a> · <a href="CONTRIBUTING.en.md">Contribute</a></strong></p>
 
+<p align="center">Contributor snapshot · <strong>16 Dec 2026 · Patch 1</strong> · <a href="docs/sync-2026-12-16.en.md">Sync and verify</a></p>
+
 ## Explore the site
 
 <p align="center">
@@ -40,6 +42,8 @@ Explore working components, try full pages, then remix them in the live editor.
 
 ## Build Swan UI with us
 
+**[Architecture map](docs/architecture.en.md)**　·　[Phase three](https://github.com/ithtelab/swan-ui/milestone/2)　·　[First contributions](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[Claim a task](docs/actions.en.md)
+
 Start by clarifying a label or making a button easier to tap. Use **Improve this page** in the site footer to jump to the relevant source file.
 
 | Area | Start here |
@@ -57,8 +61,8 @@ Start by clarifying a label or making a button easier to tap. Use **Improve this
 Everyone, including maintainers, claims an issue before making any change, even a typo or translation fix.
 
 1. **Check for overlap.** Search [open issues](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) and [open PRs](https://github.com/ithtelab/swan-ui/pulls). Try `node tools/community.mjs find "login"` for catalog entries. If work has started, agree on roles in the existing issue.
-2. **Claim the task.** Comment on the existing issue with the part you’ll handle. If none exists, [open one](https://github.com/ithtelab/swan-ui/issues/new/choose) with the scope and acceptance criteria, then comment to claim it. **Start work once a maintainer lists you under Assignees.**
-3. **Submit a PR.** Use `Closes #123` or `Refs #123` in the description with the number of an open issue in this repository assigned to you. Include verification steps and desktop and mobile screenshots for UI changes. See [Contributing](CONTRIBUTING.en.md).
+2. **Claim the task.** Use an existing issue, preferably one marked `ready`. If there’s no matching issue, [open one](https://github.com/ithtelab/swan-ui/issues/new/choose) with the scope and acceptance criteria. Post a comment containing only `/claim` or `认领` for automatic assignment. **Start work as soon as you see your name under Assignees.**
+3. **Submit a PR.** Use `Closes #123` or `Refs #123` in the description with the number of an open issue in this repository assigned to you. Include verification steps and desktop and mobile screenshots for UI changes. Wait for maintainer review. See [Contributing](CONTRIBUTING.en.md).
 
 ## Run locally
 

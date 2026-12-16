@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { startDemo } from '../prototype/demo/admin.mjs'
+import { devReady } from './dev-ready.mjs'
 
 const root = resolve(import.meta.dirname, '../liquid-glass')
 const host = '127.0.0.1'
@@ -11,11 +12,11 @@ process.chdir(root)
 // Resolve the web project's own Vite, independently of global installations.
 const web = createRequire(resolve(root, 'package.json'))
 const { createServer } = await import(pathToFileURL(web.resolve('vite')))
-const api = await startDemo()
+let vite
+const api = await startDemo({ developmentReady: () => devReady(vite, root) })
 const target = 'http://' + host + ':' + api.address().port
 process.env.SWAN_PUBLIC_ORIGIN = origin
 
-let vite
 async function stop() {
   api.close()
   await vite?.close()

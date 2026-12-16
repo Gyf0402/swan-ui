@@ -73,7 +73,8 @@ function ThemeToggle({ locale, compact = false }: { locale: Locale; compact?: bo
       onPointerEnter={warmTheme}
       onFocus={warmTheme}
       onClick={(event) => turnTheme(theme === 'dark' ? 'light' : 'dark', event.currentTarget)}
-      aria-label={UI[locale].theme.label}
+      aria-label={UI[locale].theme.dark}
+      aria-pressed={theme === 'dark'}
     >
       <HugeiconsIcon icon={Sun01Icon} className="dark:hidden" />
       <HugeiconsIcon icon={MoonStarIcon} className="hidden dark:block" />
@@ -240,6 +241,7 @@ function Dock({ locale, section }: { locale: Locale; section: Section }) {
               params={{ ...p, slug: 'ai' }}
               activeOptions={exactActive}
               {...follow}
+              aria-current={section === 'ai' ? 'true' : undefined}
               className={cn(navigationMenuTriggerStyle(), section === 'ai' && 'font-medium text-foreground')}
             >
               {t.ai}
@@ -260,6 +262,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
   const t = UI[locale]
   const [open, setOpen] = useState(false)
   const p = { locale: localeParam(locale) }
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
   // The sheet exists below the dock's breakpoint only; widening the window closes it.
@@ -281,7 +284,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
+      <SheetTrigger ref={triggerRef} asChild>
         <GlassButton material="tinted" size="sm" tempo="quick" aria-label={t.nav.menu} className="w-8 p-0! bg-surface text-foreground min-[74rem]:hidden!">
           <HugeiconsIcon icon={MenuIcon} />
         </GlassButton>
@@ -294,6 +297,11 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
         onOpenAutoFocus={(e) => {
           e.preventDefault()
           closeRef.current?.focus()
+        }}
+        // Radix's default focus can scroll the page back to the sticky header.
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          triggerRef.current?.focus({ preventScroll: true })
         }}
         className="bottom-0 border-b-0 min-[74rem]:hidden"
       >
@@ -341,7 +349,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
                 </Link>,
               )}
               {close(
-                <Link to="/{-$locale}/docs/$slug" params={{ ...p, slug: 'ai' }} activeOptions={exactActive} className={row}>
+                <Link to="/{-$locale}/docs/$slug" params={{ ...p, slug: 'ai' }} activeOptions={exactActive} aria-current={section === 'ai' ? 'true' : undefined} className={cn(row, section === 'ai' && 'bg-muted font-medium')}>
                   {t.nav.ai}
                 </Link>,
               )}

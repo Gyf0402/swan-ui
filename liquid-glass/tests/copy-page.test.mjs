@@ -66,6 +66,32 @@ test('an older completion cannot overwrite the latest failure or start a late fa
   assert.equal(writes, 0)
 })
 
+test('code blocks write plain text immediately and ignore stale success, failure and an unmounted result', async () => {
+  const states = []
+  const copier = createPageCopy(value => states.push(value))
+  const calls = []
+  const pending = Promise.withResolvers()
+  const delayed = copier.copy('pnpm add example', {
+    writeText(value) { calls.push(value); return pending.promise },
+  })
+  assert.deepEqual(calls, ['pnpm add example'])
+  await copier.copy('npm i example', { writeText: denied })
+  assert.equal(states.at(-1), 'copyFailed')
+  pending.resolve()
+  await delayed
+  assert.equal(states.at(-1), 'copyFailed')
+  const slow = Promise.withResolvers()
+  const stale = copier.copy('old', { writeText: () => slow.promise })
+  await copier.copy('new', { writeText: async () => {} })
+  slow.reject(new Error('denied'))
+  await stale
+  assert.equal(states.at(-1), 'copied')
+  const last = copier.copy('other', { writeText: async () => {} })
+  copier.dispose()
+  await last
+  assert.equal(states.at(-1), null)
+})
+
 test('a pending Markdown blob is handed off synchronously, with a plain-text fallback', async t => {
   const original = globalThis.ClipboardItem
   globalThis.ClipboardItem = class {

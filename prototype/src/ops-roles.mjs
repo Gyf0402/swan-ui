@@ -213,9 +213,7 @@ export function opsRoles(ctx, options = {}) {
     bucket.left--
   }
 
-  function effective(account) {
-    const id = actorIdOf(account)
-    const row = typeof id === 'string' ? accountById.get(id) : null
+  function effectiveFromRow(row) {
     if (!row) return null
     const base = ['owner', 'editor', 'user'].includes(row.base) ? row.base : 'user'
     const disabled = !!row.disabled
@@ -233,18 +231,27 @@ export function opsRoles(ctx, options = {}) {
     }
   }
 
+  function effective(account) {
+    const id = actorIdOf(account)
+    const row = typeof id === 'string' ? accountById.get(id) : null
+    return effectiveFromRow(row)
+  }
+
+  function recordCan(record, permission) {
+    if (!record || record.disabled || typeof permission !== 'string' || !permission || permission.length > 80) return false
+    if (record.owner) return true
+    if (permission === 'authenticated') return true
+    if (permission === 'owner' || !PERMISSION_SET.has(permission)) return false
+    return record.permissions.includes(permission)
+  }
+
   function active(account) {
     const record = effective(account)
     return record && !record.disabled ? record : null
   }
 
   function can(account, permission) {
-    const record = active(account)
-    if (!record || typeof permission !== 'string' || !permission || permission.length > 80) return false
-    if (record.owner) return true
-    if (permission === 'authenticated') return true
-    if (permission === 'owner' || !PERMISSION_SET.has(permission)) return false
-    return record.permissions.includes(permission)
+    return recordCan(active(account), permission)
   }
 
   function require(account, permission) {
@@ -312,7 +319,8 @@ export function opsRoles(ctx, options = {}) {
       ORDER BY CASE WHEN coalesce(p.role,'user')='owner' THEN 0
         WHEN s.account IS NOT NULL OR coalesce(p.role,'user')='editor' THEN 1 ELSE 2 END,
         a.name COLLATE NOCASE,a.id`).all()
-    const visible = all.map(row => effective(row.id)).filter(Boolean)
+    const records = all.map(effectiveFromRow).filter(Boolean)
+    const visible = records
       .filter(row => self.owner || !self.explicit || row.staff)
       .filter(row => !term || [row.id, row.name, row.login].some(value => String(value || '').toLowerCase().includes(term)))
     const total = visible.length
@@ -320,11 +328,8 @@ export function opsRoles(ctx, options = {}) {
     const current = Math.max(1, Math.min(page, pages))
     const items = visible.slice((current - 1) * size, current * size)
       .map(row => clientMember(row, actor, {includeLogin:self.owner}))
-    const visibleScope = self.owner ? all : all.filter(row => {
-      const record = effective(row.id)
-      return record?.owner || record?.staff
-    })
-    const counts = visibleScope.map(row => effective(row.id)).filter(Boolean).reduce((sum, row) => {
+    const visibleScope = self.owner ? records : records.filter(row => row.owner || row.staff)
+    const counts = visibleScope.reduce((sum, row) => {
       if (row.owner) sum.owners++
       else if (row.staff) sum.staff++
       if (row.explicit) sum.granular++
@@ -452,8 +457,14 @@ export function opsRoles(ctx, options = {}) {
 
   function staffWith(permission) {
     if (typeof permission !== 'string' || !PERMISSION_SET.has(permission)) return []
-    return db.prepare('SELECT id FROM main.accounts ORDER BY name COLLATE NOCASE,id').all()
-      .map(row => effective(row.id)).filter(row => row && row.staff && can(row.id, permission))
+    return db.prepare(`
+      SELECT a.id,a.name,a.login,coalesce(p.role,'user') AS base,coalesce(p.disabled,0) AS disabled,
+        s.roles AS explicit_roles,s.revision AS explicit_revision,s.assigned_by,s.assigned_at
+      FROM main.accounts a
+      LEFT JOIN ops.people p ON p.id=a.id
+      LEFT JOIN ops.staff_access s ON s.account=a.id
+      ORDER BY a.name COLLATE NOCASE,a.id`).all()
+      .map(effectiveFromRow).filter(row => row && row.staff && recordCan(row, permission))
       .map(row => ({id:row.id, name:row.name, roles:row.roles,
         roleLabels:row.owner ? ['站长'] : row.roles.map(id => ROLE_MAP.get(id)?.label || id)}))
   }

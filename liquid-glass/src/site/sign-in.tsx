@@ -5,7 +5,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { GlassButton } from '@/components/liquid-glass'
-import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
+import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { localizedPath,type Locale } from './i18n'
 import { Recover } from './space/security'
@@ -13,7 +13,6 @@ import { recoveryWords } from './space/recovery'
 import { copyFor } from './space/lex'
 import { termsVersion } from './space/policy-version'
 import { usePublication } from './publication'
-import { useWalkthrough } from './walkthrough'
 import { words } from './space/words'
 
 const copy = {
@@ -107,9 +106,8 @@ function responseIssue(status: number, error?: string): Issue {
 export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose: () => void; onSuccess?: (data: import('./account').Profile) => void }) {
   const t = copy[locale]
   const labels=copyFor(locale)
-  const demo=useWalkthrough()
   const [recover,help]=useState(false)
-  const { registration, inviteOnly } = usePublication()
+  const { registration, inviteOnly, demo } = usePublication()
   const id = useId()
   const [open, setOpen] = useState(false)
   const [register, setRegister] = useState(false)
@@ -188,6 +186,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
   return (
     <GlassDialog
       open={open}
+      modal="trap-focus"
       onOpenChange={(next) => {
         if (!next) request.current?.abort()
         setOpen(next)
@@ -195,12 +194,13 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
       onOpenChangeComplete={(next) => { if (!next) onClose() }}
     >
       <GlassDialogContent className="swan-sign-in" tint={0.88} blur={17} initialFocus={() => username.current}>
-        <div className="swan-sign-in-body">
+        <div className="swan-sign-in-body"><div className="swan-sign-in-content">
           <div className="swan-sign-in-heading">
             <GlassDialogTitle>{recover ? labels.reset : register ? t.createTitle : t.signInTitle}</GlassDialogTitle>
-            <GlassDialogClose aria-label={t.close}>
+            <GlassButton size="sm" material="tinted" tempo="quick" className="size-9! p-0! bg-surface text-foreground" aria-label={t.close}
+              onClick={()=>{request.current?.abort();setOpen(false)}}>
               <HugeiconsIcon icon={Cancel01Icon} aria-hidden />
-            </GlassDialogClose>
+            </GlassButton>
           </div>
           <GlassDialogDescription className="swan-sign-in-note">
             {recover ? recoveryWords(locale).methods : register ? inviteOnly ? t.invited : t.createNote : t.signInNote}
@@ -259,7 +259,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
             <GlassButton type="submit" size="lg" material="tinted" tempo="quick" className="w-full bg-[#006de2] text-white dark:bg-[#0875e8]" disabled={pending || (register && !registration)}>
               {pending ? (register ? t.registering : t.loggingIn) : (register ? t.register : t.login)}
             </GlassButton>
-            {demo&&!register&&<GlassButton type="button" onClick={()=>void submit()} size="lg" disabled={pending} className="w-full">{words(locale).demo}</GlassButton>}
+            {demo&&!register&&<GlassButton type="button" onClick={()=>void submit()} size="lg" tint={0.88} disabled={pending} className="w-full">{words(locale).demo}</GlassButton>}
           </form>
           {(registration || register) && <div className="swan-sign-in-mode">
             {register ? t.hasAccount : t.newHere}
@@ -267,7 +267,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
               onClick={switchMode}>{register ? t.login : t.create}</GlassButton>
           </div>}
           </>}
-        </div>
+        </div></div>
       </GlassDialogContent>
     </GlassDialog>
   )

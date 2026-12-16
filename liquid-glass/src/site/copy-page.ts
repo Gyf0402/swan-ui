@@ -9,7 +9,7 @@ export function createPageCopy(report: (status: PageCopyStatus) => void) {
     clearTimeout(timer)
   }
 
-  async function copy(text: Promise<string>, clipboard: Clipboard | undefined) {
+  async function copy(text: string | Promise<string>, clipboard: Clipboard | undefined) {
     dispose()
     const current = request
     report(null)
@@ -19,7 +19,7 @@ export function createPageCopy(report: (status: PageCopyStatus) => void) {
       if (status === 'copied') timer = setTimeout(() => report(null), 1400)
     }
 
-    if (clipboard?.write && typeof ClipboardItem !== 'undefined') {
+    if (typeof text !== 'string' && clipboard?.write && typeof ClipboardItem !== 'undefined') {
       // Hand Safari the pending blob while this click still grants permission.
       const blob = text.then(value => new Blob([value], { type: 'text/plain' }))
       try {
@@ -30,7 +30,7 @@ export function createPageCopy(report: (status: PageCopyStatus) => void) {
         if (!await blob.catch(() => null)) return finish('markdownFailed')
       }
     }
-    const value = await text.catch(() => null)
+    const value = typeof text === 'string' ? text : await text.catch(() => null)
     if (current !== request) return
     if (value === null) return finish('markdownFailed')
     if (!clipboard?.writeText) return finish('copyFailed')

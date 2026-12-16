@@ -162,6 +162,51 @@ async function publication({ film = false } = {}) {
   return { site, dist }
 }
 
+test('本机按需渲染只在显式演示入口生效，开发探针和双库检查缺一不可', async t => {
+  const home = await mkdtemp(join(root, 'dev-health-'))
+  const site = join(home, 'public')
+  await mkdir(site)
+  const settings = {
+    demo: true, cookieName: 'swan_demo', publicOrigin: '', database: join(home, 'swan.db'),
+    opsFile: join(home, 'ops.db'), site, dist: site, autoSources: false,
+    libraryFile: ':memory:', motionFile: ':memory:',
+  }
+  let state = false
+  const developmentReady = async () => {
+    if (state === 'error') throw Error('unavailable')
+    return state
+  }
+  assert.throws(() => createSwanServer({ ...options, developmentReady }), /仅供本机演示/)
+  assert.throws(() => createSwanServer({ ...settings, demo: false, developmentReady }), /仅供本机演示/)
+  assert.throws(() => createSwanServer({ ...settings, developmentReady: true }), /仅供本机演示/)
+  const launch = async (extra) => {
+    const server = createSwanServer({ ...settings, ...extra })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => new Promise(resolve => server.close(resolve)))
+    return (method = 'GET') => fetch('http://127.0.0.1:' + server.address().port + '/api/health', { method })
+  }
+  const ping = await launch({ developmentReady })
+  for (const value of [false, 'error', 'true', true, false, true]) {
+    state = value
+    const ok = value === true
+    const res = await ping()
+    assert.equal(res.status, ok ? 200 : 503)
+    assert.deepEqual(await res.json(), { ok })
+    const head = await ping('HEAD')
+    assert.equal(head.status, res.status)
+    assert.equal(await head.text(), '')
+  }
+  assert.equal((await ping('POST')).status, 405)
+  const built = await launch({})
+  assert.equal((await built()).status, 503)
+  const ops = new DatabaseSync(settings.opsFile)
+  try {
+    ops.exec('DELETE FROM settings WHERE id=1')
+    assert.equal((await ping()).status, 503)
+  } finally { ops.close() }
+})
+
 test('健康检查核对构建产物、线上域名和访问主机，文件变化后重新检查', async t => {
   const build = await publication()
   const read = await start(t, build)

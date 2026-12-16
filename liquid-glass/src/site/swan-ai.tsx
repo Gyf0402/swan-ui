@@ -263,8 +263,11 @@ function SaveToLibrary({item,t}:{item:Result;t:ReturnType<typeof aiLabels>}) {
     if(state==='busy')return
     const requestId=item.id+':'+Date.now()+':'+Math.random().toString(36).slice(2)
     request.current=requestId
+    window.clearTimeout(timer.current)
     set('busy')
-    timer.current=window.setTimeout(()=>set('failed'),3500)
+    timer.current=window.setTimeout(()=>{
+      if(request.current===requestId)set(value=>value==='busy'?'failed':value)
+    },3500)
     window.dispatchEvent(new CustomEvent('swan-ai:ensure-studio',{detail:{requestId,id:item.id,title:item.title,source:item.source,path:item.path,description:item.description}}))
   }
   const copy=state==='saved'?t.savedLibrary:state==='failed'?t.saveFailed:t.saveLibrary

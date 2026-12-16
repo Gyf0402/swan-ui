@@ -4,17 +4,19 @@ import type { Locale } from '../i18n'
 import { api, ApiIssue } from './model'
 import { Icon } from './controls'
 import { labWords } from './lab-words'
+import { previewFailure, previewRequestLimit } from './lab-compile'
 import './lab-frame.css'
 
-type Failure='syntax'|'runtime'|'budget'|'empty'|'module'|'unsafe'|'dynamic'|'large'|'failed'|'remote'
+type Failure='syntax'|'runtime'|'budget'|'empty'|'module'|'unsafe'|'dynamic'|'large'|'failed'|'remote'|'compilerBusy'|'offline'
 export type SourceIssue={kind:Failure;file?:string;line?:number;column?:number;message?:string}
 type Bundle={issue:SourceIssue}|{prefix:string;suffix:string;token:string;runtimeId:string;runtime?:string}
-type Frame={token:string;html:string;generation:number}
+type Frame={token:string;html:string;generation:number;revision?:number}
 type Props={
   title:string; locale:Locale; account?:string; item?:string; code:string
   start?:boolean; cover?:string|null; capture?:(png:string,automatic:boolean)=>void
   propose?:boolean; onRun?:(running:boolean)=>void
   locate?:(issue:SourceIssue)=>void; disabled?:boolean
+  revision?:number
 }
 const kinds=new Set(['syntax','runtime','budget','empty','module','unsafe','dynamic','large','failed','remote'])
 
@@ -42,7 +44,7 @@ const PreviewActions=memo(function PreviewActions({locale,run,editing,disabled,c
   </GlassButtonGroup>
 })
 
-export function LiveFrame({locale,title,cover,code,account,item,start=true,capture,propose,onRun,locate,disabled}:Props){
+export function LiveFrame({locale,title,cover,code,account,item,start=true,capture,propose,onRun,locate,disabled,revision}:Props){
   const text=labWords(locale)
   const [run,toggle]=useState(start)
   const [epoch,retry]=useState(0)
@@ -63,7 +65,9 @@ export function LiveFrame({locale,title,cover,code,account,item,start=true,captu
   useLayoutEffect(()=>{onCover.current=capture},[capture])
   const editing=!!locate
   const busy=stage==='loading'
-  const ready=stage==='ready'&&!!frame
+  const stale=!!frame&&frame.revision!==revision
+  const ready=stage==='ready'&&!!frame&&!stale
+  const unavailable=failure?.kind==='compilerBusy'||failure?.kind==='offline'
   const mount=useRef(0)
   const switchRun=useCallback((next:boolean)=>{toggle(next);onRun?.(next)},[onRun])
   const restart=useCallback(()=>{switchRun(true);retry(v=>v+1)},[switchRun])
@@ -79,8 +83,12 @@ export function LiveFrame({locale,title,cover,code,account,item,start=true,captu
     return ()=>window.removeEventListener('keydown',key)
   },[editing,disabled,restart])
 
-  useEffect(()=>{
+  // Invalidate the old frame before the browser can dispatch queued messages.
+  // Requests, runtime messages and cover capture share this generation.
+  useLayoutEffect(()=>{
     const ctrl=new AbortController()
+    const generation=++changed.current
+    let deadline:number|undefined
     captureCode.current=''
     fail(undefined);tell('');hold(false)
     if(!run||!code.trim()){
@@ -88,8 +96,15 @@ export function LiveFrame({locale,title,cover,code,account,item,start=true,captu
       return
     }
     phase('loading')
-    const generation=++changed.current
+    function interrupted(kind:'compilerBusy'|'offline'){
+      if(!editing)display(undefined)
+      phase('error');fail({kind})
+    }
     const later=window.setTimeout(()=>{
+      deadline=window.setTimeout(()=>{
+        if(ctrl.signal.aborted||generation!==changed.current)return
+        ctrl.abort();interrupted('offline')
+      },previewRequestLimit)
       void api<Bundle>(item?'/api/community?item='+encodeURIComponent(item)+'&preview=1':'/api/studio/preview',
         item?undefined:{code,format:'code',known:kit.current?.id},account,ctrl.signal).then(result=>{
         if(ctrl.signal.aborted||generation!==changed.current)return
@@ -99,15 +114,17 @@ export function LiveFrame({locale,title,cover,code,account,item,start=true,captu
         if(result.runtime)kit.current={id:result.runtimeId,content:result.runtime}
         if(!kit.current||kit.current.id!==result.runtimeId||!result.prefix||!result.suffix)throw Error()
         mount.current=0
-        display({token:result.token,html:result.prefix+kit.current.content+result.suffix,generation})
+        display({token:result.token,html:result.prefix+kit.current.content+result.suffix,generation,revision})
       }).catch(error=>{
         if(ctrl.signal.aborted||generation!==changed.current)return
+        const problem=previewFailure(error instanceof ApiIssue?error.status:undefined)
+        if(problem){interrupted(problem);return}
         display(undefined);phase('error')
         fail({kind:'failed',message:error instanceof ApiIssue&&locale==='zh'?error.message:''})
-      })
+      }).finally(()=>window.clearTimeout(deadline))
     },editing?420:0)
-    return ()=>{window.clearTimeout(later);window.clearTimeout(snap.current);snap.current=undefined;ctrl.abort()}
-  },[code,item,account,epoch,run,editing,locale])
+    return ()=>{window.clearTimeout(later);window.clearTimeout(deadline);window.clearTimeout(snap.current);snap.current=undefined;ctrl.abort()}
+  },[code,item,account,epoch,run,editing,locale,revision])
 
   useLayoutEffect(()=>{
     if(!frame||!run)return
@@ -157,21 +174,34 @@ export function LiveFrame({locale,title,cover,code,account,item,start=true,captu
   },[propose,ready,run,disabled,take])
   return <section className="wl-live" aria-label={text.live} data-edit={editing||undefined}>
     <div className="wl-toolbar">
-      <span role="status" className="wl-state" data-stage={run?stage:'idle'}>
-        <Icon name={failure?'feedback':'albums'} size={16}/>{!run?text.paused:failure?text[failure.kind]:busy?text.compile:text.live}
+      <span role="status" className="wl-state" data-stage={run?stage:'idle'} data-preview-revision={run?frame?.revision:undefined}>
+        <Icon name={failure?'feedback':'albums'} size={16}/>
+        <span>{!run?text.paused:failure?text[failure.kind]:busy?text.compile:text.live}
+          {run&&revision!==undefined&&' r'+revision}
+          {run&&stale&&<small className="wl-older">{text.olderPreview} r{frame.revision}</small>}
+        </span>
       </span>
       <PreviewActions locale={locale} run={run} editing={editing} disabled={disabled} ready={ready&&!snapping}
         capture={capture?captureNow:undefined} restart={restart} switchRun={switchRun}/>
     </div>
     <div className="wl-viewport" aria-busy={busy}>
       {!frame&&cover&&<img src={cover} alt={title} className="uc-art" loading="lazy"/>}
-      {frame&&run&&<iframe ref={ref} key={frame.token} title={title||text.live} referrerPolicy="no-referrer"
+      {frame&&run&&<iframe ref={ref} key={frame.token} title={title||text.live} referrerPolicy="no-referrer" inert={stale||unavailable}
         sandbox="allow-scripts" srcDoc={frame.html} onLoad={()=>{
           // Navigating the preview loses our restricted document.
-          if(++mount.current>1){display(undefined);fail({kind:'unsafe'});phase('error')}
+          if(++mount.current>1){
+            display(undefined)
+            if(frame.generation===changed.current){fail({kind:'unsafe'});phase('error')}
+          }
         }}/>}
       {run&&failure?<div role="alert" className="wl-diagnostic">
         <b>{text[failure.kind]}</b>
+        {unavailable&&<>
+          {editing&&<p>{text.canEdit}</p>}
+          <GlassButton type="button" size="sm" material="tinted" className="bg-muted" disabled={disabled} onClick={restart}>
+            {text.retryPreview}
+          </GlassButton>
+        </>}
         {failure.message&&<p dir="auto">{failure.message}</p>}
         {failure.file&&<code>{failure.file} · {text.location} {failure.line||1}</code>}
         {locate&&failure.file&&<GlassButton size="sm" material="tinted" className="bg-muted" disabled={disabled} onClick={()=>locate(failure)}>

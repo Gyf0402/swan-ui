@@ -118,6 +118,13 @@ export function matchesDiscovery(facts:EntryFacts,filters:DiscoveryFilters) {
   return matches(filters.stack,facts.stack)&&matches(filters.effect,facts.effect)&&matches(filters.license,facts.license)
 }
 
+// A single predicate keeps rows, category counts and preview counts on the
+// same discovery-filtered data, including while declared facts are missing.
+export function discoveryMatcher(filters:DiscoveryFilters,facts:FactMap):((entry:Result)=>boolean)|undefined {
+  if(activeDiscoveryFilters(filters)===0)return
+  return entry=>matchesDiscovery(factsOf(entry,facts),filters)
+}
+
 export function filterDiscovery(entries:Result[],filters:DiscoveryFilters,bits:FactMap) {
   const rows=entries.filter(entry=>matchesDiscovery(factsOf(entry,bits),filters))
   const counts:FactCounts={stack:{},effect:{},license:{}}

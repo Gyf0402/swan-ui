@@ -3,7 +3,7 @@ import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSe
 import { segmentKeys } from '../controls/segment-keys'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { SwanSelect } from '@/site/controls/choice'
-import { PACKAGE_MANAGERS, localizedPath, type Locale } from '../i18n'
+import { PACKAGE_MANAGERS, dashboardPath, type Locale } from '../i18n'
 import {
   AccountImportError,
   loadAccountBatch,
@@ -566,6 +566,10 @@ export function AiStudio({ locale }: { locale: Locale }) {
   const [accountBatchId, setAccountBatchId] = useState('')
   const [accountError, setAccountError] = useState('')
   const [accountProgress, setAccountProgress] = useState<FetchProgress | null>(null)
+  const progressLabel = accountProgress && fill(accountT.importing, {
+    done: accountProgress.done,
+    total: accountProgress.total,
+  })
   const [accountResult, setAccountResult] = useState<AccountResult | null>(null)
   const [clearConfirm, setClearConfirm] = useState(false)
   const [stackDraft, setStackDraft] = useState('')
@@ -1604,7 +1608,7 @@ export function AiStudio({ locale }: { locale: Locale }) {
                     <p role="status">{accountT.signedOut}</p>
                     <ImportActions label={accountT.title}>
                       <GlassButtonGroupItem asChild>
-                        <a className="text-kind-improved" href={localizedPath('/dashboard', locale)}>{accountT.signIn}</a>
+                        <a className="text-kind-improved" href={dashboardPath(locale)}>{accountT.signIn}</a>
                       </GlassButtonGroupItem>
                       <GlassButtonGroupSeparator/>
                       <GlassButtonGroupItem onClick={() => void openAccount()}>
@@ -1643,11 +1647,8 @@ export function AiStudio({ locale }: { locale: Locale }) {
 
             {accountPhase === 'importing' && accountProgress && <div className="ais-account-progress"
               data-testid="ai-account-progress">
-              <p role="status">{fill(accountT.importing, {
-                done: accountProgress.done,
-                total: accountProgress.total,
-              })}</p>
-              <div className="ais-progress" role="progressbar" aria-label={accountT.importing}
+              <p role="status">{progressLabel}</p>
+              <div className="ais-progress" role="progressbar" aria-label={progressLabel ?? undefined}
                 aria-valuemin={0} aria-valuemax={Math.max(1, accountProgress.total)}
                 aria-valuenow={Math.min(accountProgress.done, accountProgress.total)}>
                 <span style={{ width: (accountProgress.total

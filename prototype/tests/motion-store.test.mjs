@@ -131,3 +131,36 @@ test('MotionSites 未完成或不可读的快照不覆盖旧目录', async t => 
   await assert.rejects(importMotion(zip, db), /仍在下载/)
   assert.equal(library.index(), previous)
 })
+
+test('motion-store 的 has() 和 html() 仅放行 active=1 记录，names() 仍保留历史标题', async t => {
+  const { db } = await setup(t)
+  const { DatabaseSync } = await import('node:sqlite')
+  const activeId = 'ms-' + 'a'.repeat(20)
+  const retiredId = 'ms-' + 'b'.repeat(20)
+  const raw = new DatabaseSync(db)
+  try {
+    const insert = raw.prepare('INSERT INTO motion (id, summary, prompt, url, active) VALUES (?,?,?,?,?)')
+    const insertHtml = raw.prepare('INSERT INTO motion_html (id, html) VALUES (?,?)')
+    insert.run(activeId, JSON.stringify({ id: activeId, title: '仍在架案例' }), '', 'https://example.invalid/a', 1)
+    insertHtml.run(activeId, '<h1>Active</h1>')
+    insert.run(retiredId, JSON.stringify({ id: retiredId, title: '已移除历史案例' }), '', 'https://example.invalid/b', 0)
+    insertHtml.run(retiredId, '<h1>Retired</h1>')
+  } finally {
+    raw.close()
+  }
+  const store = openMotion(db)
+  try {
+    assert.equal(store.has(activeId), true)
+    assert.equal(store.html(activeId), '<h1>Active</h1>')
+    assert.equal(store.get(activeId)?.title, '仍在架案例')
+    assert.equal(store.has(retiredId), false)
+    assert.equal(store.html(retiredId), undefined)
+    assert.equal(store.get(retiredId), undefined)
+    assert.deepEqual(store.names([activeId, retiredId]), {
+      [activeId]: '仍在架案例',
+      [retiredId]: '已移除历史案例',
+    })
+  } finally {
+    store.close()
+  }
+})
