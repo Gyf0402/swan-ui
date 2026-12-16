@@ -164,7 +164,9 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     }
   },[])
   const active=files?.find(f=>f.path===current)??files?.find(f=>f.path===project?.entry)
-  const value=active?.content??code
+  // Textarea selection offsets use LF. Keep the original file for exports.
+  const content=active?.content??code
+  const value=useMemo(()=>content.replace(/\r\n?/g,'\n'),[content])
   const source=useMemo(()=>project??(html?{entry:'index.html',files:[{path:'index.html',content:code}]}:singleProject(code)),[project,html,code])
   const entry=source.entry
   const transfer=useRef({project:source,work})
@@ -302,7 +304,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     try{
       const decoder=new TextDecoder('utf-8',{fatal:true})
       const files=await Promise.all(list.map(async(file,i)=>({
-        path:paths[i],content:decoder.decode(await file.arrayBuffer()).replace(/\r\n?/g,'\n'),
+        path:paths[i],content:decoder.decode(await file.arrayBuffer()),
       })))
       const swan=files.length===1&&/\.swan\.json$/i.test(files[0].path)
       const next=swan?readProject(files[0].content):{entry:primary(files),files}
