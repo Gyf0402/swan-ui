@@ -4,8 +4,11 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Moon02Icon, Sun01Icon, Logout01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton } from '@/components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuTrigger, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator } from '@/components/liquid-glass/glass-dropdown-menu'
-import { brand, localizedPath, localeFromParam, LOCALE_KEY, type Locale } from '../i18n'
+import { brand, localizedPath, localeFromParam, LOCALES, LOCALE_KEY, type Locale } from '../i18n'
 import { turnTheme, useTheme } from '../theme'
+import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { CheckIcon, GlobeIcon, TypographyMenu, TypographyPanel } from '../typography-menu'
+import { UI } from '../ui'
 import { SignIn } from '../sign-in'
 import { useWalkthrough } from '../walkthrough'
 import { usePublication } from '../publication'
@@ -55,6 +58,7 @@ export function Workspace() {
   const [editorVisit,visit]=useState(0)
   const [route,go]=useState<ReturnType<typeof getRoute>>({tab:'saved',make:false,boards:false,edit:undefined,remix:undefined,area:undefined,workId:undefined,privacyCase:false,boardToken:undefined})
   const [theme]=useTheme()
+  const [preferences,setPreferences]=useState(false)
   const {generation}=usePublication()
   const demo=useWalkthrough()
   const version=useRef(0)
@@ -82,10 +86,30 @@ export function Workspace() {
       try { localStorage.setItem(LOCALE_KEY, selected) } catch {}
     }else try { setLocale(localeFromParam(localStorage.getItem(LOCALE_KEY)??undefined)||'zh') } catch {}
     function read(){ go(getRoute());visit(n=>n+1);window.scrollTo({top:0,behavior:'instant'}) }
+    function syncLocale(event:StorageEvent){
+      if(event.key!==LOCALE_KEY&&event.key!==null)return
+      const next=localeFromParam(event.newValue??undefined)
+      if(next)applyLocale(next)
+    }
     read()
     window.addEventListener('hashchange',read)
-    return ()=>window.removeEventListener('hashchange',read)
+    window.addEventListener('storage',syncLocale)
+    return ()=>{window.removeEventListener('hashchange',read);window.removeEventListener('storage',syncLocale)}
   },[])
+  function switchLocale(next:Locale){
+    applyLocale(next)
+    try { localStorage.setItem(LOCALE_KEY, next) } catch {}
+  }
+  function applyLocale(next:Locale){
+    setLocale(next)
+    const query=new URLSearchParams(location.search)
+    if(query.has('lang')){
+      if(next==='zh')query.delete('lang')
+      else query.set('lang',next)
+      const search=query.toString()
+      history.replaceState(history.state,'',location.pathname+(search?'?'+search:'')+location.hash)
+    }
+  }
   useEffect(()=>{
     document.documentElement.lang=locale
     document.title=workspaceName[locale]+' · '+brand(locale)
@@ -169,6 +193,8 @@ export function Workspace() {
   const c=copyFor(locale)
   const dark=theme==='dark'
   const bw=boardWords(locale)
+  const ui=UI[locale]
+  const preferenceTitle=ui.lang.label+' · '+ui.typography.label
   return <div className="ws-shell" lang={locale}>
     <header className="ws-top"><div>
       <a className="ws-brand" href={home} aria-label={brand(locale)}><img src="/swan.svg" width="29" height="29" alt=""/><span>{brand(locale)}</span></a>
@@ -179,11 +205,32 @@ export function Workspace() {
       </nav>
       <div className="ws-top-right">
         {desk&&!make&&!boardToken&&<GlassButton size="sm" material="tinted" className="uc-primary ws-publish" icon={<Icon name="new"/>} onClick={()=>change('new')}>{t.newWork}</GlassButton>}
-        {desk&&<a className="ws-mini sp-bell" aria-label={c.inbox} data-swan-hint={c.inbox} href="#inbox"><Icon name="inbox"/>{desk.access.unread>0&&<span>{desk.access.unread>99?'99+':desk.access.unread}</span>}</a>}
-        <button className="ws-mini" aria-label={t.dark} data-swan-hint={t.dark} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}><HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={18}/></button>
+        {desk&&<span className="ws-bell-wrap">
+          <GlassButton asChild size="sm" className="ws-glass-icon">
+            <a aria-label={c.inbox} data-swan-hint={c.inbox} href="#inbox"><Icon name="inbox"/></a>
+          </GlassButton>
+          {desk.access.unread>0&&<span className="ws-bell-count">{desk.access.unread>99?'99+':desk.access.unread}</span>}
+        </span>}
+        <GlassDropdownMenu tempo="quick">
+          <GlassDropdownMenuTrigger aria-label={ui.lang.label} data-swan-hint={ui.lang.label} className="ws-glass-icon ws-compact-hide">
+            <GlobeIcon />
+          </GlassDropdownMenuTrigger>
+          <GlassDropdownMenuContent align="end" className="min-w-40!">
+            {LOCALES.map(l=>(
+              <GlassDropdownMenuItem key={l} aria-current={l===locale} onSelect={()=>switchLocale(l)} className="justify-between text-body-sm">
+                <span lang={l}>{ui.lang[l]}</span>
+                {l===locale&&<CheckIcon />}
+              </GlassDropdownMenuItem>
+            ))}
+          </GlassDropdownMenuContent>
+        </GlassDropdownMenu>
+        <TypographyMenu locale={locale} triggerClassName="ws-glass-icon ws-compact-hide" hint />
+        <GlassButton size="sm" className="ws-glass-icon ws-compact-hide" aria-label={t.dark} data-swan-hint={t.dark} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}>
+          <HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={17}/>
+        </GlassButton>
         {desk&&<GlassDropdownMenu tempo="quick">
           <GlassDropdownMenuTrigger aria-label={desk.user.name} className="ws-user"><Avatar name={desk.user.name} photo={desk.access.avatar}/><Icon name="down" size={13}/></GlassDropdownMenuTrigger>
-          <GlassDropdownMenuContent align="end">
+          <GlassDropdownMenuContent align="end" className="preference-menu">
             <GlassDropdownMenuItem onSelect={()=>change('profile')}><Icon name="profile" size={16}/>{c.profile}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem onSelect={()=>change('security')}><Icon name="security" size={16}/>{c.security}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem onSelect={()=>change('feedback')}><Icon name="feedback" size={16}/>{c.feedback}</GlassDropdownMenuItem>
@@ -195,12 +242,30 @@ export function Workspace() {
             {(desk.user.role==='owner'||desk.user.role==='editor'||demo)&&<GlassDropdownMenuItem onSelect={()=>location.assign(demo?'/admin#manage':'/admin')}><Icon name="stats" size={16}/>{t.admin}</GlassDropdownMenuItem>}
             {demo&&desk.user.role==='owner'&&<GlassDropdownMenuItem onSelect={()=>void session('demo')}><Icon name="play" size={16}/>{t.demo}</GlassDropdownMenuItem>}
             <GlassDropdownMenuSeparator/>
+            <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>setPreferences(true)}><GlobeIcon />{preferenceTitle}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem className="ws-compact-theme" onSelect={()=>turnTheme(dark?'light':'dark',document.querySelector('.ws-user')!)}><HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={16}/>{t.dark}</GlassDropdownMenuItem>
             <GlassDropdownMenuItem onSelect={()=>void session('logout')}><HugeiconsIcon icon={Logout01Icon} size={16}/>{t.logout}</GlassDropdownMenuItem>
           </GlassDropdownMenuContent>
         </GlassDropdownMenu>}
       </div>
     </div></header>
+    <Sheet open={preferences} onOpenChange={setPreferences}>
+      <SheetContent side="bottom" aria-describedby={undefined} className="max-h-[90dvh] gap-4 overflow-y-auto rounded-t-3xl p-4"
+        onCloseAutoFocus={event=>{
+          event.preventDefault()
+          document.querySelector<HTMLElement>('.ws-user')?.focus()
+        }}>
+        <div className="flex items-center justify-between gap-2 px-3">
+          <SheetTitle>{preferenceTitle}</SheetTitle>
+          <SheetClose className="min-h-10 shrink-0 px-2 text-ui">{ui.nav.close}</SheetClose>
+        </div>
+        <div role="group" aria-label={ui.lang.label} className="grid grid-cols-2 gap-1.5 px-3">
+          {LOCALES.map(l=><button key={l} type="button" lang={l} aria-pressed={locale===l} onClick={()=>switchLocale(l)}
+            className="min-h-10 rounded-lg border border-border text-ui aria-pressed:bg-muted">{ui.lang[l]}</button>)}
+        </div>
+        <TypographyPanel locale={locale}/>
+      </SheetContent>
+    </Sheet>
     {error&&<div className="ws-notice" role="alert">{error} <button className="sn-button" onClick={()=>void refresh()}>{t.retry}</button></div>}
     {boardToken?<main className="ws-main ws-board-public-page"><PublicProjectBoard token={boardToken} locale={locale} account={desk?.user.id}/></main>:desk===undefined? <main className="ws-wait" aria-busy="true">{!error&&t.loading}</main>:!desk?
       <main className="ws-gate"><section>

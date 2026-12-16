@@ -24,6 +24,22 @@ export const LANGUAGE_NAMES = { zh: '简体中文', en: 'English', ko: '한국�
 export const LOCALE_KEY = 'liquid-glass-locale'
 /** localStorage key of an explicit theme choice. */
 export const THEME_KEY = 'liquid-glass-theme'
+/** localStorage key of an explicit font family choice. */
+export const FONT_KEY = 'liquid-glass-font'
+/** localStorage key of an explicit font size choice. */
+export const FONT_SIZE_KEY = 'liquid-glass-font-size'
+export const FONT_FAMILIES = ['default', 'system', 'serif', 'mono'] as const
+export type FontFamily = (typeof FONT_FAMILIES)[number]
+export const FONT_SIZES = ['compact', 'default', 'comfortable'] as const
+export type FontSize = (typeof FONT_SIZES)[number]
+
+export function fontFamilyFrom(value: string | null | undefined): FontFamily {
+  return value && (FONT_FAMILIES as readonly string[]).includes(value) ? (value as FontFamily) : 'default'
+}
+
+export function fontSizeFrom(value: string | null | undefined): FontSize {
+  return value && (FONT_SIZES as readonly string[]).includes(value) ? (value as FontSize) : 'default'
+}
 /** sessionStorage key: the landing entrance has played this session. */
 export const ENTERED_KEY = 'liquid-glass-entered'
 

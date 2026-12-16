@@ -1,4 +1,4 @@
-import { LANGUAGE_NAMES } from './i18n'
+import { LANGUAGE_NAMES } from './i18n.ts'
 
 /** Keep each label alongside its counterparts. Code, release versions and package names stay literal. */
 export function interfaceCopy(locale: 'zh' | 'ko' | 'ja') {
@@ -13,6 +13,22 @@ export function interfaceCopy(locale: 'zh' | 'ko' | 'ja') {
       llms: t('供语言模型读取的纯文本', '언어 모델용 텍스트', '言語モデル向けのテキスト'),
     },
     lang: { label: t('语言', '언어', '言語'), ...LANGUAGE_NAMES },
+    typography: {
+      label: t('字体与字号', '글꼴 및 크기', 'フォントとサイズ'),
+      font: t('字体', '글꼴', 'フォント'),
+      size: t('字号', '글자 크기', '文字サイズ'),
+      fonts: {
+        default: t('默认', '기본', '標準'),
+        system: t('系统无衬线', '시스템 산세리프', 'システムゴシック'),
+        serif: t('衬线阅读', '세리프', 'セリフ'),
+        mono: t('等宽字体', '고정폭', '等幅'),
+      },
+      sizes: {
+        compact: t('紧凑', '작게', 'コンパクト'),
+        default: t('标准', '보통', '標準'),
+        comfortable: t('宽松', '크게', 'ゆったり'),
+      },
+    },
     theme: { label: t('切换主题', '테마 전환', 'テーマを切り替え'), light: t('浅色', '라이트', 'ライト'), dark: t('深色', '다크', 'ダーク') },
     code: {
       copy: t('复制', '복사', 'コピー'), copied: t('已复制', '복사됨', 'コピーしました'),

@@ -26,6 +26,7 @@ import { communityName } from './space/model'
 import { UI, inspirationLabel, sitesLabel } from './ui'
 
 import { AccountButton } from './account'
+import { CheckIcon, GlobeIcon, TypographyMenu, TypographyPanel } from './typography-menu'
 import { GlassButton } from '@/components/liquid-glass'
 import {
   GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger,
@@ -54,15 +55,13 @@ function LanguageMenu({ locale }: { locale: Locale }) {
   return (
     <GlassDropdownMenu tempo="quick">
       <GlassDropdownMenuTrigger aria-label={t.label} title={t.label} className="size-8! p-0!">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
-          <circle cx="12" cy="12" r="9.6" /><ellipse cx="12" cy="12" rx="4.4" ry="9.6" /><path d="M2.4 12h19.2" />
-        </svg>
+        <GlobeIcon />
       </GlassDropdownMenuTrigger>
       <GlassDropdownMenuContent align="end" className="min-w-40!">
         {LOCALES.map(l => (
-          <GlassDropdownMenuItem key={l} onSelect={() => switchTo(l)} className="justify-between text-body-sm">
+          <GlassDropdownMenuItem key={l} aria-current={l === locale} onSelect={() => switchTo(l)} className="justify-between text-body-sm">
             <span lang={l}>{t[l]}</span>
-            {l === locale && <svg aria-hidden viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m3 10 5 5 9-10" /></svg>}
+            {l === locale && <CheckIcon />}
           </GlassDropdownMenuItem>
         ))}
       </GlassDropdownMenuContent>
@@ -266,7 +265,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
 
   // The sheet exists below the dock's breakpoint only; widening the window closes it.
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 64rem)')
+    const mq = window.matchMedia('(min-width: 74rem)')
     const close = () => mq.matches && setOpen(false)
     mq.addEventListener('change', close)
     return () => mq.removeEventListener('change', close)
@@ -284,7 +283,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t.nav.menu} className="min-[64rem]:hidden">
+        <Button variant="ghost" size="icon" aria-label={t.nav.menu} className="min-[74rem]:hidden">
           <HugeiconsIcon icon={MenuIcon} />
         </Button>
       </SheetTrigger>
@@ -297,7 +296,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
           e.preventDefault()
           closeRef.current?.focus()
         }}
-        className="bottom-0 border-b-0 min-[64rem]:hidden"
+        className="bottom-0 border-b-0 min-[74rem]:hidden"
       >
         <SheetTitle className="sr-only">{t.nav.menu}</SheetTitle>
         <div className="border-b border-rail">
@@ -347,6 +346,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
                 </Link>,
               )}
             </div>
+            <TypographyPanel locale={locale} />
             <div className="flex flex-col">
               <p className={group}>{t.nav.docs}</p>
               {PAGES.filter((x) => x.group === 'start' && x.slug !== 'ai').map((x) =>
@@ -423,11 +423,14 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         </Link>
         {/* w-max: centred from the middle, the dock would otherwise only get half the bar and
             wrap its labels at tablet widths. */}
-        <div className="absolute left-1/2 hidden w-max -translate-x-1/2 min-[64rem]:block">
+        <div className="absolute left-1/2 hidden w-max -translate-x-1/2 min-[74rem]:block">
           <Dock locale={locale} section={section} />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 max-[375px]:gap-0 sm:gap-2">
           <LanguageMenu locale={locale} />
+          <div className="flex max-[440px]:hidden">
+            <TypographyMenu locale={locale} />
+          </div>
           <div className="flex max-[336px]:hidden">
             <ThemeToggle locale={locale} />
           </div>
