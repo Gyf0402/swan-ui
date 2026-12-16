@@ -389,7 +389,8 @@ export function tideHtml(locale: Locale): string {
       <a class="brand" href="#top" aria-label="${copy.brand}">${icon}<span>${copy.brand}<small>${copy.brandEn}</small></span></a>
       <nav class="nav-links" aria-label="${copy.nav[0]}">
         <a href="#stay">${copy.nav[0]}</a>
-        <a href="#moments">${copy.nav[1]}</a>
+        <a href="#plan">${copy.nav[1]}</a>
+        <a href="#moments">${copy.nav[2]}</a>
         <a href="#plan" class="nav-pill">${copy.primary}</a>
       </nav>
     </header>
@@ -401,7 +402,7 @@ export function tideHtml(locale: Locale): string {
           <p class="intro">${copy.intro}</p>
           <div class="hero-actions">
             <a class="button primary" href="#stay">${copy.primary} <span aria-hidden="true">↘</span></a>
-            <span class="button">${copy.secondary}</span>
+            <a class="button" href="#moments">${copy.secondary}</a>
           </div>
         </div>
         <div class="hero-art" role="img" aria-label="${copy.artAlt}">
