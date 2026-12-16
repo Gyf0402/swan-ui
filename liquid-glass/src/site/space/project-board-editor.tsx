@@ -18,7 +18,7 @@ import { CatalogDialog } from './project-board-catalog'
 type Notice = {tone:'ok'|'error';text:string;retry?:()=>void}
 type Meta = {title:string;description:string;theme:BoardTheme;coverRef:string}
 type Confirm = {kind:'board'}|{kind:'items'}|{kind:'section';section:BoardSection}
-type Leave = 'back'|'duplicate'
+type Leave = 'back'|'duplicate'|'reload'
 type ReportDraft = (key:string,dirty:boolean)=>void
 
 const metaOf = (board:Board):Meta=>({title:board.title,description:board.description,theme:board.theme,coverRef:board.coverRef})
@@ -328,6 +328,7 @@ export function BoardEditor({
     setDraftVersion(value=>value+1)
   },[])
   const [leave,setLeave] = useState<Leave|null>(null)
+  const leaveAction = useRef<(kind:Leave)=>void>(()=>{})
   const leaveFocus = useRef<HTMLElement|null>(null)
   const leaveScroll = useRef({x:0,y:0})
   const restoreLeave = useRef<{focus:HTMLElement|null;x:number;y:number}|null>(null)
@@ -375,7 +376,7 @@ export function BoardEditor({
     } catch (caught) {
       const conflict = caught instanceof ApiIssue && caught.status===409
       setNotice({tone:'error',text:noticeMessage(locale,caught,words.saveError),
-        retry:conflict ? ()=>void loadBoard() : ()=>{void run(label,body,success,after)}})
+        retry:conflict ? ()=>leaveAction.current('reload') : ()=>{void run(label,body,success,after)}})
       return false
     } finally {
       busyRef.current=false;setBusy('')
@@ -400,7 +401,7 @@ export function BoardEditor({
       const copy = await api<Board>('/api/boards',{action:'duplicate',id:detail.id},account)
       onOpenCopy(copy.id)
     } catch (caught) {
-      setNotice({tone:'error',text:noticeMessage(locale,caught,words.saveError),retry:()=>void duplicateBoard()})
+      setNotice({tone:'error',text:noticeMessage(locale,caught,words.saveError),retry:()=>leaveAction.current('duplicate')})
     } finally { busyRef.current=false;setBusy('') }
   }
 
@@ -438,10 +439,11 @@ export function BoardEditor({
   const shareCopied = !!shareUrl && copiedUrl===shareUrl
 
   function openLeave(kind:Leave) {
-    if (busyRef.current&&kind==='duplicate') return
+    if (busyRef.current&&kind!=='back') return
     if (!unsaved) {
       if (kind==='back') onBack()
-      else void duplicateBoard()
+      else if (kind==='duplicate') void duplicateBoard()
+      else void loadBoard()
       return
     }
     const active = document.activeElement
@@ -449,6 +451,7 @@ export function BoardEditor({
     leaveScroll.current = {x:window.scrollX,y:window.scrollY}
     setLeave(kind)
   }
+  leaveAction.current = openLeave
   function cancelLeave() {
     restoreLeave.current={focus:leaveFocus.current,...leaveScroll.current}
     leaveFocus.current = null
@@ -461,6 +464,7 @@ export function BoardEditor({
     setLeave(null)
     if (kind==='back') onBack()
     else if (kind==='duplicate') void duplicateBoard()
+    else void loadBoard()
   }
 
   async function saveMeta(event:FormEvent) {
@@ -645,9 +649,9 @@ export function BoardEditor({
     {catalogOpen&&<CatalogDialog detail={detail} locale={locale} account={account} busy={busy} maxItems={limits.items}
       onAdd={addFromCatalog} onClose={()=>setCatalogOpen(false)}/>}
     {leave&&<ConfirmDialog
-      title={words.leaveTitle}
-      text={words.leaveText}
-      confirm={words.discardChanges}
+      title={leave==='reload'?words.reloadTitle:words.leaveTitle}
+      text={leave==='reload'?words.reloadText:words.leaveText}
+      confirm={leave==='reload'?words.reloadConfirm:words.discardChanges}
       cancel={words.keepEditing}
       onClose={cancelLeave}
       onConfirm={confirmLeave}/>}
