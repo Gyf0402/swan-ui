@@ -38,17 +38,14 @@ function ratioFromHandleDrag(
   size: number,
 ) {
   if (pos === startPos) return startRatio
-  const inset = Math.min(HANDLE_INSET, size / 2)
   const edgeEnd = edgeStart + size
   if (pos < startPos) {
     if (startRatio <= 0) return 0
-    const minEdge = startPos > edgeStart + inset ? edgeStart + inset : edgeStart
-    const span = Math.max(1, startPos - minEdge)
-    return startRatio * ((pos - minEdge) / span)
+    const span = Math.max(1, startPos - edgeStart)
+    return startRatio * ((pos - edgeStart) / span)
   }
   if (startRatio >= 100) return 100
-  const maxEdge = startPos < edgeEnd - inset ? edgeEnd - inset : edgeEnd
-  const span = Math.max(1, maxEdge - startPos)
+  const span = Math.max(1, edgeEnd - startPos)
   return startRatio + (100 - startRatio) * ((pos - startPos) / span)
 }
 

@@ -1,4 +1,5 @@
 .swan-image-compare-demo {
+  --ic-demo-btn-hover: #eaf0f6;
   display: grid;
   place-items: center;
   width: 100%;
@@ -285,7 +286,7 @@
 
 @media (hover: hover) {
   .swan-image-compare-demo .ic-demo-bar button:not(:disabled):not([aria-pressed="true"]):hover {
-    background: #eaf0f6;
+    background: var(--ic-demo-btn-hover);
   }
   .swan-image-compare:not([data-disabled="true"]) .ic-handle:hover .ic-knob {
     transform: scale(1.06);
@@ -305,6 +306,7 @@
 
 @media (prefers-color-scheme: dark) {
   .swan-image-compare-demo {
+    --ic-demo-btn-hover: #233648;
     background: #0d151d;
     color: #ecf3f8;
   }
