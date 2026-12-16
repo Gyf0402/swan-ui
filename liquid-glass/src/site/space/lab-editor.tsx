@@ -26,6 +26,7 @@ type Props={
 }
 type Operation='add'|'remove'|'rename'|(Project&{archive?:boolean})
 type FileAction='add'|'remove'|'rename'|'entry'
+const singleLimit=48000
 const guide={
   zh:['试用 HTML 示例','导入与预览说明'], en:['Try an HTML example','Import and preview help'],
   ko:['HTML 예시','가져오기 및 미리보기 도움말'], ja:['HTML サンプル','読み込みとプレビューのヘルプ'],
@@ -128,6 +129,26 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
   const [over,hover]=useState(false)
   const [reading,busy]=useState(false)
   const [help,showHelp]=useState(false)
+  const helpButton=useRef<HTMLButtonElement>(null)
+  const closeHelp=useCallback(()=>{
+    showHelp(false)
+    helpButton.current?.focus()
+  },[])
+  useEffect(()=>{
+    if(!help)return
+    // Handle Escape before the fullscreen shortcut on window. Dialogs keep their own Escape.
+    function escape(e:KeyboardEvent){
+      if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||e.repeat||document.querySelector('dialog[open]'))return
+      const workspace=helpButton.current?.closest('.we-workspace')
+      if(workspace?.getAttribute('data-fullscreen')==='preview')return
+      const inside=e.target instanceof Node&&workspace?.contains(e.target)
+      if(!inside&&!workspace?.hasAttribute('data-fullscreen'))return
+      e.preventDefault()
+      closeHelp()
+    }
+    document.addEventListener('keydown',escape)
+    return ()=>document.removeEventListener('keydown',escape)
+  },[help,closeHelp])
   const [line,select]=useState(1)
   const [jump,destination]=useState<string>()
   const field=useRef<HTMLTextAreaElement>(null)
@@ -151,7 +172,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
   const download=useCallback(()=>transfer.current,[])
   const selectFile=useCallback((path:string)=>{choose(path);tell('')},[])
   const count=files?.reduce((n,file)=>n+file.content.length,0)??code.length
-  const limit=project?sourceLimit:48000
+  const limit=project?sourceLimit:singleLimit
   const starts=useMemo(()=>{
     const offsets=[0]
     for(let i=value.indexOf('\n');i!==-1;i=value.indexOf('\n',i+1))offsets.push(i+1)
@@ -345,7 +366,7 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
         <button type="button" aria-keyshortcuts="Control+g Meta+g" title={l.jumpLine} onClick={()=>destination(String(line))}>{l.location} {line}</button>
         {project&&<span className="wl-entry"><Icon name="play" size={12}/>{l.entryLabel}<bdi>{entry}</bdi></span>}
         <span className="wl-count">{count.toLocaleString(locale)} / {limit.toLocaleString(locale)}</span>
-        <button type="button" className="wl-info" aria-expanded={help} aria-controls="wl-help"
+        <button type="button" ref={helpButton} className="wl-info" aria-expanded={help} aria-controls={help?'wl-help':undefined}
           aria-label={guide[locale][1]} data-swan-hint={guide[locale][1]} onClick={()=>showHelp(!help)}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
             <circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3h.01"/>
@@ -358,7 +379,20 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     {error&&<small className="uc-error" role="alert">{error}
       <GlassButton size="sm" material="tinted" className="we-add bg-surface" disabled={disabled} onClick={()=>update(code,'run')}>{l.run} →</GlassButton>
     </small>}
-    <small hidden={!help} id="wl-help" className="wl-help">{html?w.htmlHelp:w.codeHelp} {l.drop}</small>
+    {help&&<section id="wl-help" className="wl-help" tabIndex={0} aria-label={guide[locale][1]}>
+      {html&&code.trim()?<p>{w.htmlHelp}</p>:<ol role="list">
+        <li><strong>{l.pickFiles}</strong>{l.pickHelp}</li>
+        <li><strong>{l.checkEntry}</strong>{l.entryHelp.replace('{react}',orbit.entry)}</li>
+        <li><strong>{l.seePreview}</strong>{l.previewHelp}</li>
+      </ol>}
+      <div>
+        <span>{l.importLimits
+          .replace('{single}',singleLimit.toLocaleString(locale))
+          .replace('{files}',String(fileLimit))
+          .replace('{chars}',sourceLimit.toLocaleString(locale))}</span>
+        <button type="button" onClick={closeHelp}>{t.close}<Icon name="close" size={14}/></button>
+      </div>
+    </section>}
     {jump!==undefined&&<Dialog title={l.jumpLine} onClose={()=>destination(undefined)}>
       <label>{l.location} · 1–{lines}
         <input type="number" inputMode="numeric" min={1} max={lines} value={jump} autoFocus
