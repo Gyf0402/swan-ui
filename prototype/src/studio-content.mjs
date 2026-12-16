@@ -124,11 +124,19 @@ export function workFields(input,submit,hasCover,check) {
   const title=text('title',72),credit=text('credit',36),description=text('description',720)
   const kind=choice('kind',kinds,'component'), origin=choice('origin',origins,'original')
   const category=choice('category',Object.keys(categories),'other')
-  const tags=[...new Set(text('tags',135).split(/[\s,，、#]+/).filter(Boolean))]
+  // Six tags add at most five display spaces. Count the compact, deduplicated
+  // form against the existing limit so the stored display form can be resaved.
+  const tags=[...new Set(text('tags',140).split(/[\s,，、#]+/).filter(Boolean))]
+  check(tags.join(',').length<=135,'字段格式有误或超出字数限制。')
   check(tags.length<=6 && tags.every(t=>t.length<=22),'最多 6 个标签，每个不超过 22 个字符。')
-  const originalLink=text('source',650)
+  // One UTF-16 character needs at most nine percent-encoded URL characters.
+  // Bound transport size, then apply the original limit to the canonical URL.
+  const originalLink=text('source',650*9)
   const source=origin==='remix' && /^\/community\?item=sw-[0-9a-f]{20}$/.test(originalLink)
     ?originalLink:link(originalLink,check)
+  let readableSource=source
+  try { readableSource=decodeURI(source) } catch { /* Keep malformed escapes literal. */ }
+  check(readableSource.length<=650,'字段格式有误或超出字数限制。')
   const author=origin==='original'?'':text('author',60)
   const changes=origin==='remix'?text('changes',440):''
   const format=origin==='find'?'link':choice('format',formats,'html')
