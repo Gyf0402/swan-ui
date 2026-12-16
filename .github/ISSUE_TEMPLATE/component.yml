@@ -1,42 +1,49 @@
-name: 提议一个新组件
-description: 先说明使用场景与已有实现的差别，确认是否应该扩展现有组件
+name: 新组件提案 · Component proposal
+description: 说明现有实现的缺口和新组件的验收方法 · Describe the gap and how to test the new component.
 title: "[组件] "
 labels: ["component"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        先查[开放任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen)和[进行中的 PR](https://github.com/ithtelab/swan-ui/pulls)。已有任务请回原 Issue 协调分工并评论认领。
+        新任务请写清范围和验收步骤。想负责实现，发布后再评论认领。**等维护者把你的账号列入 Assignees 后再动工。**
+
+        Check open issues and PRs first. Coordinate and comment to claim an existing issue.
+        For a new task, give the scope and acceptance criteria. To take it on, comment after filing. **Wait for a maintainer to list you under Assignees before starting.**
   - type: input
     id: slug
     attributes:
       label: 组件 slug
-      description: 仅填小写英文短横线目录名，例如 calendar-range。PR 检查会核对这个字段。
+      description: 只填小写英文短横线目录名，PR 检查会核对。Enter the lowercase, hyphenated folder name for the PR check.
       placeholder: calendar-range
     validations:
       required: true
   - type: textarea
     id: intent
     attributes:
-      label: 谁会在哪一步用到它
-      description: 写出用户动作、反馈和边界状态。
+      label: 谁会在哪一步用到它 · User and task
+      description: 写出用户动作、反馈和边界状态。Include actions, feedback and edge cases.
     validations:
       required: true
   - type: textarea
     id: reuse
     attributes:
-      label: 查重结果与复用判断
-      description: 贴出查重命令、链接或同类条目。已有组件为什么不能通过配置解决？
+      label: 查重结果与复用判断 · Existing options
+      description: 附查重命令或链接，说明原有配置的局限。Include your search or a link and explain the gap.
     validations:
       required: true
   - type: textarea
     id: design
     attributes:
-      label: 最小接口和验收步骤
-      description: 覆盖键盘、窄屏、暗色和减弱动效。可附不含隐私的原创草图。
+      label: 最小接口和验收步骤 · Minimal API and acceptance tests
+      description: 覆盖键盘、窄屏、暗色和减弱动效。可附不含隐私的原创草图。Cover keyboard, narrow screens, dark mode and reduced motion.
     validations:
       required: true
   - type: checkboxes
     id: rights
     attributes:
-      label: 认领与来源
+      label: 许可与来源 · Licensing and credit
       options:
-        - label: 已阅读组件规范，原创投稿可采用 MIT，第三方来源会另附授权依据。
+        - label: 已阅读组件规范，原创投稿可采用 MIT，第三方来源会另附授权依据。I’ve read the guidelines, can license my original work under MIT and will document third-party permissions.
           required: true
-        - label: 我希望认领这个组件。

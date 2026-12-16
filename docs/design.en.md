@@ -56,7 +56,7 @@ Choose a palette that suits the component. Glass effects are optional. Some cont
 
 ## PR checklist
 
-Authors record actual results in the PR. Reviewers repeat the same steps. Name the device or simulation method and flag any untested or inapplicable checks. For a new component, link the proposal as described in the [contribution guide](../CONTRIBUTING.en.md).
+Authors record actual results in the PR. Reviewers repeat the same steps. Name the device or simulation method and flag any untested or inapplicable checks. Before adding or editing a component, [comment to claim its issue](../CONTRIBUTING.en.md) and wait for a maintainer to assign you. Your PR must link an open issue in this repository assigned to you. For a new component, link its proposal.
 
 - [ ] Run `node tools/community.mjs check` from the repository root. Verify the manifest, entry point, dependencies, attribution and license.
 - [ ] Import `src/` in Swan Studio and rerun the demo. Include the shortest steps to reproduce the interaction and its expected result.

@@ -20,7 +20,7 @@ Explore working components, try full pages, then remix them in the live editor.
   <a href="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml"><img alt="Build and tests" height="22" src="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml/badge.svg?branch=main"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/stargazers"><img alt="GitHub Stars" height="22" src="https://img.shields.io/github/stars/ithtelab/swan-ui?style=flat&amp;logo=github&amp;label=Stars&amp;color=2765dc"></a>
 </p>
 
-<p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready">Find&nbsp;a&nbsp;task</a> · <a href="docs/develop.en.md">Run&nbsp;locally</a> · <a href="CONTRIBUTING.en.md">Contribute</a></strong></p>
+<p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen">Find&nbsp;a&nbsp;task</a> · <a href="docs/develop.en.md">Run&nbsp;locally</a> · <a href="CONTRIBUTING.en.md">Contribute</a></strong></p>
 
 ## Explore the site
 
@@ -54,9 +54,11 @@ Start by clarifying a label or making a button easier to tap. Use **Improve this
 
 ### Your first contribution
 
-1. **Find a task.** Check [available issues](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready) and [open PRs](https://github.com/ithtelab/swan-ui/pulls). Search the existing catalog with `node tools/community.mjs find "login"`.
-2. **Coordinate.** Leave a comment describing the scope and your first step. The maintainer will confirm the claim and add `claimed`. [Propose new features](https://github.com/ithtelab/swan-ui/issues/new?template=site.yml) first. Small fixes can go straight to a PR.
-3. **Submit your changes.** Include `Closes #number`, reproduction steps and desktop and mobile screenshots for UI changes. The maintainer reviews and integrates contributions. See [Contributing](CONTRIBUTING.en.md).
+Everyone, including maintainers, claims an issue before making any change, even a typo or translation fix.
+
+1. **Check for overlap.** Search [open issues](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) and [open PRs](https://github.com/ithtelab/swan-ui/pulls). Try `node tools/community.mjs find "login"` for catalog entries. If work has started, agree on roles in the existing issue.
+2. **Claim the task.** Comment on the existing issue with the part you’ll handle. If none exists, [open one](https://github.com/ithtelab/swan-ui/issues/new/choose) with the scope and acceptance criteria, then comment to claim it. **Start work once a maintainer lists you under Assignees.**
+3. **Submit a PR.** Use `Closes #123` or `Refs #123` in the description with the number of an open issue in this repository assigned to you. Include verification steps and desktop and mobile screenshots for UI changes. See [Contributing](CONTRIBUTING.en.md).
 
 ## Run locally
 

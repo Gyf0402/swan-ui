@@ -2,7 +2,7 @@
 
 # 一起编辑天鹅 UI
 
-改一句提示、补一个译文、写一段设计分析，都可以直接提 PR。先找到读者看到它的页面。若只想推荐别人的作品，跳到[推荐外部链接](#推荐外部链接)。
+文案、译文、设计分析和[外部链接](#推荐外部链接)都按[贡献指南](../CONTRIBUTING.md)认领。先查重，已有 Issue 就在原任务下评论认领。没有就新建 Issue，写清范围和验收步骤，再评论认领。等维护者把你的账号列入 **Assignees** 后再动工。
 
 ## 从页面找到源文件
 
@@ -33,7 +33,7 @@
 
 ## 推荐外部链接
 
-先从仓库根目录运行 `node tools/community.mjs find "关键词或链接"` 查重。已有条目请直接提更正。新推荐每条一个 `content/sources/<slug>.json`，可参考[滑块交互指南提案](../content/sources/wai-slider-pattern.json)。下面是虚构样例 `print-size-guide.json`，提交前替换为实际核对过的信息。
+先从仓库根目录运行 `node tools/community.mjs find "关键词或链接"` 查重。获指派后，已有条目在原记录上更正。新推荐每条一个 `content/sources/<slug>.json`，可参考[滑块交互指南提案](../content/sources/wai-slider-pattern.json)。下面是虚构样例 `print-size-guide.json`，提交前替换为实际核对过的信息。
 
 ```json
 {
@@ -70,4 +70,4 @@
 | 站点页面、文档或翻译 | `pnpm --dir liquid-glass build` 和 `pnpm --dir liquid-glass exec tsc --noEmit` |
 | 整页案例或商店 | 加跑 `node --test prototype/tests/showcase.test.mjs` |
 
-运行 `node tools/dev.mjs` 预览站点。检查手机和桌面宽度下的换行、键盘操作、链接去向和所改语言。PR 写明页面路径、改动理由、验证结果及尚未覆盖的情况。涉及视觉变化时附上用模拟数据制作的前后对比图。
+运行 `node tools/dev.mjs` 预览站点。检查手机和桌面宽度下的换行、键盘操作、链接去向和所改语言。PR 须关联本仓库仍开放且指派给你的 Issue，写明页面路径、改动理由、验证结果及尚未覆盖的情况。涉及视觉变化时附上用模拟数据制作的前后对比图。

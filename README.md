@@ -20,7 +20,7 @@
   <a href="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml"><img alt="构建与测试" height="22" src="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml/badge.svg?branch=main"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/stargazers"><img alt="GitHub Stars" height="22" src="https://img.shields.io/github/stars/ithtelab/swan-ui?style=flat&amp;logo=github&amp;label=Stars&amp;color=2765dc"></a>
 </p>
 
-<p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready">认领任务</a>　·　<a href="docs/develop.md">本地开发</a>　·　<a href="CONTRIBUTING.md">共创指南</a></strong></p>
+<p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen">查找任务</a>　·　<a href="docs/develop.md">本地开发</a>　·　<a href="CONTRIBUTING.md">共创指南</a></strong></p>
 
 ## 站点巡览
 
@@ -54,9 +54,11 @@
 
 ### 第一次参与
 
-1. **选任务。** 看[可认领的任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready)和[进行中的 PR](https://github.com/ithtelab/swan-ui/pulls)。也可以用 `node tools/community.mjs find "登录"` 查现成实现。
-2. **对齐范围。** 留言说说你准备改哪里、先做哪一步。维护者确认后把任务标为 `claimed`。新功能先[提案](https://github.com/ithtelab/swan-ui/issues/new?template=site.yml)，错字或简单修复可直接提 PR。
-3. **提交改动。** 写上 `Closes #编号` 和复验步骤。改了界面请附桌面、手机截图。站点维护者审核和整合，详情见[贡献指南](CONTRIBUTING.md)。
+每次改动都要先认领 Issue，包括改错字、补译文和维护者自己的改动。
+
+1. **查重。** 搜索[开放的 Issue](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) 和[进行中的 PR](https://github.com/ithtelab/swan-ui/pulls)，也可用 `node tools/community.mjs find "登录"` 查目录。有人在做时，先在原任务下协调分工。
+2. **认领。** 已有任务，直接在该 Issue 下评论说明想负责的部分。没有就[新建 Issue](https://github.com/ithtelab/swan-ui/issues/new/choose)，写清范围和验收步骤，发布后再评论认领。**等维护者把你的账号列入 Assignees 后再动工。**
+3. **提交 PR。** 在描述中用 `Closes #123` 或 `Refs #123` 关联本仓库中仍开放且指派给你的任务，换上实际编号。附复查步骤，界面改动附桌面和手机截图。详见[贡献指南](CONTRIBUTING.md)。
 
 ## 本地启动
 

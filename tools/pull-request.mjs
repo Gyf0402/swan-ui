@@ -1,6 +1,5 @@
 import { appendFile, readFile, readdir } from 'node:fs/promises'
 
-const maxPeers = 12
 const maxIssues = 12
 const validNumber = n => Number.isSafeInteger(n) && n > 0
 
@@ -11,12 +10,60 @@ function sample(paths) {
   return names.join('、') + (paths.size > names.length ? ` 等 ${paths.size} 项` : '')
 }
 
-function issueReferences(body) {
-  const text = (body ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, ' ')
-  return [...new Set(Array.from(
-    text.matchAll(/\b(?:closes|refs|fixes|resolves)\s*(?::\s*)?#([1-9]\d*)\b/gi),
-    match => Number(match[1])
-  ).filter(validNumber))]
+// Keep examples in the PR template, quotations and code out of the task list.
+// This check runs on the reviewed base before dependencies are installed.
+function description(body) {
+  if (typeof body !== 'string') return ''
+  const lines = body
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, ' ')
+    .replace(/<(pre|code|blockquote)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .split(/\r?\n/)
+  let fence
+  const visible = []
+  for (const raw of lines) {
+    const line = raw.replace(/^ {0,3}(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)+/, '')
+    if (fence) {
+      if (fence.test(line)) fence = null
+      continue
+    }
+    if (/^(?: {4}| {0,3}[\t>])/.test(line)) continue
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    // A backtick in the info string makes this an inline span, not a fence.
+    if (marker && (marker[0] === '~' || !line.trimStart().slice(marker.length).includes('`'))) {
+      fence = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}\\s*$`)
+      continue
+    }
+    visible.push(line)
+  }
+  return visible.join('\n').replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, ' ')
+}
+
+function issueReferences(body, repository) {
+  const text = description(body)
+  const numbers = new Map()
+  let invalidClose = false
+  const keyword = /(?<![\w./-])(refs|close[sd]?|fix(?:es|ed)?|resolve[sd]?)[ \t]*[:：]?[ \t]*/gi
+  const target = /(?:([\w.-]+\/[\w.-]+)?#|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/)(\d+)\b/iy
+  const separator = /[ \t]*(?:[,，、]|\band\b|和|及)[ \t]*/iy
+  for (const match of text.matchAll(keyword)) {
+    const closes = match[1].toLowerCase() !== 'refs'
+    target.lastIndex = match.index + match[0].length
+    let ref
+    while ((ref = target.exec(text))) {
+      const repo = ref[1] ?? ref[2] ?? repository
+      const number = Number(ref[3])
+      if (repo.toLowerCase() === repository.toLowerCase() && validNumber(number) && ref[3][0] !== '0') {
+        // A later Closes must still be enforced after an earlier Refs.
+        numbers.set(number, closes || numbers.get(number) === true)
+      } else if (closes) {
+        invalidClose = true
+      }
+      separator.lastIndex = target.lastIndex
+      if (!separator.test(text)) break
+      target.lastIndex = separator.lastIndex
+    }
+  }
+  return { numbers, invalidClose }
 }
 
 function formSlug(body) {
@@ -28,42 +75,66 @@ function formSlug(body) {
   return answer.replace(/^`|`$/g, '')
 }
 
-async function validateIssues(pr, manifests, get, warn, fail) {
-  if (!manifests.size) return
-  const numbers = issueReferences(pr.body)
-  if (!numbers.length) {
-    fail('新增组件请在 PR 描述中用 Closes #编号、Refs #编号、Fixes #编号 或 Resolves #编号 关联本仓库开放的 Issue。')
-    return
-  }
-  if (numbers.length > maxIssues) warn(`只核对前 ${maxIssues} 个关联 Issue。`)
+async function validateIssues(pr, repository, manifests, get, warn, fail) {
+  const { numbers, invalidClose } = issueReferences(pr.body, repository)
+  const verified = new Set()
   const pending = new Set(manifests)
-  for (const number of numbers.slice(0, maxIssues)) {
+  const author = pr.user?.login?.toLowerCase()
+  if (invalidClose) fail('要关闭的任务必须是本仓库的有效 Issue，请核对仓库和编号。')
+  if (!numbers.size) {
+    fail('请在 PR 描述中用 Closes #编号 或 Refs #编号 关联本仓库已指派给你的开放 Issue。')
+    return verified
+  }
+  const entries = [...numbers]
+  if (entries.length > maxIssues) {
+    warn(`只核对前 ${maxIssues} 个不同的关联 Issue。`)
+    if (entries.slice(maxIssues).some(([, closes]) => closes)) {
+      fail('要关闭的 Issue 超出了核对范围，请减少引用或拆分 PR。')
+    }
+  }
+
+  for (const [number, closes] of entries.slice(0, maxIssues)) {
+    // Supplementary references may be context. Every closing task must qualify.
+    const report = closes ? fail : warn
+    // Issues and PRs share a monotonically increasing number in one repository.
+    if (number >= pr.number) {
+      report(`Issue #${number} 必须早于 PR #${pr.number} 创建。请先认领并等待指派，再提交 PR。`)
+      continue
+    }
     let issue
     try {
       issue = await get(`issues/${number}`)
     } catch {
-      warn(`无法读取 Issue #${number}，请检查编号或重试。`)
+      report(`无法读取 Issue #${number}，请检查编号或重试。`)
       continue
     }
-    if (issue?.number !== number || issue.pull_request || issue.state !== 'open') {
-      warn(`#${number} 不是开放的 Issue。`)
+    if (issue?.number !== number || issue.pull_request || issue.state !== 'open' ||
+        (issue.repository_url && issue.repository_url.toLowerCase() !== `https://api.github.com/repos/${repository.toLowerCase()}`)) {
+      report(`#${number} 不是本仓库开放的 Issue。`)
       continue
     }
-    const slug = formSlug(issue.body)
-    if (slug && !pending.has(slug)) {
-      warn(`Issue #${number} 中的 slug 与待核对的组件目录不符。`)
+    if (!author || !Array.isArray(issue.assignees) ||
+        !issue.assignees.some(user => user?.login?.toLowerCase() === author)) {
+      report(`Issue #${number} 未指派给 PR 作者，请先在任务下评论认领并等待维护者指派。`)
       continue
     }
-    if (issue.assignees?.length && !issue.assignees.some(a =>
-      a.login.toLowerCase() === pr.user?.login?.toLowerCase())) {
-      warn(`Issue #${number} 已分配给其他贡献者，请先协调分工。`)
-    }
-    if (slug) pending.delete(slug)
-    else if (pending.size === 1) pending.clear()
-    else warn(`Issue #${number} 缺少 slug。多组件请分开提 PR，或为每个组件关联带有 slug 的提案。`)
-    if (!pending.size) return
+    verified.add(number)
+    if (pending.size) pending.delete(formSlug(issue.body))
   }
-  fail(`请为 ${sample(pending)} 关联可核实的开放 Issue，若表单填写了 slug，请与组件目录名保持一致。`)
+
+  if (!verified.size) fail('请关联至少一个早于此 PR 创建、仍开放且已指派给 PR 作者的本仓库 Issue。')
+  if (pending.size) {
+    fail(`请为 ${sample(pending)} 关联已指派给你的开放组件提案，提案中的 slug 须与组件目录名一致。`)
+  }
+  return verified
+}
+
+function comparison(repository, pr, peer) {
+  const sha = /^[a-f\d]{40}$/i
+  if (sha.test(pr.head?.sha) && sha.test(peer.head?.sha)) {
+    return `[对比改动](https://github.com/${repository}/compare/${peer.head.sha}...${pr.head.sha})`
+  }
+  return `[查看改动](https://github.com/${repository}/pull/${peer.number}/files)`
 }
 
 async function changes(number, get, existing, warn, expected) {
@@ -125,20 +196,36 @@ export async function checkPullRequest({ repository, token, pr, existing, reques
   }
 
   const current = await changes(pr.number, get, existing, fail, pr.changed_files)
-  await validateIssues(pr, current.manifests, get, warn, fail)
-  if (current.paths.size) {
-    let peers = []
+  const tasks = await validateIssues(pr, repository, current.manifests, get, warn, fail)
+  if (current.paths.size || tasks.size) {
+    const peers = new Map()
     try {
-      // Fetch one extra row for the current PR and one to detect truncation.
-      const pulls = await get(`pulls?state=open&sort=created&direction=asc&per_page=${maxPeers + 2}`)
-      peers = pulls.filter(p => validNumber(p.number) && p.number !== pr.number && p.state === 'open')
-      if (peers.length > maxPeers) warn(`只比对最早创建的 ${maxPeers} 个其他开放 PR。`)
+      for (let page = 1; ; page++) {
+        const pulls = await get(`pulls?state=open&sort=created&direction=asc&per_page=100&page=${page}`)
+        const before = peers.size
+        for (const peer of pulls) {
+          if (validNumber(peer.number) && peer.number !== pr.number && peer.state === 'open')
+            peers.set(peer.number, peer)
+        }
+        if (pulls.length < 100) break
+        if (peers.size === before) throw new Error('Repeated page')
+      }
     } catch {
-      warn('未能读取开放 PR 列表，请手动核对是否有重复工作。')
+      warn('未能读取完整的开放 PR 列表，请手动核对是否有重复工作。')
     }
-    for (const peer of peers.slice(0, maxPeers)) {
+    for (const peer of peers.values()) {
+      if (deadline.aborted) {
+        warn('比对超时，请手动核对尚未比对的开放 PR。')
+        break
+      }
       const other = await changes(peer.number, get, existing, warn, peer.changed_files)
       const link = `[PR #${peer.number}](https://github.com/${repository}/pull/${peer.number})`
+      const { numbers } = issueReferences(peer.body, repository)
+      const common = tasks.intersection(numbers)
+      if (common.size) {
+        const refs = [...common].map(number => `#${number}`).join('、')
+        warn(`与 ${link} 同时关联任务 ${refs}，请${comparison(repository, pr, peer)}并在原 Issue 下协调分工。`)
+      }
       const duplicate = current.additions.intersection(other.additions)
       if (duplicate.size) {
         // Repository-local numbers are assigned in creation order, including drafts.
