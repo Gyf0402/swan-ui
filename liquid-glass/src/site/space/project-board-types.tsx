@@ -334,7 +334,9 @@ export const ExportPanel = memo(function ExportPanel({
 
   async function copyPrompt() {
     if (busy || (busyRef.current.epoch === epoch && busyRef.current.key) || disabled) return
+    const currentEpoch = epoch
     const writeId = ++copySeq.current
+    setInner(prev => prev.epoch === currentEpoch && prev.copied ? { ...prev, copied: '' } : prev)
     await run('prompt', async (value, stillCurrent) => {
       if (!stillCurrent() || copySeq.current !== writeId) return
       const ok = await writeClipboard(value.prompt)
@@ -344,7 +346,6 @@ export const ExportPanel = memo(function ExportPanel({
         const base = prev.epoch === epochRef.current ? prev : emptyExportOuter(epochRef.current)
         return { ...base, copied: true }
       })
-      setInner(prev => prev.epoch === epochRef.current && prev.copied ? { ...prev, copied: '' } : prev)
     })
   }
 
@@ -387,6 +388,7 @@ export const ExportPanel = memo(function ExportPanel({
     const req = ++innerSeq.current
     const writeId = ++copySeq.current
     setInner({ epoch: currentEpoch, tab: currentTab, busy: true, copied: '', failed: false })
+    setOuter(prev => prev.epoch === currentEpoch && prev.copied ? { ...prev, copied: false } : prev)
     const ok = await writeClipboard(text)
     if (epochRef.current !== currentEpoch || innerSeq.current !== req || copySeq.current !== writeId) return
     if (!ok) {
@@ -394,7 +396,6 @@ export const ExportPanel = memo(function ExportPanel({
       return
     }
     setInner({ epoch: currentEpoch, tab: currentTab, busy: false, copied: currentTab, failed: false })
-    setOuter(prev => prev.epoch === currentEpoch && prev.copied ? { ...prev, copied: false } : prev)
   }
 
   const dialogCopied = innerCopied === tab

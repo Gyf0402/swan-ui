@@ -336,34 +336,75 @@ test('延迟写入在切换格式、关闭面板、发起新复制、切换项�
     return { outerPrompt, openPreview, innerCopy, innerClose, dialog: panel.findDialog(), tabs: panel.findTabs(), alerts: panel.findAlerts() }
   }
 
-  // 1. 内层 JSON 延迟期间尚未完成，不提前显示已复制；切到 Markdown 后旧 JSON 才完成，不得污染任何标签
+  // 1. 外层提示词已成功的前提下打开预览：内层 JSON 发起延迟写入即清除同板旧成功态，切到 Markdown 再关闭后迟到成功也不残留
+  const primeOuter1 = view().outerPrompt.onClick()
+  await flush()
+  pending.shift().resolve()
+  await primeOuter1
+  await flush()
+  assert.equal(panel.textOf(view().outerPrompt), words.copied)
+
   view().openPreview.onClick()
   await flush()
+  assert.equal(panel.textOf(view().outerPrompt), words.copied)
   const jsonTask = view().innerCopy.onClick()
   await flush()
   assert.equal(pending.length, 1)
   assert.equal(pending[0].text, JSON.stringify(boardA.manifest, null, 2))
   assert.equal(panel.textOf(view().innerCopy), words.copy)
+  assert.equal(panel.textOf(view().outerPrompt), words.exportPrompt)
 
   view().tabs.onValueChange('markdown')
+  view().innerClose.onClick()
   pending.shift().resolve()
   await jsonTask
   await flush()
-  assert.equal(panel.textOf(view().innerCopy), words.copy)
-  view().tabs.onValueChange('json')
-  assert.equal(panel.textOf(view().innerCopy), words.copy)
+  assert.equal(panel.textOf(view().outerPrompt), words.exportPrompt)
 
-  // 2. 内层 Markdown 延迟期间关闭面板，随后迟到成功，外层与重开后的内层均不得显示已复制
-  view().tabs.onValueChange('markdown')
-  const mdCloseTask = view().innerCopy.onClick()
+  view().openPreview.onClick()
   await flush()
-  assert.equal(pending.length, 1)
-  assert.equal(pending[0].text, boardA.markdown)
+  assert.equal(panel.textOf(view().innerCopy), words.copy)
+  view().tabs.onValueChange('markdown')
+  assert.equal(panel.textOf(view().innerCopy), words.copy)
   view().innerClose.onClick()
+
+  // 2. 外层提示词已成功的前提下打开预览：在 JSON 页发起延迟写入后直接关闭弹窗，JSON 迟到成功时外层不误报已复制；若期间发起新的外层复制也不被迟到回调清掉
+  const primeOuter2 = view().outerPrompt.onClick()
+  await flush()
   pending.shift().resolve()
-  await mdCloseTask
+  await primeOuter2
+  await flush()
+  assert.equal(panel.textOf(view().outerPrompt), words.copied)
+
+  view().openPreview.onClick()
+  await flush()
+  const jsonCloseTask = view().innerCopy.onClick()
+  await flush()
+  const slowJson = pending.shift()
+  assert.equal(slowJson.text, JSON.stringify(boardA.manifest, null, 2))
+  view().innerClose.onClick()
+  assert.equal(panel.textOf(view().outerPrompt), words.exportPrompt)
+  slowJson.resolve()
+  await jsonCloseTask
   await flush()
   assert.equal(panel.textOf(view().outerPrompt), words.exportPrompt)
+
+  view().openPreview.onClick()
+  await flush()
+  const staleJsonBeforeOuter = view().innerCopy.onClick()
+  await flush()
+  const hangingJson = pending.shift()
+  view().innerClose.onClick()
+  const freshOuter = view().outerPrompt.onClick()
+  await flush()
+  pending.shift().resolve()
+  await freshOuter
+  await flush()
+  assert.equal(panel.textOf(view().outerPrompt), words.copied)
+  hangingJson.resolve()
+  await staleJsonBeforeOuter
+  await flush()
+  assert.equal(panel.textOf(view().outerPrompt), words.copied)
 
   // 3. 旧的慢写入不能覆盖新的失败状态，旧的慢失败也不能清除新的成功状态
   view().openPreview.onClick()
