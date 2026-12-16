@@ -86,7 +86,16 @@ export function Recover({locale,back}:{locale:Locale;back:()=>void}){
   useEffect(()=>{setPending(readPending())},[])
   useEffect(()=>{
     if(done||!data)return
-    firstField.current?.focus({preventScroll:true})
+    const field=firstField.current
+    if(!field)return
+    field.focus({preventScroll:true})
+    const box=field.closest?.('.swan-sign-in-body')
+    const target=field.closest?.('[data-glass-host]')??field
+    if(box&&typeof box.getBoundingClientRect==='function'&&typeof target.getBoundingClientRect==='function'){
+      const r=target.getBoundingClientRect(),b=box.getBoundingClientRect(),pad=12
+      if(r.top<b.top+pad)box.scrollTop-=(b.top+pad-r.top)
+      else if(r.bottom>b.bottom-pad)box.scrollTop+=(r.bottom-(b.bottom-pad))
+    }
   },[offline,cancelMail,done,data,sent])
   function change(useOffline:boolean){
     clear();set(undefined);error(false);switchTo(useOffline)
