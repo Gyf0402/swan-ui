@@ -24,6 +24,7 @@ type Copy = {
   frameOak: string
   add: string
   added: string
+  limitReached: string
   demoNote: string
   prints: Print[]
   craftTitle: string
@@ -41,6 +42,7 @@ type Copy = {
   footer: string
 }
 
+const maxQuantity = 9
 const text: Record<Locale, Copy> = {
   zh: {
     lang: 'zh-CN', brand: '折页', brandSub: 'FOLIO PRINT SHOP', nav: ['版画', '纸与装裱', '关于'],
@@ -50,6 +52,7 @@ const text: Record<Locale, Copy> = {
     edition: '限量 80 版 · 手工编号', choosePrint: '挑选版画', chooseSize: '画芯尺寸', chooseFrame: '装裱方式',
     sizeLabels: ['A5 · 小尺幅', 'A3 · 标准', 'A2 · 海报'], frameLabels: ['无框', '哑黑', '原木'],
     frameNone: '无框', frameBlack: '哑黑铝框', frameOak: '白橡木框', add: '加入购物袋', added: '已加入购物袋',
+    limitReached: `同款、同尺寸、同装裱的版画最多可选 ${maxQuantity} 件。`,
     demoNote: '演示商店 · 不会创建订单或收费。',
     prints: [
       { title: '潮线 No. 1', series: '海岸系列', note: '蓝与留白，像退潮后的一道亮线。', base: 460 },
@@ -71,6 +74,7 @@ const text: Record<Locale, Copy> = {
     edition: 'Edition of 80 · Hand numbered', choosePrint: 'Choose a print', chooseSize: 'Print size', chooseFrame: 'Frame',
     sizeLabels: ['A5 · Small', 'A3 · Standard', 'A2 · Poster'], frameLabels: ['Unframed', 'Matte black', 'Oak'],
     frameNone: 'Unframed', frameBlack: 'Matte black aluminum', frameOak: 'White oak', add: 'Add to bag', added: 'Added to bag',
+    limitReached: `Limit of ${maxQuantity} for this print, size and frame.`,
     demoNote: 'Demonstration shop. No order is created and no payment is taken.',
     prints: [
       { title: 'Tide Line No. 1', series: 'Coast series', note: 'Blue and openness, like a bright line left by the ebb.', base: 460 },
@@ -92,6 +96,7 @@ const text: Record<Locale, Copy> = {
     edition: '80판 한정 · 수작업 번호', choosePrint: '판화 선택', chooseSize: '작품 크기', chooseFrame: '액자',
     sizeLabels: ['A5 · 작은 크기', 'A3 · 표준', 'A2 · 포스터'], frameLabels: ['액자 없음', '매트 블랙', '오크'],
     frameNone: '액자 없음', frameBlack: '매트 블랙 알루미늄', frameOak: '화이트 오크', add: '쇼핑백에 담기', added: '쇼핑백에 담았어요',
+    limitReached: `같은 작품, 크기, 액자 조합은 최대 ${maxQuantity}개까지 담을 수 있습니다.`,
     demoNote: '데모 상점입니다. 주문이 생성되거나 결제되지 않습니다.',
     prints: [
       { title: '물결선 No. 1', series: '해안 시리즈', note: '썰물이 남긴 밝은 선처럼 푸른색과 여백을 담았어요.', base: 460 },
@@ -113,6 +118,7 @@ const text: Record<Locale, Copy> = {
     edition: '80部限定 · 手書き番号', choosePrint: '版画を選ぶ', chooseSize: '作品サイズ', chooseFrame: '額装',
     sizeLabels: ['A5 · 小さめ', 'A3 · 標準', 'A2 · ポスター'], frameLabels: ['額なし', 'マットブラック', 'オーク'],
     frameNone: '額なし', frameBlack: 'マットブラックアルミ', frameOak: 'ホワイトオーク', add: 'バッグに入れる', added: 'バッグに入れました',
+    limitReached: `同じ作品・サイズ・額装の組み合わせは ${maxQuantity} 点までです。`,
     demoNote: 'デモショップです。注文は作成されず、決済も発生しません。',
     prints: [
       { title: '潮線 No. 1', series: '海岸シリーズ', note: '引き潮のあとに残る明るい線のような、青と余白。', base: 460 },
@@ -134,6 +140,7 @@ const text: Record<Locale, Copy> = {
     edition: '80 adet sınırlı · Elle numaralı', choosePrint: 'Baskı seç', chooseSize: 'Baskı boyutu', chooseFrame: 'Çerçeve',
     sizeLabels: ['A5 · Küçük', 'A3 · Standart', 'A2 · Poster'], frameLabels: ['Çerçevesiz', 'Mat siyah', 'Meşe'],
     frameNone: 'Çerçevesiz', frameBlack: 'Mat siyah alüminyum', frameOak: 'Beyaz meşe', add: 'Çantaya ekle', added: 'Çantaya eklendi',
+    limitReached: `Bu baskı, boyut ve çerçeve seçimi için en fazla ${maxQuantity} adet ekleyebilirsin.`,
     demoNote: 'Tanıtım mağazasıdır. Sipariş oluşturulmaz, ödeme alınmaz.',
     prints: [
       { title: 'Gelgit Çizgisi No. 1', series: 'Kıyı serisi', note: 'Mavi ve boşluk, gelgitin bıraktığı parlak bir çizgi gibi.', base: 460 },
@@ -181,6 +188,7 @@ export function folioHtml(locale: Locale): string {
   const initialPrice = initial.base + sizeAdd[1] + frameAdd[1]
   const payload = JSON.stringify({
     ...copy,
+    maxQuantity,
     sizeAdd,
     frameAdd,
     frameClasses,
@@ -302,6 +310,7 @@ export function folioHtml(locale: Locale): string {
     .bag-total strong { font-family: var(--display); font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
     .bag-checkout { width: 100%; margin-top: 15px; }
     .bag-note { margin-top: 9px; color: var(--muted); font-size: 10px; line-height: 1.55; }
+    .bag-note[data-limit] { color: var(--blue); font-size: 12px; font-weight: 600; }
     @media (prefers-reduced-motion: no-preference) {
       .frame { transition: background .3s ease, padding .3s ease; }
     }
@@ -417,6 +426,13 @@ export function folioHtml(locale: Locale): string {
       function priceOf(print, size, frame) {
         return data.prints[print].base + data.sizeAdd[size] + data.frameAdd[frame];
       }
+      function changeQuantity(row, delta) {
+        var next = row.qty + delta;
+        state.note = next > data.maxQuantity ? data.limitReached : data.bagHint;
+        if (next < 1 || next > data.maxQuantity) return false;
+        row.qty = next;
+        return true;
+      }
       function total() {
         return state.bag.reduce(function (sum, row) {
           return sum + (data.prints[row.print].base + data.sizeAdd[row.size] + data.frameAdd[row.frame]) * row.qty;
@@ -467,7 +483,10 @@ export function folioHtml(locale: Locale): string {
             '<button type="button" data-folio-remove="' + index + '">' + data.remove + '</button></span>';
           list.appendChild(item);
         });
-        $('#folio-bag-note').textContent = state.note;
+        $('#folio-add-status').textContent = '';
+        var note = $('#folio-bag-note');
+        note.toggleAttribute('data-limit', state.note === data.limitReached);
+        note.textContent = state.note;
       }
       function openBag(open) {
         var layer = $('[data-folio-bag]');
@@ -493,22 +512,31 @@ export function folioHtml(locale: Locale): string {
         else if (target.hasAttribute('data-folio-add')) {
           var key = state.print + ':' + state.size + ':' + state.frame;
           var found = state.bag.find(function (row) { return row.key === key; });
-          if (found) found.qty += 1;
-          else state.bag.push({ key: key, print: state.print, size: state.size, frame: state.frame, qty: 1 });
-          state.note = data.bagHint;
-          $('#folio-add-status').textContent = data.added;
+          if (!found) {
+            found = { key: key, print: state.print, size: state.size, frame: state.frame, qty: 0 };
+            state.bag.push(found);
+          }
+          var added = changeQuantity(found, 1);
           render();
+          $('#folio-add-status').textContent = added ? data.added : data.limitReached;
           window.setTimeout(function () { openBag(true); }, 230);
         } else if (target.hasAttribute('data-folio-bag-open')) openBag(true);
         else if (target.hasAttribute('data-folio-bag-close')) openBag(false);
         else if (target.dataset.folioQty !== undefined) {
           var row = state.bag[Number(target.dataset.folioQty)];
           if (row) {
-            row.qty = Math.max(1, Math.min(9, row.qty + Number(target.dataset.delta)));
+            var keepFocus = document.activeElement === target;
+            changeQuantity(row, Number(target.dataset.delta));
             render();
+            if (keepFocus) {
+              var selector = '[data-folio-qty="' + target.dataset.folioQty + '"][data-delta="' + target.dataset.delta + '"]';
+              $(selector).focus({ preventScroll: true });
+            }
           }
         } else if (target.dataset.folioRemove !== undefined) {
-          state.bag.splice(Number(target.dataset.folioRemove), 1); render();
+          state.bag.splice(Number(target.dataset.folioRemove), 1);
+          state.note = data.bagHint;
+          render();
         } else if (target.hasAttribute('data-folio-clear')) {
           state.bag = []; state.note = data.bagHint; render();
         } else if (target.hasAttribute('data-folio-checkout')) {
