@@ -193,7 +193,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
       onOpenChangeComplete={(next) => { if (!next) onClose() }}
     >
       <GlassDialogContent className="swan-sign-in" tint={0.88} blur={17} initialFocus={() => username.current}>
-        <div className="swan-sign-in-body">
+        <div className="swan-sign-in-body"><div className="swan-sign-in-content">
           <div className="swan-sign-in-heading">
             <GlassDialogTitle>{recover ? labels.reset : register ? t.createTitle : t.signInTitle}</GlassDialogTitle>
             <GlassDialogClose aria-label={t.close}>
@@ -265,7 +265,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
               onClick={switchMode}>{register ? t.login : t.create}</GlassButton>
           </div>}
           </>}
-        </div>
+        </div></div>
       </GlassDialogContent>
     </GlassDialog>
   )

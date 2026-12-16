@@ -115,7 +115,7 @@ export function publication(ops, library, motion, studio, demo = false) {
     library:filterIndex(library, '21st-'), motion:filterIndex(motion, 'ms-'),
     settings() {
       revision()
-      return {...ops.config(), revision:version, hidden:builtinIds, demo:!!demo}
+      return {...ops.config(), revision:version, hidden:builtinIds, demo:demo === true}
     },
     hiddenPath(path) {
       const id = routes.get(plainPath(path))

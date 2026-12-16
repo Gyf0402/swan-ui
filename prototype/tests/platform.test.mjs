@@ -74,6 +74,15 @@ async function fixture(t, demo=true) {
   return {guest:client(),creator,admin,signup,client,publish,restart,certify,folder,dbFile,opsFile,stop}
 }
 
+test('登录弹窗复用的公开设置仅在演示部署中显示体验入口',async t=>{
+  for (const demo of [false, true]) {
+    const {guest}=await fixture(t,demo)
+    const settings=await guest('/api/publication')
+    assert.equal(settings.demo,demo)
+    assert.equal(settings.demo,(await guest('/api/policy')).demo)
+  }
+})
+
 test('真实服务隔离演示支付和测试码。邮件授权码加密保存，不返回到站长界面',async t=>{
   assert.throws(()=>createSwanServer({demo:true,database:':memory:',publicOrigin:'https://swan.example.org',cookieName:'swan_demo'}))
   const {guest,admin,creator,restart}=await fixture(t,false)
