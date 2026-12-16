@@ -4,8 +4,8 @@ import { Scanner } from '@tailwindcss/oxide'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { posix, join, dirname, resolve, sep } from 'node:path'
-import { createHash } from 'node:crypto'
-import { creatorModule } from './preview-registry.mjs'
+import { snapshotReader } from './compile-snapshot.mjs'
+export { previewCache } from './compile-snapshot.mjs'
 import { adapter, adaptSource } from './preview-adapter.mjs'
 import { previewContext } from './preview-adapter-context.mjs'
 
@@ -142,7 +142,12 @@ function iconImports(source, paths) {
   })
 }
 const keyOf = path => path.replace(/\\/g,'/').replace(/^(?:\.\/)?(?:src\/)?/,'').replace(/\.[cm]?[jt]sx?$/i,'')
-function virtualFiles(item, registry) {
+function virtualFiles(item, lookup) {
+  const aliases=new Map()
+  function alias(path){
+    if(!aliases.has(path))aliases.set(path,lookup('alias',path))
+    return aliases.get(path)
+  }
   const files = new Map(), documents = new Map(), css = [], typeScripts = new Set()
   for (const file of item.files) {
     if (/\.css$/i.test(file.path)) css.push(file.content.replace(/@import\s+['"](?:tailwindcss|tw-animate-css|@heroui\/styles)['"]\s*;/g,''))
@@ -155,7 +160,7 @@ function virtualFiles(item, registry) {
   const entry = keys.find(k => k==='video/'+slug+'/'+slug) ?? keys.find(k => posix.basename(k)===slug) ??
     keys.find(k => /\/(?:demo|example|index)$/i.test(k)) ?? keys.find(k => /export default/.test(files.get(k))) ?? keys[0]
   if (!entry) throw Error('source')
-  function locate(path,importer) {
+  async function locate(path,importer) {
     const id = keyOf(path.startsWith('.') ? posix.join(posix.dirname(importer),path) : path.replace(/^@\//,''))
     for (const candidate of [id,id+'/index','components/ui/'+posix.basename(id)]) {
       if ((files.has(candidate)||documents.has(candidate)) && candidate!==importer) return candidate
@@ -179,7 +184,7 @@ function virtualFiles(item, registry) {
       files.set(id,adapter(item,path,util) || util)
       return id
     }
-    const bridge=adapter(item,path,path==='@/components/ui/stepper'?registry.get(path):undefined)
+    const bridge=adapter(item,path,path==='@/components/ui/stepper'?await alias(path):undefined)
     if (bridge) {
       files.set(id,bridge)
       return id
@@ -189,25 +194,25 @@ function virtualFiles(item, registry) {
        !/^(?:\s*\/\/[^\n]*\n)*\s*export\s*\{\s*\};?\s*$/.test(files.get(sibling[0]))) return sibling[0]
     // This entry ships the Button itself but omits its variant helper.
     // Use the same library's buttonVariants with the corresponding primary variant.
-    if (item.author==='senommu' && path==='./button-variants' && registry.has('@/components/ui/button')) {
-      files.set('shared/button',registry.get('@/components/ui/button'))
+    if (item.author==='senommu' && path==='./button-variants' && await alias('@/components/ui/button')) {
+      files.set('shared/button',await alias('@/components/ui/button'))
       files.set(id,"import {buttonVariants as styles} from '@/shared/button'; export const buttonVariants=({variant,size})=>styles({variant:variant==='primary'?'default':variant,size})")
       return id
     }
-    const creator=/^(?:@\/(?:components|hooks|demos\/ui)\/|\.{1,2}\/)/.test(path) && creatorModule(registry,item,basename)
+    const creator=/^(?:@\/(?:components|hooks|demos\/ui)\/|\.{1,2}\/)/.test(path) && await lookup('creator',basename)
     if(item.author==='m.umairwaheedansari' && path==='@/components/ui/globe' &&
-        registry.get(path)?.includes('export function Globe(')){
-      files.set(id,registry.get(path)+'\nexport default Globe')
+        (await alias(path))?.includes('export function Globe(')){
+      files.set(id,await alias(path)+'\nexport default Globe')
       return id
     }
-    const source = creator || compat.get(path) || compat.get(dep) || registry.get(dep) ||
-      (/^@\/hooks\/(?:use-pagination|use-auto-resize-textarea)$/.test(path) && registry.get('@/components/ui/'+basename)) ||
-      (item.author==='cnippet-dev' && /^@\/demos\/ui\/(?:button|tabs|badge|marquee)$/.test(path) && registry.get('@/components/ui/'+basename)) ||
-      (item.author==='sean0205' && path==='@/components/ui/badge-2' && registry.get('@/components/ui/badge')) ||
-      (item.author==='sean0205' && path==='@/components/ui/button-1' && registry.get('@/components/ui/button')) ||
-      (item.author==='theorcdev' && path==='@/components/ui/8bit-avatar' && registry.get('@/components/ui/avatar')) ||
-      (path.startsWith('@/components/') && registry.get('@/components/ui/'+basename)) ||
-      (path.startsWith('@/registry/default/motion/') && registry.get('@/components/ui/'+basename))
+    const source = creator || compat.get(path) || compat.get(dep) || await alias(dep) ||
+      (/^@\/hooks\/(?:use-pagination|use-auto-resize-textarea)$/.test(path) && await alias('@/components/ui/'+basename)) ||
+      (item.author==='cnippet-dev' && /^@\/demos\/ui\/(?:button|tabs|badge|marquee)$/.test(path) && await alias('@/components/ui/'+basename)) ||
+      (item.author==='sean0205' && path==='@/components/ui/badge-2' && await alias('@/components/ui/badge')) ||
+      (item.author==='sean0205' && path==='@/components/ui/button-1' && await alias('@/components/ui/button')) ||
+      (item.author==='theorcdev' && path==='@/components/ui/8bit-avatar' && await alias('@/components/ui/avatar')) ||
+      (path.startsWith('@/components/') && await alias('@/components/ui/'+basename)) ||
+      (path.startsWith('@/registry/default/motion/') && await alias('@/components/ui/'+basename))
     if (source) {
       files.set(id,source)
       return id
@@ -217,7 +222,8 @@ function virtualFiles(item, registry) {
 }
 
 export async function bundlePreview(item, registry=new Map()) {
-  const {files,documents,css,locate,entry,typeScripts} = virtualFiles(item,registry)
+  const lookup=typeof registry==='function'?registry:snapshotReader(registry,item)
+  const {files,documents,css,locate,entry,typeScripts} = virtualFiles(item,lookup)
   const paths = new Map(), used = []
   const isAstryx = item.author==='Astryxdesign'
   const reshaped = item.author === 'reshaped'
@@ -275,7 +281,7 @@ export async function bundlePreview(item, registry=new Map()) {
         if (path.endsWith('.module.css')) return {path,namespace:'style-module'}
         if (path.endsWith('.css') || path==='tw-animate-css') return {path,namespace:'empty'}
         if (trustedDependency(path)) return api.resolve(path,{kind,resolveDir:root})
-        const local = locate(path,importer)
+        const local = await locate(path,importer)
         if (local) return {path:local,namespace:'component'}
         return {errors:[{text:'Unsupported import: '+path.slice(0,130)}]}
       })
@@ -302,40 +308,13 @@ export async function bundlePreview(item, registry=new Map()) {
   })
   const tokens = new Scanner({sources:[]}).scanFiles(used).filter(t=>t.length<=320)
   const sheet = (await compile(theme)).build(tokens)
-  if (hero) css.unshift(await (heroStyles ??= compileHeroStyles()))
+  if (hero) css.unshift(await (heroStyles ??= compileHeroStyles().catch(error=>{
+    heroStyles=undefined
+    throw error
+  })))
   if (item.dependencies?.includes('react-isokit')) css.unshift(read(require.resolve('react-isokit/styles.css')),read(require.resolve('react-isokit/themes.css')))
   if (isAstryx) for (const path of ['@astryxdesign/core/reset.css','@astryxdesign/core/astryx.css','@astryxdesign/theme-neutral/theme.css']) css.push(read(require.resolve(path)))
   const code = result.outputFiles.find(file=>file.path.endsWith('.js')).text
   const styles = [sheet,...css,...result.outputFiles.filter(file=>file.path.endsWith('.css')).map(file=>file.text),context.styles].join('\n')
   return {code,styles}
-}
-
-// Cached values are browser-only strings. Never import or execute a snapshot on the server.
-export function previewCache(registry, capacity=48) {
-  const cache = new Map()
-  let pending = 0
-  const queue = []
-  async function render(item) {
-    if(queue.length>=15)return null
-    if (pending >= 3) await new Promise(resolve=>queue.push(resolve))
-    pending++
-    try {
-      return await bundlePreview(item,registry)
-    } catch {
-      return null
-    } finally {
-      pending--
-      queue.shift()?.()
-    }
-  }
-  return item => {
-    const key = createHash('sha256').update(JSON.stringify(item)).digest('hex')
-    const cached = cache.get(key)
-    if (cached) cache.delete(key)
-    const work = cached || render(item)
-    cache.set(key,work)
-    if(!cached)void work.then(value=>{if(!value&&cache.get(key)===work)cache.delete(key)})
-    if (cache.size>capacity) cache.delete(cache.keys().next().value)
-    return work
-  }
 }

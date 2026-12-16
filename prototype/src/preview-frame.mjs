@@ -1,4 +1,4 @@
-import { previewCache } from './preview-bundle.mjs'
+import { previewCache } from './compile-snapshot.mjs'
 import { registryStyles } from './preview-styles.mjs'
 import { requiredInputs } from './preview-inputs.mjs'
 import { registry } from './preview-registry.mjs'
