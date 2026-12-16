@@ -45,14 +45,15 @@ test('同一匹配参数自动发现新增和含空格的同级文件，失败�
   assert.match(failed.stdout,/intentional-failure/)
 })
 
-test('PowerShell 的真实测试步骤遇到失败时报告 fail 并返回非零',t=>{
+test('PowerShell 的真实测试步骤分别报告成功与失败，并传递退出码',t=>{
   const available=spawnSync('pwsh',['-NoProfile','-Command','$PSVersionTable.PSVersion.ToString()'],{encoding:'utf8'})
   if(available.error?.code==='ENOENT')return t.skip('PowerShell 7 unavailable')
   assert.equal(available.status,0,available.stderr)
   const dir=mkdtempSync(join(tmpdir(),'swan-gate-step-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   mkdirSync(join(dir,'tests'))
-  writeFileSync(join(dir,'tests','failure with space.test.mjs'),"import test from 'node:test'; test('failure',()=>{throw Error('fixture')});\n")
+  const testcase=join(dir,'tests','case with space.test.mjs')
+  writeFileSync(testcase,"import test from 'node:test'; test('success',()=>{});\n")
   const invoke=source.match(/^function Invoke-GateStep \{[\s\S]*?^\}/m)?.[0]
   assert.ok(invoke)
   const quote=value=>"'"+value.replaceAll("'","''")+"'"
@@ -63,7 +64,13 @@ test('PowerShell 的真实测试步骤遇到失败时报告 fail 并返回非零
     '$result | ConvertTo-Json -Compress\nexit $result.exitCode\n')
   const env={...process.env}
   delete env.NODE_TEST_CONTEXT
-  const result=spawnSync('pwsh',['-NoProfile','-File',script],{encoding:'utf8',env})
+  const run=()=>spawnSync('pwsh',['-NoProfile','-File',script],{encoding:'utf8',env})
+  const passed=run()
+  assert.equal(passed.status,0,passed.stdout+passed.stderr)
+  assert.equal(JSON.parse(passed.stdout).status,'pass')
+  assert.equal(JSON.parse(passed.stdout).exitCode,0)
+  writeFileSync(testcase,"import test from 'node:test'; test('failure',()=>{throw Error('fixture')});\n")
+  const result=run()
   assert.equal(result.status,1,result.stdout+result.stderr)
   const summary=JSON.parse(result.stdout)
   assert.equal(summary.status,'fail')
