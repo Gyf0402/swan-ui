@@ -205,9 +205,14 @@ export function Workspace() {
       </nav>
       <div className="ws-top-right">
         {desk&&!make&&!boardToken&&<GlassButton size="sm" material="tinted" className="uc-primary ws-publish" icon={<Icon name="new"/>} onClick={()=>change('new')}>{t.newWork}</GlassButton>}
-        {desk&&<a className="ws-mini sp-bell" aria-label={c.inbox} data-swan-hint={c.inbox} href="#inbox"><Icon name="inbox"/>{desk.access.unread>0&&<span>{desk.access.unread>99?'99+':desk.access.unread}</span>}</a>}
+        {desk&&<span className="ws-bell-wrap">
+          <GlassButton asChild size="sm" className="ws-glass-icon">
+            <a aria-label={c.inbox} data-swan-hint={c.inbox} href="#inbox"><Icon name="inbox"/></a>
+          </GlassButton>
+          {desk.access.unread>0&&<span className="ws-bell-count">{desk.access.unread>99?'99+':desk.access.unread}</span>}
+        </span>}
         <GlassDropdownMenu tempo="quick">
-          <GlassDropdownMenuTrigger aria-label={ui.lang.label} data-swan-hint={ui.lang.label} className="ws-mini ws-pref-trigger">
+          <GlassDropdownMenuTrigger aria-label={ui.lang.label} data-swan-hint={ui.lang.label} className="ws-glass-icon ws-compact-hide">
             <GlobeIcon />
           </GlassDropdownMenuTrigger>
           <GlassDropdownMenuContent align="end" className="min-w-40!">
@@ -219,8 +224,10 @@ export function Workspace() {
             ))}
           </GlassDropdownMenuContent>
         </GlassDropdownMenu>
-        <TypographyMenu locale={locale} triggerClassName="ws-mini ws-pref-trigger" hint />
-        <button className="ws-mini" aria-label={t.dark} data-swan-hint={t.dark} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}><HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={18}/></button>
+        <TypographyMenu locale={locale} triggerClassName="ws-glass-icon ws-compact-hide" hint />
+        <GlassButton size="sm" className="ws-glass-icon ws-compact-hide" aria-label={t.dark} data-swan-hint={t.dark} onClick={e=>turnTheme(dark?'light':'dark',e.currentTarget)}>
+          <HugeiconsIcon icon={dark?Sun01Icon:Moon02Icon} size={17}/>
+        </GlassButton>
         {desk&&<GlassDropdownMenu tempo="quick">
           <GlassDropdownMenuTrigger aria-label={desk.user.name} className="ws-user"><Avatar name={desk.user.name} photo={desk.access.avatar}/><Icon name="down" size={13}/></GlassDropdownMenuTrigger>
           <GlassDropdownMenuContent align="end">
