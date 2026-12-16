@@ -22,7 +22,7 @@ import { words as communityWords } from '../space/words'
 import { asEntry } from '../space/model'
 import { SearchField } from './search-field'
 import { VisualFinder, useVisualFinder } from './search-image'
-import { useLocalSearch } from './search-local'
+import { adoptLocalSearch, useLocalSearch } from './search-local'
 import { searchLabels } from './search-labels'
 import { useSearchWorks, usePopularity } from './search-source'
 import { indexCreators, searchCatalog } from './search-catalog'
@@ -246,6 +246,16 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   }
   const extra = deferred && !visualActive ? (isLibrary ? flows : grid.filtered) : null
   const related = useMemo(() => extra?.slice(0,12), [extra])
+  function viewAll() {
+    // Copy only on a deliberate click. Editing the destination must leave the
+    // source history entry intact, and the phrase must never enter the route.
+    const transfer = adoptLocalSearch(isLibrary ? 'inspiration' : 'components', state)
+    if (!transfer) return
+    void navigate({
+      to:isLibrary?'/{-$locale}/inspiration':'/{-$locale}/components', params:{locale:localeParam(locale)},
+      search:{}, state:{localSearch:transfer.localSearch},
+    })
+  }
   const source = (value:string) => update({ group: value === 'all' ? undefined : value, category: undefined, preview: undefined })
   const toggleFact = (facet: DiscoveryFacet, raw: string) => {
     const values = discovery[facet] as string[]
@@ -391,9 +401,8 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
         {extra && related && related.length > 0 && <section className="sw-related">
           <h2>{isLibrary ? t.ideas : t.related}</h2>
           <EntryCards entries={related} locale={locale} />
-          {extra.length > 12 && <GlassButton size="sm" onClick={() => navigate({
-            to:isLibrary?'/{-$locale}/inspiration':'/{-$locale}/components', params:{locale:localeParam(locale)}, state,
-          })}>{isLibrary ? copy.allIdeas : t.all} ({extra.length})</GlassButton>}
+          {extra.length > 12 && <GlassButton size="sm" disabled={!searchReady||deferred!==q.trim()}
+            onClick={viewAll}>{isLibrary ? copy.allIdeas : t.all} ({extra.length})</GlassButton>}
         </section>}
       </div>
     </main>
