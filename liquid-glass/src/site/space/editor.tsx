@@ -207,10 +207,10 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
       const work=Object.fromEntries([...Object.keys(blank),'code','rights','price','included'].map(key=>[key,body[key as keyof typeof body]]))
       const result=await api<Saved>('/api/studio',{action:submit?'submit':'save',id,version:saved?.version,work,cover,coverStatus,confirmFree},account)
       if(!mounted.current||location.hash!==route)return
-      rescue.clear()
+      const clean=sequence===revision.current
+      if(clean||!id)rescue.clear()
       commit(result)
       rememberCode(form.code)
-      const clean=sequence===revision.current
       if(clean){
         mark(false);setCover(undefined);suggest(false);share(false)
       }

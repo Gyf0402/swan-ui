@@ -58,13 +58,13 @@ export function useLabDraft(account:string,keyPart:string,current:Draft,dirty:bo
     return ()=>window.clearTimeout(timer)
   },[dirty,form,cover,amount,coverStatus,locked,key])
   useEffect(()=>{
-    if(!dirty||locked)return
+    if(!dirty||locked){discard.current='';return}
     const save=()=>{persist()}
     window.addEventListener('pagehide',save)
     return ()=>{window.removeEventListener('pagehide',save);save()}
   },[dirty,locked,key])
   return {recovery,status,close:()=>offer(undefined),clear:(done=true)=>{
-    discard.current=done?key:''
+    discard.current=done&&dirty?key:''
     try{sessionStorage.removeItem(key)}catch{}
     offer(undefined);set(undefined)
   }}
