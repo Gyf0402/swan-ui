@@ -14,14 +14,15 @@ import { readZip, zipLimit } from './lab-zip'
 import type { Fields } from './model'
 import { orbit } from './lab-sample'
 import {
-  fileLimit, folderPath, primary, projectIssue, readProject, singleProject, sourceAccept,
-  sourceLimit, validEntry, validPath, writeProject, type Project, type SourceFile,
+  editorAdapter, fileLimit, folderPath, primary, projectIssue, readProject, sourceAccept,
+  sourceLimit, validEntry, validPath, type Project, type SourceFile,
 } from './lab-project'
 import './lab-editor.css'
 
 type Props={
   locale:Locale; code:string; html:boolean; sample:string
   issue?:SourceIssue; disabled:boolean; error?:string; savedCode?:string
+  revision:number; savedRevision?:number; version?:number; restored?:number
   work:Fields; update:(source:string,launch?:'run'|'project')=>void; expand?:()=>void
 }
 type Operation='add'|'remove'|'rename'|(Project&{archive?:boolean})
@@ -117,11 +118,12 @@ const CodeOverlay=memo(function CodeOverlay({field,value,path,starts,line}:{
   </>
 })
 
-export function LabEditor({code,html,sample,locale,issue,disabled,error,work,update,savedCode,expand}:Props){
+export function LabEditor({code,html,sample,locale,issue,disabled,error,work,update,savedCode,expand,revision,savedRevision,version,restored}:Props){
   const t=useMemo(()=>words(locale),[locale]),l=labWords(locale),w=writing(locale)
-  const project=useMemo(()=>!html&&readProject(code)||null,[code,html])
+  const {project:source,packed}=useMemo(()=>editorAdapter.open(code,html),[code,html])
+  const project=packed?source:null
   const files=project?.files
-  const baseline=useMemo(()=>savedCode===undefined?undefined:readProject(savedCode)??singleProject(savedCode),[savedCode])
+  const baseline=useMemo(()=>savedCode===undefined?undefined:editorAdapter.open(savedCode,false).project,[savedCode])
   const [current,choose]=useState('')
   const [message,tell]=useState('')
   const [path,name]=useState('')
@@ -167,7 +169,6 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
   // Textarea selection offsets use LF. Keep the original file for exports.
   const content=active?.content??code
   const value=useMemo(()=>content.replace(/\r\n?/g,'\n'),[content])
-  const source=useMemo(()=>project??(html?{entry:'index.html',files:[{path:'index.html',content:code}]}:singleProject(code)),[project,html,code])
   const entry=source.entry
   const transfer=useRef({project:source,work})
   useLayoutEffect(()=>{transfer.current={project:source,work}},[source,work])
@@ -212,9 +213,9 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
     select(n)
   },[issue,active,lines,files,value,starts])
   const apply=useCallback((next:Project,file=next.entry,launch?:'run')=>{
-    const reason=projectIssue(next)
-    if(reason){tell(l[reason]);return}
-    update(writeProject(next),launch??'project')
+    const result=editorAdapter.serialize(next)
+    if('error' in result){tell(l[result.error]);return}
+    update(result.code,launch??'project')
     choose(file);ask(undefined);tell('')
     if(launch){select(1);field.current?.scrollTo({top:0,left:0})}
   },[l,update])
@@ -229,10 +230,9 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
   function type(content:string){
     tell('')
     if(!project||!active){update(content);return}
-    const next={...project,files:project.files.map(f=>f===active?{...f,content}:f)}
-    const reason=projectIssue(next)
-    if(reason){tell(l[reason]);return}
-    update(writeProject(next))
+    const result=editorAdapter.serialize(editorAdapter.replace(project,active.path,content))
+    if('error' in result){tell(l[result.error]);return}
+    update(result.code)
   }
   function close(){ask(undefined);tell('')}
   function goToLine(){
@@ -374,6 +374,11 @@ export function LabEditor({code,html,sample,locale,issue,disabled,error,work,upd
             <circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3h.01"/>
           </svg>
         </button>
+      </div>
+      <div className="wl-versions" data-edit-revision={revision} data-saved-revision={savedRevision}>
+        <span>{l.current} <b>r{revision}</b></span>
+        <span>{l.lastSaved} {version===undefined?'—':<b>v{version} · r{savedRevision}</b>}</span>
+        {restored!==undefined&&<span>{l.restoredFrom} <b>v{restored}</b></span>}
       </div>
     </div>
     {over&&<div className="wl-drag" aria-hidden><Icon name="upload" size={20}/>{l.drop}</div>}

@@ -15,6 +15,8 @@ import { writing } from './writing'
 import { copyFor } from './lex'
 import { imageData } from './image'
 import { LabEditor } from './lab-editor'
+import { LabGeneration } from './lab-generation'
+import { previewFailure, previewRequestLimit } from './lab-compile'
 import { FullscreenBar, useLabFullscreen } from './lab-fullscreen'
 import { LiveFrame, type SourceIssue } from './lab-frame'
 import { labWords } from './lab-words'
@@ -137,11 +139,18 @@ export function Editor(props:Props) {
   if ((id||remix)&&!data) return <div className="ws-wait">{t.loading}</div>
   return <FormEditor {...props} seed={data}/>
 }
-function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:Props&{seed?:Initial}) {
+function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props&{seed?:Initial}) {
   const t=useMemo(()=>words(locale),[locale]),w=writing(locale)
+  const [base,replaceBase]=useState(seed)
   // Only a successful write may advance the version used by this form.
   const [saved,commit]=useState<Saved|undefined>(initialId?base:undefined)
   const [savedCode,rememberCode]=useState(initialId?base?.code:undefined)
+  // Local source revisions do not advance on metadata edits or cover captures.
+  // A save binds the server version to the source revision sent in that request.
+  const [sourceRevision,advance]=useState(base?1:0)
+  const [savedRevision,savedAt]=useState(initialId?sourceRevision:undefined)
+  const [restored,restoredFrom]=useState<number>()
+  const [conflict,resolve]=useState<'show'|'dismissed'|'confirm'>()
   const id=saved?.id
   const [theme]=useTheme()
   const [form,edit]=useState<Form>(()=>{
@@ -170,7 +179,9 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
   const [rights,accept]=useState(false)
   const [confirmFree,share]=useState(false)
   const [error,say]=useState('')
-  const [preview,draw]=useState<{code:string;html?:string;error?:string}>()
+  const [preview,draw]=useState<{revision:number;html?:string;error?:string}>()
+  const [outage,reportOutage]=useState<ReturnType<typeof previewFailure>>()
+  const [attempt,retryPreview]=useState(0)
   const [dirty,setDirty]=useState(false)
   const revision=useRef(0)
   const mark=useCallback((next:boolean)=>{
@@ -184,7 +195,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
   const [issue,locate]=useState<SourceIssue>()
   const [execution,reset]=useState({key:0,auto:true})
   const l=labWords(locale)
-  const locked=!!initialId&&base?.status==='pending'
+  const locked=!!id&&base?.id===id&&base.status==='pending'
   const rescue=useLabDraft(account,id?'work:'+id:remix?'remix:'+remix:'new',
     {form,amount,cover,coverStatus},dirty,locked)
   const origin=form.origin
@@ -206,10 +217,12 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
   },[mark])
   const changeFormat=useCallback((value:Fields['format'])=>{
     set('format',value)
+    advance(n=>n+1);restoredFrom(undefined)
     reset(last=>({key:last.key+1,auto:true}))
   },[set])
   const update=useCallback((code:string,launch?:'run'|'project')=>{
     mark(true);say('');locate(undefined)
+    advance(n=>n+1);restoredFrom(undefined)
     if(launch==='run')reset(last=>({key:last.key+1,auto:true}))
     edit(prev=>({...prev,code,format:launch?'code':prev.format}))
   },[mark])
@@ -217,6 +230,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
   const requestSave=useCallback(()=>formRef.current?.requestSubmit(),[])
   function restoreCode(item:Revision){
     edit(prev=>({...prev,code:item.code,format:item.format}))
+    advance(n=>n+1);restoredFrom(item.version)
     mark(true);accept(false);share(false);autoSet(false);historySet(false);say('');locate(undefined)
     reset(last=>({...last,key:last.key+1}))
   }
@@ -224,6 +238,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
     const cached=rescue.recovery
     if(cached){
       edit(cached.form);setCover(cached.cover);amountSet(cached.amount)
+      advance(n=>n+1)
       setCaptureCode(cached.coverStatus==='stale'?null:cached.coverStatus==='preview'?cached.form.code:undefined)
       reset(last=>({key:last.key+1,auto:true}));mark(true)
     }
@@ -235,18 +250,24 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
     window.addEventListener('beforeunload',before)
     return ()=>window.removeEventListener('beforeunload',before)
   },[dirty])
-  useEffect(()=>{
+  useLayoutEffect(()=>{
+    reportOutage(undefined)
     if(!html||!form.code.trim())return
     const controller=new AbortController()
+    let deadline:number|undefined
     const timer=window.setTimeout(()=>{
+      deadline=window.setTimeout(()=>{controller.abort();reportOutage('offline')},previewRequestLimit)
       void api<{preview:string}>('/api/studio/preview',{code:form.code},account,controller.signal).then(data=>{
-        if(!controller.signal.aborted)draw({code:form.code,html:data.preview})
+        if(!controller.signal.aborted)draw({revision:sourceRevision,html:data.preview})
       }).catch(err=>{
-        if(!controller.signal.aborted)draw({code:form.code,error:err instanceof ApiIssue&&locale==='zh'?err.message:w.failed})
-      })
+        if(controller.signal.aborted)return
+        const problem=previewFailure(err instanceof ApiIssue?err.status:undefined)
+        if(problem)reportOutage(problem)
+        else draw({revision:sourceRevision,error:err instanceof ApiIssue&&locale==='zh'?err.message:w.failed})
+      }).finally(()=>window.clearTimeout(deadline))
     },400)
-    return ()=>{window.clearTimeout(timer);controller.abort()}
-  },[form.code,html,account,locale,w.failed])
+    return ()=>{window.clearTimeout(timer);window.clearTimeout(deadline);controller.abort()}
+  },[form.code,html,account,locale,w.failed,sourceRevision,attempt])
   async function uploadImage(file?:File){
     if(!file||busy||inFlight.current)return
     setBusy(true);say('')
@@ -270,16 +291,20 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
     return ()=>window.removeEventListener('keydown',key)
   },[locked,busy])
   useEffect(()=>{
-    if(!autoSave||locked||manualOnly||!dirty||busy||saving||error||history||leaving||rescue.recovery)return
+    if(!autoSave||conflict||locked||manualOnly||!dirty||busy||saving||error||history||leaving||rescue.recovery)return
     const timer=window.setTimeout(()=>{
       if(!document.querySelector('dialog[open]'))formRef.current?.requestSubmit()
     },3000)
     return ()=>window.clearTimeout(timer)
-  },[autoSave,locked,manualOnly,dirty,busy,saving,error,history,leaving,rescue.recovery,form,amount,cover])
+  },[autoSave,conflict,locked,manualOnly,dirty,busy,saving,error,history,leaving,rescue.recovery,form,amount,cover])
   async function save(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
+    return persist((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value'))
+  }
+  async function persist(action?:string|null){
     if (busy||locked||inFlight.current)return
-    const action=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
+    const copy=action==='copy'
+    if(conflict&&!copy){resolve('show');return}
     const submit=action==='submit',exit=submit||action==='exit'
     if(action==='exit'&&!dirty&&saved){finish();return}
     if (submit&&!formRef.current?.reportValidity())return
@@ -288,29 +313,70 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
     const sequence=revision.current
     const route=location.hash
     inFlight.current=true
-    setBusy(exit);savingSet(true);say('')
+    setBusy(exit||copy);savingSet(true);say('')
     try{
       const body={...form,price,included:!!price&&!!form.included,source:price?'':form.source,format:found?'link':form.format,license:found||price?'reference':form.license,ai:!price&&form.license!=='reference'&&!found&&form.ai,rights:submit&&rights}
       const work=Object.fromEntries([...Object.keys(blank),'code','rights','price','included'].map(key=>[key,body[key as keyof typeof body]]))
-      const result=await api<Saved>('/api/studio',{action:submit?'submit':'save',id,version:saved?.version,work,cover,coverStatus,confirmFree},account)
+      const target=copy?{}:{id,version:saved?.version}
+      const result=await api<Saved>('/api/studio',{action:submit?'submit':'save',...target,work,cover,coverStatus,confirmFree},account)
       if(!mounted.current||location.hash!==route)return
       const clean=sequence===revision.current
       rescue.saved(result.id,clean)
       commit(result)
-      rememberCode(form.code)
+      rememberCode(form.code);savedAt(sourceRevision)
+      if(copy){
+        replaceBase(undefined);resolve(undefined);accept(false);share(false)
+        if(cover===undefined)setCaptureCode(undefined)
+      }
       if(clean){
-        mark(false);setCover(undefined);suggest(false);share(false)
+        mark(false);setCover(undefined);suggest(false);share(false);restoredFrom(undefined)
       }
       if(exit&&clean){finish();return}
-      if(!id)window.history.replaceState(window.history.state,'','#edit='+result.id)
+      if(!id||copy)window.history.replaceState(window.history.state,'','#edit='+result.id)
     }catch(err){
-      if(err instanceof ApiIssue&&err.status===409)autoSet(false)
-      say(err instanceof ApiIssue?(err.status===409?w.conflict:locale==='zh'?err.message:w.required):t.failed)
+      if(!mounted.current||location.hash!==route)return
+      if(!copy&&id&&err instanceof ApiIssue&&err.status===409){
+        autoSet(false);resolve('show')
+      }else say(copy?w.failedCopy:err instanceof ApiIssue?(locale==='zh'?err.message:w.required):t.failed)
     }finally{inFlight.current=false;setBusy(false);savingSet(false)}
+  }
+  // Only discard the local rescue copy after an explicit confirmation AND a
+  // successful fetch. A failed reload must leave both editors recoverable.
+  async function reloadLatest(){
+    if(!id||busy||inFlight.current||conflict!=='confirm')return
+    const route=location.hash
+    inFlight.current=true;setBusy(true);say('')
+    try{
+      const next=await api<Initial>('/api/studio?item='+encodeURIComponent(id))
+      if(!mounted.current||location.hash!==route)return
+      if(next.id!==id||!Number.isSafeInteger(next.version)||typeof next.code!=='string')throw Error()
+      rescue.clear();resolve(undefined);replaceBase(next);commit(next)
+      rememberCode(next.code);edit({...next,code:next.code})
+      advance(n=>n+1);savedAt(sourceRevision+1);restoredFrom(undefined)
+      amountSet(next.price?String(next.price/100):'');setCover(undefined);suggest(false)
+      setCaptureCode(next.coverStatus==='preview'?next.code:next.coverStatus==='stale'?null:undefined)
+      mark(false);accept(false);share(false);locate(undefined);draw(undefined)
+      reset(last=>({key:last.key+1,auto:true}))
+    }catch{say(t.failed)}
+    finally{inFlight.current=false;setBusy(false)}
+  }
+  const generationDisabled=!!(dirty||busy||saving||locked||conflict||!id||!form.code.trim()||form.format!=='code'||rescue.recovery)
+  function beginApply(){
+    if(generationDisabled||inFlight.current||!mounted.current)return false
+    inFlight.current=true;setBusy(true)
+    return true
+  }
+  function applyGenerated(result:Saved,code:string){
+    if(!mounted.current||result.id!==id||!saved||result.version<=saved.version)return
+    commit(result);rememberCode(code);edit(prev=>({...prev,code}))
+    advance(n=>n+1);savedAt(sourceRevision+1);restoredFrom(undefined)
+    reset(last=>({key:last.key+1,auto:false}))
+    accept(false);share(false);locate(undefined);say('');autoSet(false)
   }
   // Keep the last server-generated frame visible during the debounce. Only
   // the exact current revision is eligible for capture or an error message.
-  const previewPending=html&&!!form.code.trim()&&preview?.code!==form.code
+  const stalePreview=html&&!!form.code.trim()&&preview?.revision!==sourceRevision
+  const previewPending=stalePreview&&!outage
   const stage=!html?(art?<img className="uc-art" alt={form.title} src={art}/>:null):
     form.code.trim()&&preview?.html?<PassivePreview title={t.preview} html={preview.html}/>:null
   const sourceField=!price&&<label>{w.external}{!isLink&&origin==='original'?' · '+w.optional:''}
@@ -335,7 +401,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
       </div>
       <h1 className="font-display">{locked?t.pending:id?t.edit:remix?w.remixAction:t.newWork}</h1>
       {!locked&&<div className="wl-saves">
-        <div className="we-switch"><Switch theme={theme} disabled={busy} checked={autoSave} label={l.autoSave}
+        <div className="we-switch"><Switch theme={theme} disabled={busy||!!conflict} checked={autoSave} label={l.autoSave}
           onChange={v=>{autoSet(v);if(v)say('')}}/></div>
         {saved&&!isLink&&<GlassButton size="sm" material="tinted" className="bg-surface text-foreground" disabled={busy||saving} onClick={()=>historySet(true)}>
           <Icon name="recent" size={16}/>{l.history}
@@ -374,26 +440,46 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
       <div ref={screen.ref} className="we-workspace sn-panel" data-link={isLink||undefined} data-fullscreen={screen.view}
         role={screen.view?'dialog':undefined} aria-modal={screen.view?true:undefined} aria-label={screen.view?l.editor:undefined}>
         {screen.view&&<FullscreenBar locale={locale} view={screen.view} change={screen.change} title={form.title}
-          status={saveStatus} error={error} disabled={busy||saving} save={requestSave}/>}
+          status={saveStatus} error={conflict?w.saveConflict:error} disabled={busy||saving} save={requestSave}/>}
+        {(conflict==='show'||conflict==='confirm')&&<Dialog title={w.saveConflict} onClose={()=>{if(!busy)resolve('dismissed')}}>
+          <p>{conflict==='confirm'?w.discard:w.conflictHelp}</p>
+          {conflict==='show'&&saved?.picture&&cover===undefined&&<p>{w.copyCover}</p>}
+          {error&&<p role="alert" className="uc-error">{error}</p>}
+          <footer className="we-conflict">
+            {conflict==='confirm'?<>
+              <GlassButton type="button" size="sm" material="tinted" className="bg-surface text-foreground" disabled={busy} onClick={()=>resolve('show')}>{t.cancel}</GlassButton>
+              <GlassButton type="button" size="sm" material="tinted" className="bg-surface text-foreground" disabled={busy} onClick={reloadLatest}>{w.replaceLocal}</GlassButton>
+            </>:<>
+              <GlassButton type="button" size="sm" material="tinted" className="bg-surface text-foreground" disabled={busy} onClick={()=>resolve('dismissed')}>{w.keepEditing}</GlassButton>
+              <GlassButton type="button" size="sm" material="tinted" className="bg-surface text-foreground" disabled={busy} onClick={()=>{say('');resolve('confirm')}}>{w.reload}</GlassButton>
+              <GlassButton type="button" size="sm" className="uc-primary" material="tinted" disabled={busy} onClick={()=>void persist('copy')}>{w.copyDraft}</GlassButton>
+            </>}
+          </footer>
+        </Dialog>}
         <fieldset disabled={busy||locked}>
           {isLink?<div className="we-link">{sourceField}<small>{w.linkHelp}</small></div>:
             <LabEditor locale={locale} html={html} sample={example} code={form.code} savedCode={savedCode} work={{...form,price}} disabled={busy||locked}
+              revision={sourceRevision} savedRevision={savedRevision} version={saved?.version} restored={restored}
               expand={locked?undefined:screen.toggle}
-              error={html&&preview?.code===form.code?preview.error:undefined} update={update} issue={issue}/>}
+              error={html&&preview?.revision===sourceRevision?preview.error:undefined} update={update} issue={issue}/>}
         </fieldset>
         <aside aria-label={t.preview}>
           {live?<LiveFrame key={execution.key} locale={locale} title={form.title||t.preview} code={form.code} start={execution.auto}
-            account={account} cover={art} disabled={busy} propose={propose}
+            account={account} cover={art} disabled={busy} propose={propose} revision={sourceRevision}
             locate={locked?undefined:failure=>{if(screen.view==='preview')screen.change('code');locate(failure)}}
             onRun={runChanged} capture={locked?undefined:useCover}/>:
           <>
             <div className="wl-toolbar">
-              <h2><Icon name="albums" size={16}/>{t.preview}</h2>
-              {previewPending&&preview?.html&&<small role="status">{t.loading}</small>}
-              {!locked&&html&&preview?.code===form.code&&preview.html&&<PassiveCover locale={locale} html={preview.html}
+              <h2><Icon name="albums" size={16}/>{t.preview}{html&&!!form.code.trim()&&' r'+sourceRevision}</h2>
+              {previewPending&&preview?.html&&<small className="wl-older" role="status">{l.olderPreview} r{preview.revision} · {t.loading}</small>}
+              {!locked&&html&&!outage&&preview?.revision===sourceRevision&&preview.html&&<PassiveCover locale={locale} html={preview.html}
                 propose={propose} disabled={busy} capture={useCover}/>}
             </div>
-            <div className="we-stage" aria-busy={previewPending}>{locked&&base?<WorkPreview tile privateView work={base} locale={locale}/>:stage||<div className="we-placeholder">
+            <div className="we-stage" aria-busy={previewPending}>{locked&&base?<WorkPreview tile privateView work={base} locale={locale}/>:
+              html&&outage?<div className="wl-diagnostic" role="alert">
+                <b>{l[outage]}</b><p>{l.canEdit}</p>
+                <GlassButton type="button" size="sm" material="tinted" className="bg-muted" disabled={busy} onClick={()=>retryPreview(n=>n+1)}>{l.retryPreview}</GlassButton>
+              </div>:stage||<div className="we-placeholder">
               {isLink?<GlassButton material="tinted" className="bg-surface text-foreground" disabled={busy||saving} onClick={()=>upload.current?.click()}>
                 <Icon name="upload" size={16}/>{w.upload}
               </GlassButton>:<><Icon name="works" size={26}/>
@@ -403,6 +489,8 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
           </>}
         </aside>
       </div>
+      {!isLink&&!locked&&<LabGeneration locale={locale} account={account} disabled={generationDisabled} id={id} version={saved?.version}
+        beginApply={beginApply} endApply={()=>{inFlight.current=false;setBusy(false)}} onSaved={applyGenerated}/>}
       {!isLink&&<div className="we-guide">
         <small><Icon name="security" size={15}/>{l.trust}</small>
         <details className="wl-shortcuts swan-disclosure">
@@ -458,7 +546,8 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed:base}:
         </section>
       </fieldset>
       {!locked&&<footer className="we-footer">
-        {error?<p role="alert" className="uc-error">{error}</p>:dirty&&rescue.status&&<small role="status" className="wl-cache" data-status={rescue.status}>{l[rescue.status]}</small>}
+        {conflict?<GlassButton type="button" size="sm" disabled={busy} className="we-resolve bg-surface" onClick={()=>resolve('show')}>{w.saveConflict}</GlassButton>:
+          error?<p role="alert" className="uc-error">{error}</p>:dirty&&rescue.status&&<small role="status" className="wl-cache" data-status={rescue.status}>{l[rescue.status]}</small>}
         <EditorButtons locale={locale} disabled={busy||saving}/>
       </footer>}
     </form>
