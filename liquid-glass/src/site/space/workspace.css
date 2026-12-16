@@ -26,6 +26,9 @@
 .ws-mini{width:32px;height:32px;background:transparent;border-radius:50%;color:var(--ws-text)}
 .ws-mini:hover{color:var(--foreground);background:var(--muted)}
 .ws-top .ws-mini{width:36px;height:36px}
+.ws-top .ws-pref-trigger{padding:0;border-color:transparent;background:transparent;color:var(--ws-text)}
+.ws-top .ws-pref-trigger:hover{color:var(--foreground);background:var(--muted)}
+.ws-top .ws-pref-trigger svg{width:17px;height:17px}
 .ws-top .sp-bell{position:relative}
 .ws-top .sp-bell span{position:absolute;top:0;right:-2px;background:var(--foreground);color:var(--background);font-size:10px;font-weight:600;line-height:16px;min-width:16px;text-align:center;padding-inline:4px;border-radius:999px;box-shadow:0 0 0 2px var(--background)}
 .ws-wait,.ws-gate{min-height:70dvh;display:grid;place-items:center;color:var(--ws-text)}
@@ -121,7 +124,7 @@
 }
 @media(max-width:590px){
  .ws-tiles{grid-template-columns:minmax(0,1fr)}
- .ws-top-right:has(.ws-user)>button.ws-mini{display:none}
+ .ws-top-right:has(.ws-user)>:is(button.ws-mini,.ws-pref-trigger){display:none}
  .ws-main{padding-block:22px 64px}
  .ws-tabs{justify-content:space-between;gap:16px}
  .ws-tabs a{font-size:var(--text-ui)}

@@ -26,6 +26,7 @@ import { communityName } from './space/model'
 import { UI, inspirationLabel, sitesLabel } from './ui'
 
 import { AccountButton } from './account'
+import { CheckIcon, GlobeIcon, TypographyMenu, TypographyPanel } from './typography-menu'
 import { GlassButton } from '@/components/liquid-glass'
 import {
   GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger,
@@ -54,15 +55,13 @@ function LanguageMenu({ locale }: { locale: Locale }) {
   return (
     <GlassDropdownMenu tempo="quick">
       <GlassDropdownMenuTrigger aria-label={t.label} title={t.label} className="size-8! p-0!">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
-          <circle cx="12" cy="12" r="9.6" /><ellipse cx="12" cy="12" rx="4.4" ry="9.6" /><path d="M2.4 12h19.2" />
-        </svg>
+        <GlobeIcon />
       </GlassDropdownMenuTrigger>
       <GlassDropdownMenuContent align="end" className="min-w-40!">
         {LOCALES.map(l => (
           <GlassDropdownMenuItem key={l} onSelect={() => switchTo(l)} className="justify-between text-body-sm">
             <span lang={l}>{t[l]}</span>
-            {l === locale && <svg aria-hidden viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m3 10 5 5 9-10" /></svg>}
+            {l === locale && <CheckIcon />}
           </GlassDropdownMenuItem>
         ))}
       </GlassDropdownMenuContent>
@@ -380,6 +379,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
                 </p>
               ))}
             </div>
+            <TypographyPanel locale={locale} />
           </nav>
         </div>
       </SheetContent>
@@ -428,6 +428,9 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 max-[375px]:gap-0 sm:gap-2">
           <LanguageMenu locale={locale} />
+          <div className="flex max-[375px]:hidden">
+            <TypographyMenu locale={locale} />
+          </div>
           <div className="flex max-[336px]:hidden">
             <ThemeToggle locale={locale} />
           </div>

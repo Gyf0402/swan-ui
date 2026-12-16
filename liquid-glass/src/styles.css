@@ -11,13 +11,38 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /* Match the density of the original display face while using the reader's CJK fonts. */
-html:lang(zh) { --local-font: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', sans-serif; }
-html:lang(ko) { --local-font: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; word-break: keep-all; }
-html:lang(ja) { --local-font: 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif; }
+html:lang(zh) {
+  --local-font: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', sans-serif;
+  --local-serif: 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', 'STSong', 'SimSun', serif;
+}
+html:lang(ko) {
+  --local-font: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  --local-serif: 'AppleMyungjo', 'Noto Serif KR', 'Batang', serif;
+  word-break: keep-all;
+}
+html:lang(ja) {
+  --local-font: 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif;
+  --local-serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+}
 html:is(:lang(zh), :lang(ja), :lang(ko)) {
   --font-sans: 'Geist', var(--local-font);
   --font-display: 'Cal Sans', 'Geist', var(--local-font);
 }
+/* User-chosen typography preferences (set before paint by site/head-script.ts). */
+html[data-font='system'] {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', var(--local-font, sans-serif);
+  --font-display: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', var(--local-font, sans-serif);
+}
+html[data-font='serif'] {
+  --font-sans: ui-serif, Georgia, Cambria, 'Times New Roman', var(--local-serif, serif);
+  --font-display: ui-serif, Georgia, Cambria, 'Times New Roman', var(--local-serif, serif);
+}
+html[data-font='mono'] {
+  --font-sans: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, var(--local-font, monospace);
+  --font-display: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, var(--local-font, monospace);
+}
+html[data-font-size='compact'] { font-size: 93.75%; }
+html[data-font-size='comfortable'] { font-size: 106.25%; }
 html:is(:lang(zh), :lang(ja), :lang(ko)) .font-display {
   font-weight: 650;
   line-height: 1.2;
