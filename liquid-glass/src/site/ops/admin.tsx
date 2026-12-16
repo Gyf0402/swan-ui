@@ -11,7 +11,7 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { SwanArtwork } from '../swan/Artwork'
 import { turnTheme, useTheme, warmTheme } from '../theme'
-import { createAdminSessionGuard, request } from './api'
+import { createAdminSessionGuard, opsFetch, readOpsResponse, request } from './api'
 import { Analytics } from './analytics'
 import { SitePreview } from './preview'
 import { Invitations } from './invitations'
@@ -98,13 +98,11 @@ const queryPage = () => {
 
 type Session = {user:User|null}
 async function post(path:string, body:object, account?:string):Promise<Session> {
-  const response = await fetch(path, {
+  const response = await opsFetch(path, {
     method:'POST', mode:'same-origin', redirect:'error',
     headers:{'Content-Type':'application/json', ...(account?{'X-Swan-Account':account}:{})}, body:JSON.stringify(body),
   })
-  const result = await response.json()
-  if (!response.ok) throw new Error(result.error || '请稍后重试')
-  return result
+  return readOpsResponse<Session>(response, '请稍后重试')
 }
 function Brand() {
   return <a className="ops-brand" href="/" data-swan-hint="访问天鹅 UI"><img src="/swan.svg" alt="" width="30" height="30" />天鹅 UI</a>
