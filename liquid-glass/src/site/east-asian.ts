@@ -32,6 +32,7 @@ export function interfaceCopy(locale: 'zh' | 'ko' | 'ja') {
     theme: { label: t('切换主题', '테마 전환', 'テーマを切り替え'), light: t('浅色', '라이트', 'ライト'), dark: t('深色', '다크', 'ダーク') },
     code: {
       copy: t('复制', '복사', 'コピー'), copied: t('已复制', '복사됨', 'コピーしました'),
+      copyFailed: t('复制失败', '복사 실패', 'コピーに失敗しました'),
       preview: t('预览', '미리보기', 'プレビュー'), code: t('代码', '코드', 'コード'),
       packageManager: t('包管理器', '패키지 관리자', 'パッケージマネージャー'), example: t('示例', '예제', '使用例'),
     },
