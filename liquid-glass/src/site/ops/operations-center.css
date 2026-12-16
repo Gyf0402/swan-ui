@@ -16,7 +16,7 @@
   border:1px solid var(--ops-border);
   border-radius:var(--ops-radius);
 }
-.oc-strip a {gap:7px;min-height:34px}
+.oc-strip a,.oc-strip-item {gap:7px;min-height:34px;display:inline-flex;align-items:center}
 .oc-strip>a:first-child {color:var(--ops-ink);font-size:14px;font-weight:590}
 .oc-strip>a:first-child svg:last-child {color:var(--ops-muted)}
 .oc-strip strong {font-size:18px;letter-spacing:-.025em}
@@ -24,7 +24,7 @@
 .oc-strip>div b {font-size:14px;color:var(--ops-ink);font-weight:580}
 .oc-strip>a:last-child {margin-left:auto;color:var(--ops-ink);font-weight:550}
 .oc-strip small,.oc-job small,.oc-leading p b {font-size:12px;font-weight:560;color:var(--kind-fixed)}
-.oc-strip a:hover,.oc-strip>a:hover,.oc-jump:hover span,.oc-job:hover b,.oc-check-link:hover b {color:var(--ops-accent)}
+.oc-strip a:hover,.oc-strip>a:hover,a.oc-jump:hover span,a.oc-job:hover b,.oc-check-link:hover b {color:var(--ops-accent)}
 
 /* Daily work and launch readiness use the same headline and metric rhythm. */
 .oc-daily,.oc-checks,.oc-split,.oc-review {
@@ -108,7 +108,9 @@
 .oc-job>svg,.oc-jump>svg,.oc-check-link>svg,.oc-job[data-empty] {color:var(--ops-muted);flex:none}
 .oc-panel footer {padding-block:15px;font-size:12px}
 .oc-jump {min-height:41px;gap:10px}
-.oc-jump:hover b {color:var(--ops-accent)}
+a.oc-jump:hover b {color:var(--ops-accent)}
+.oc-job[data-locked],.oc-jump[data-locked],.oc-strip-item[data-locked] {color:var(--ops-muted);cursor:default}
+.oc-access-tag {font-size:11px;color:var(--ops-muted);padding:2px 7px;border:1px solid var(--ops-border);border-radius:999px;flex:none}
 .oc-warning {display:block;margin-top:8px;color:var(--kind-fixed);font-size:13px}
 .oc-check-link {padding-block:20px 0}
 .oc-split :is(.oc-job,.oc-jump,.oc-check-link) {border-radius:3px}

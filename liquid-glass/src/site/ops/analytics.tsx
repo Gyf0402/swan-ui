@@ -110,8 +110,8 @@ function Pages({stats,detail,active,choose}:{
   </section>
 }
 
-export const Analytics=memo(function Analytics({days,period,detail,refresh,owner}:{
-  days:string;period:(v:string)=>void; detail:boolean; refresh:number;owner:boolean
+export const Analytics=memo(function Analytics({days,period,detail,refresh,owner,permissions}:{
+  days:string;period:(v:string)=>void; detail:boolean; refresh:number;owner:boolean;permissions?:string[]
 }) {
   const [overview,set]=useState<Overview>()
   const [active,choose]=useState<string>()
@@ -150,7 +150,7 @@ export const Analytics=memo(function Analytics({days,period,detail,refresh,owner
     </div>
     {error?<div role="alert">{error} <GlassButton size="sm" onClick={()=>again(n=>n+1)}>重试</GlassButton></div>:!scope||!overview?<div role="status" className="op-placeholder">正在读取数据…</div>:
       <div className="ops-analytics" aria-busy={pending}>
-        {!detail&&<DailyStrip refresh={refresh} owner={owner}/>}
+        {!detail&&<DailyStrip refresh={refresh} owner={owner} permissions={permissions}/>}
         <div className="op-main-row">
           <Performance scope={scope} drill={!!item}/>
           {detail?<Devices totals={scope}/>:<SwanPanel {...overview} owner={owner}/>}
