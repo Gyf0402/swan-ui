@@ -46,7 +46,11 @@ export const DEFAULT_PRESETS: readonly ContrastPairPreset[] = [
 ];
 
 type ColorRole = 'foreground' | 'background';
-type CopyState = 'idle' | 'copied' | 'error';
+type CopyStatus =
+  | { readonly status: 'idle'; readonly hex: null }
+  | { readonly status: 'copied' | 'error'; readonly hex: string };
+
+const IDLE_COPY_STATUS: CopyStatus = { status: 'idle', hex: null };
 
 const HEX_PATTERN = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
@@ -158,32 +162,58 @@ export function ContrastPair({
   const [fgError, setFgError] = useState<string | null>(null);
   const [bgError, setBgError] = useState<string | null>(null);
 
-  const [copyStatus, setCopyStatus] = useState<Record<ColorRole, CopyState>>({
-    foreground: 'idle',
-    background: 'idle',
+  const [copyStatus, setCopyStatus] = useState<Record<ColorRole, CopyStatus>>({
+    foreground: IDLE_COPY_STATUS,
+    background: IDLE_COPY_STATUS,
   });
   const [announcement, setAnnouncement] = useState<string>('');
+
+  const fgDraftRef = useRef<string>(fgDraft);
+  fgDraftRef.current = fgDraft;
+  const bgDraftRef = useRef<string>(bgDraft);
+  bgDraftRef.current = bgDraft;
+
+  const activeHexRef = useRef<Record<ColorRole, string>>({
+    foreground: activeFg,
+    background: activeBg,
+  });
+  activeHexRef.current = {
+    foreground: activeFg,
+    background: activeBg,
+  };
+
+  const copySeqRef = useRef<Record<ColorRole, number>>({
+    foreground: 0,
+    background: 0,
+  });
+  const isMountedRef = useRef<boolean>(true);
 
   const copyTimersRef = useRef<Record<ColorRole, ReturnType<typeof setTimeout> | null>>({
     foreground: null,
     background: null,
   });
 
-  // 外部受控值变化时同步输入框草稿
+  // 外部受控值变化时同步输入框草稿；若草稿已对应当前色值（例如逐字输入 #123 途中）则保留用户草稿，失焦再规范化
   useEffect(() => {
-    setFgDraft(activeFg);
-    setFgError(null);
+    if (normalizeHex(fgDraftRef.current) !== activeFg) {
+      setFgDraft(activeFg);
+      setFgError(null);
+    }
   }, [activeFg]);
 
   useEffect(() => {
-    setBgDraft(activeBg);
-    setBgError(null);
+    if (normalizeHex(bgDraftRef.current) !== activeBg) {
+      setBgDraft(activeBg);
+      setBgError(null);
+    }
   }, [activeBg]);
 
-  // 卸载时清理所有计时器
+  // 卸载时标记并清理所有计时器，忽略未完成的异步回调
   useEffect(() => {
+    isMountedRef.current = true;
     const timers = copyTimersRef.current;
     return () => {
+      isMountedRef.current = false;
       if (timers.foreground) clearTimeout(timers.foreground);
       if (timers.background) clearTimeout(timers.background);
     };
@@ -237,6 +267,21 @@ export function ContrastPair({
     }
   };
 
+  const clearCopyState = (role?: ColorRole) => {
+    const roles: ColorRole[] = role ? [role] : ['foreground', 'background'];
+    for (const r of roles) {
+      copySeqRef.current[r] += 1;
+      if (copyTimersRef.current[r]) {
+        clearTimeout(copyTimersRef.current[r]!);
+        copyTimersRef.current[r] = null;
+      }
+    }
+    setCopyStatus((prev) => ({
+      foreground: roles.includes('foreground') ? IDLE_COPY_STATUS : prev.foreground,
+      background: roles.includes('background') ? IDLE_COPY_STATUS : prev.background,
+    }));
+  };
+
   const handleSwap = () => {
     const nextFg = activeBg;
     const nextBg = activeFg;
@@ -244,6 +289,7 @@ export function ContrastPair({
     setBgDraft(nextBg);
     setFgError(null);
     setBgError(null);
+    clearCopyState();
     commitColors(nextFg, nextBg);
     setAnnouncement(`已交换前景 ${nextFg} 与背景 ${nextBg}`);
   };
@@ -253,6 +299,7 @@ export function ContrastPair({
     setBgDraft(initialBg);
     setFgError(null);
     setBgError(null);
+    clearCopyState();
     commitColors(initialFg, initialBg);
     setAnnouncement(`已还原为默认配色：前景 ${initialFg}，背景 ${initialBg}`);
   };
@@ -265,6 +312,7 @@ export function ContrastPair({
     setBgDraft(nextBg);
     setFgError(null);
     setBgError(null);
+    clearCopyState();
     commitColors(nextFg, nextBg);
     setAnnouncement(`已应用预设「${preset.label}」`);
   };
@@ -272,6 +320,7 @@ export function ContrastPair({
   const handleCopy = async (role: ColorRole) => {
     const hex = role === 'foreground' ? activeFg : activeBg;
     const label = role === 'foreground' ? '前景色' : '背景色';
+    const seq = ++copySeqRef.current[role];
 
     if (copyTimersRef.current[role]) {
       clearTimeout(copyTimersRef.current[role]!);
@@ -285,14 +334,22 @@ export function ContrastPair({
         copyTextToClipboard(hex);
       }
 
-      setCopyStatus((prev) => ({ ...prev, [role]: 'copied' }));
+      if (!isMountedRef.current || copySeqRef.current[role] !== seq || activeHexRef.current[role] !== hex) {
+        return;
+      }
+
+      setCopyStatus((prev) => ({ ...prev, [role]: { status: 'copied', hex } }));
       setAnnouncement(`已复制${label} ${hex}`);
       copyTimersRef.current[role] = setTimeout(() => {
-        setCopyStatus((prev) => ({ ...prev, [role]: 'idle' }));
+        if (!isMountedRef.current || copySeqRef.current[role] !== seq) return;
+        setCopyStatus((prev) => ({ ...prev, [role]: IDLE_COPY_STATUS }));
         copyTimersRef.current[role] = null;
       }, 2200);
     } catch {
-      setCopyStatus((prev) => ({ ...prev, [role]: 'error' }));
+      if (!isMountedRef.current || copySeqRef.current[role] !== seq || activeHexRef.current[role] !== hex) {
+        return;
+      }
+      setCopyStatus((prev) => ({ ...prev, [role]: { status: 'error', hex } }));
       setAnnouncement(`复制${label} ${hex} 失败，请重试`);
     }
   };
@@ -304,6 +361,11 @@ export function ContrastPair({
   const passNormalAAA = ratio >= 7;
 
   const isDefault = activeFg === initialFg && activeBg === initialBg;
+
+  const fgCopyState =
+    copyStatus.foreground.hex === activeFg ? copyStatus.foreground.status : 'idle';
+  const bgCopyState =
+    copyStatus.background.hex === activeBg ? copyStatus.background.status : 'idle';
 
   const titleId = `${baseId}-title`;
   const fgInputId = `${baseId}-fg-input`;
@@ -341,6 +403,9 @@ export function ContrastPair({
             >
               <span aria-hidden="true">{passNormalAA ? '✓' : '×'}</span>
               <span>正文 AA</span>
+              <span className="swan-contrast-pair__sr-only">
+                {passNormalAA ? '通过' : '未通过'}
+              </span>
             </li>
             <li
               className={`swan-contrast-pair__badge ${
@@ -349,6 +414,9 @@ export function ContrastPair({
             >
               <span aria-hidden="true">{passLargeAA ? '✓' : '×'}</span>
               <span>大字 AA</span>
+              <span className="swan-contrast-pair__sr-only">
+                {passLargeAA ? '通过' : '未通过'}
+              </span>
             </li>
             <li
               className={`swan-contrast-pair__badge ${
@@ -357,6 +425,9 @@ export function ContrastPair({
             >
               <span aria-hidden="true">{passNormalAAA ? '✓' : '×'}</span>
               <span>增强 AAA</span>
+              <span className="swan-contrast-pair__sr-only">
+                {passNormalAAA ? '通过' : '未通过'}
+              </span>
             </li>
           </ul>
         </div>
@@ -399,14 +470,14 @@ export function ContrastPair({
             <button
               type="button"
               className={`swan-contrast-pair__copy-btn ${
-                copyStatus.foreground === 'error' ? 'is-error' : ''
+                fgCopyState === 'error' ? 'is-error' : ''
               }`}
               onClick={() => void handleCopy('foreground')}
               aria-label={`复制前景色 ${activeFg}`}
             >
-              {copyStatus.foreground === 'copied'
-                ? `✓ 已复制 ${activeFg}`
-                : copyStatus.foreground === 'error'
+              {fgCopyState === 'copied'
+                ? `✓ 已复制 ${copyStatus.foreground.hex}`
+                : fgCopyState === 'error'
                   ? '× 复制失败，点此重试'
                   : `复制 ${activeFg}`}
             </button>
@@ -450,14 +521,14 @@ export function ContrastPair({
             <button
               type="button"
               className={`swan-contrast-pair__copy-btn ${
-                copyStatus.background === 'error' ? 'is-error' : ''
+                bgCopyState === 'error' ? 'is-error' : ''
               }`}
               onClick={() => void handleCopy('background')}
               aria-label={`复制背景色 ${activeBg}`}
             >
-              {copyStatus.background === 'copied'
-                ? `✓ 已复制 ${activeBg}`
-                : copyStatus.background === 'error'
+              {bgCopyState === 'copied'
+                ? `✓ 已复制 ${copyStatus.background.hex}`
+                : bgCopyState === 'error'
                   ? '× 复制失败，点此重试'
                   : `复制 ${activeBg}`}
             </button>
