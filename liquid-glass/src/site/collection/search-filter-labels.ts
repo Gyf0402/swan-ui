@@ -17,6 +17,8 @@ const text = {
   remove:'移除 {name}|Remove {name}|{name} 삭제|{name}を解除|{name} kaldır',
   facts:'已声明属性|Declared facts|선언된 속성|申告属性|Bildirilen özellikler',
   results:'{n} 个结果|{n} results|결과 {n}개|{n} 件の結果|{n} sonuç',
+  relax:'移除「{name}」可看到 {n} 个结果|Remove “{name}” to see {n} results|‘{name}’ 해제하고 결과 {n}개 보기|「{name}」を解除して {n} 件の結果を見る|“{name}” kaldırıp {n} sonuç gör',
+  relaxOne:'移除「{name}」可看到 {n} 个结果|Remove “{name}” to see {n} result|‘{name}’ 해제하고 결과 {n}개 보기|「{name}」を解除して {n} 件の結果を見る|“{name}” kaldırıp {n} sonuç gör',
   experiment:'卡片视图|Card layout|카드 보기|カード表示|Kart görünümü',
   experimentNote:'仅在此浏览器生效|Only on this browser|이 브라우저에만 적용|このブラウザーのみに適用|Yalnızca bu tarayıcıda',
   variantA:'标准|Standard|기본|標準|Standart',
@@ -30,4 +32,9 @@ export type FilterLabels=Record<keyof typeof text,string>
 export function filterLabels(locale:Locale){
   const i=LOCALES.indexOf(locale)
   return Object.fromEntries(Object.entries(text).map(([key,line])=>{const parts=line.split('|');return [key,parts[i]??parts[0]]})) as FilterLabels
+}
+
+export function formatRelaxSuggestion(locale:Locale,name:string,count:number){
+  const t=filterLabels(locale)
+  return (count===1?t.relaxOne:t.relax).replace('{name}',name).replace('{n}',count.toLocaleString(locale))
 }

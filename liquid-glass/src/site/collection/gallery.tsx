@@ -25,11 +25,12 @@ import { searchLabels } from './search-labels'
 import { useSearchWorks, usePopularity } from './search-source'
 import { indexCreators, searchCatalog } from './search-catalog'
 import { DiscoveryFilterControls } from './search-advanced'
-import { filterLabels } from './search-filter-labels'
+import { filterLabels, formatRelaxSuggestion } from './search-filter-labels'
 import { useDeclaredFacts } from './search-facts'
 import {
   activeDiscoveryFilters, encodeDiscoveryFilters, factOptions, filterDiscovery,
-  parseDiscoveryFilters, sameDiscoveryFilters, availableDiscoveryFilters, type DiscoveryFacet, type FactCounts,
+  parseDiscoveryFilters, sameDiscoveryFilters, availableDiscoveryFilters, suggestFilterRelaxation,
+  type DiscoveryFacet, type FactCounts, type RelaxTarget,
 } from './search-filters'
 import { useDiscoveryDensity } from './search-preferences'
 import './collection.css'
@@ -165,11 +166,15 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     [isLibrary,advancedVisible,baseGrid.filtered,discovery,declared.loading,declared.failed,declared.facts])
   const validationReady = advancedVisible && deferred === q.trim() && !snapshot.loading && !snapshot.failed &&
     !creators.loading && !creators.failed && !declared.loading && !declared.failed
+  const usableDiscovery = useMemo(
+    () => (validationReady && advancedActive ? availableDiscoveryFilters(discovery, baseGrid.filtered, declared.facts) : discovery),
+    [validationReady, advancedActive, discovery, baseGrid.filtered, declared.facts],
+  )
+  const discoveryReady = !advancedActive || sameDiscoveryFilters(usableDiscovery, discovery)
   useEffect(() => {
-    if (!validationReady) return
-    const usable = availableDiscoveryFilters(discovery, baseGrid.filtered, declared.facts)
-    if (!sameDiscoveryFilters(usable, discovery)) update(encodeDiscoveryFilters(usable), false)
-  }, [validationReady, discovery, baseGrid.filtered, declared.facts])
+    if (!validationReady || discoveryReady) return
+    update(encodeDiscoveryFilters(usableDiscovery), false)
+  }, [validationReady, discoveryReady, usableDiscovery])
   const grid=useMemo(()=>({...baseGrid,filtered:factView.rows,quiet:baseGrid.quiet&&factView.rows.length>0}),[baseGrid,factView])
   const options=useMemo(()=>factOptions(factView.counts,discovery),[factView.counts,discovery])
   const flows=useMemo(()=>{
@@ -199,6 +204,26 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const loading=!!((isLibrary && (!hydrated||remote.loading||staleSource)) || (pending&&!cards.length))
   const partial=!!((loading&&!remote.previous)||pending||failed||partialFacts)
   const filteredView = isLibrary ? !!category||group!=='all'||preview||advancedActive : platform!=='allScenes'
+  const relaxComplete = isLibrary && hydrated && wantsLocal && !!deferred && deferred === q.trim() &&
+    !visualActive && !visual.pending && !visual.failed &&
+    !loading && !pending && !failed && !partial && !partialFacts &&
+    !snapshot.loading && !snapshot.failed &&
+    !creators.loading && !creators.failed && creators.data !== undefined &&
+    !declared.loading && !declared.failed &&
+    discoveryReady
+  const relax = useMemo(() => {
+    if (!relaxComplete || cards.length > 0) return null
+    return suggestFilterRelaxation({
+      query: deferred,
+      entries: library,
+      group,
+      category,
+      preview,
+      discovery,
+      facts: declared.facts,
+      complete: relaxComplete,
+    })
+  }, [relaxComplete, cards.length, deferred, library, group, category, preview, discovery, declared.facts])
   useSearchMeasure(q,total,hydrated && !visualActive && !pending && !failed && !loading)
   const sourceCount=(key:Filter)=>(loading&&!remote.previous ||
     (key==='all'||key==='21st')&&(snapshot.loading||snapshot.failed) ||
@@ -214,6 +239,23 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     update({ [facet]: next.length ? next.join(',') : undefined }, false)
   }
   const chipLabel = (value:string) => filterText[value as keyof typeof filterText] || value
+  const relaxName = (target: RelaxTarget) => {
+    if (target === 'effect') return discovery.effect.length === 1 ? chipLabel(discovery.effect[0]) : filterText.effect
+    if (target === 'license') return discovery.license.length === 1 ? chipLabel(discovery.license[0]) : filterText.license
+    if (target === 'stack') return discovery.stack.length === 1 ? chipLabel(discovery.stack[0]) : filterText.stack
+    if (target === 'preview') return copy.previewName
+    if (target === 'category') return category ? categories[category][locale] : t.categories
+    return groupName(group)
+  }
+  const applyRelax = (target: RelaxTarget) => {
+    if (target === 'effect') update({ effect: undefined })
+    else if (target === 'license') update({ license: undefined })
+    else if (target === 'stack') update({ stack: undefined })
+    else if (target === 'preview') update({ preview: undefined })
+    else if (target === 'category') update({ category: undefined })
+    else update({ group: undefined })
+  }
+  const relaxText = relax ? formatRelaxSuggestion(locale, relaxName(relax.target), relax.count) : null
   const chips: {key:string;label:string;remove:()=>void}[] = []
   if (!isLibrary && platform !== 'allScenes') chips.push({key:'platform',label:t[platform],remove:()=>update({platform:undefined},false)})
   if (isLibrary && group !== 'all') chips.push({key:'group',label:groupName(group),remove:()=>update({group:undefined,category:undefined,preview:undefined},false)})
@@ -338,9 +380,18 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
           </div>)}
         </div> : cards.length ? <EntryCards entries={cards} locale={locale} from={section} /> :
           failed ? null :
-          <div className="sw-none" role="status">{visualActive ? copy.visualEmpty : t.empty}<GlassButton size="sm" onClick={reset}>
-            {visualActive ? copy.visualClear : searching && filteredView ? copy.resetFilters : t.reset}
-          </GlassButton><FeedbackLink locale={locale}/></div>}
+          <div className="sw-none" role="status">
+            <p>{visualActive ? copy.visualEmpty : t.empty}</p>
+            <div className="sw-none-actions">
+              {relax && relaxText && <GlassButton size="sm" className="sw-relax-action" onClick={() => applyRelax(relax.target)}>
+                {relaxText}
+              </GlassButton>}
+              <GlassButton size="sm" onClick={reset}>
+                {visualActive ? copy.visualClear : searching && filteredView ? copy.resetFilters : t.reset}
+              </GlassButton>
+            </div>
+            <FeedbackLink locale={locale}/>
+          </div>}
         {!loading && totalPages > 1 && nav}
         {extra.length > 0 && <section className="sw-related">
           <h2>{isLibrary ? t.ideas : t.related}</h2>
