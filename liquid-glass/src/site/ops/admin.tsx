@@ -11,7 +11,7 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { SwanArtwork } from '../swan/Artwork'
 import { turnTheme, useTheme, warmTheme } from '../theme'
-import { request } from './api'
+import { createAdminSessionGuard, request } from './api'
 import { Analytics } from './analytics'
 import { SitePreview } from './preview'
 import { Invitations } from './invitations'
@@ -345,22 +345,32 @@ export function Admin() {
   const [user,enter] = useState<User|null>()
   const demo=useWalkthrough()
   const [error,fail] = useState(false)
+  const guardRef=useRef<ReturnType<typeof createAdminSessionGuard<User>>|null>(null)
+  const setSession=useCallback((next:User|null)=>{
+    if (guardRef.current) guardRef.current.set(next)
+    else { enter(next); fail(false) }
+  },[])
   useEffect(()=>{
-    let alive=true
-    const check=()=>request<Session>('/api/me').then(s=>{
-      if (alive){enter(s.user);fail(false)}
-    }).catch(()=>{if (alive) fail(true)})
-    const restored=(e:PageTransitionEvent)=>{if(e.persisted)void check()}
-    void check()
+    const guard=createAdminSessionGuard<User>(()=>request<Session>('/api/me'),enter,fail)
+    guardRef.current=guard
+    const check=()=>{void guard.check()}
+    const restored=(e:PageTransitionEvent)=>{if(e.persisted)check()}
+    check()
     window.addEventListener('swan-role-check',check)
     window.addEventListener('focus',check)
     window.addEventListener('pageshow',restored)
-    return ()=>{alive=false;window.removeEventListener('swan-role-check',check);window.removeEventListener('focus',check);window.removeEventListener('pageshow',restored)}
+    return ()=>{
+      guard.dispose()
+      if (guardRef.current===guard) guardRef.current=null
+      window.removeEventListener('swan-role-check',check)
+      window.removeEventListener('focus',check)
+      window.removeEventListener('pageshow',restored)
+    }
   },[])
   return <div className="ops-page">
     {error ? <main className="ops-gate"><section><p>暂时无法连接账号服务</p><GlassButton onClick={()=>location.reload()}>重试</GlassButton></section></main> :
       user===undefined ? <main className="ops-gate" role="status">正在核对权限…</main> :
-      user&&isStaff(user) ? <Dashboard key={user.id} user={user} demo={demo} exit={()=>enter(null)}/> :
-        <Gate user={user} enter={enter} demo={demo}/>}
+      user&&isStaff(user) ? <Dashboard key={user.id} user={user} demo={demo} exit={()=>setSession(null)}/> :
+        <Gate user={user} enter={setSession} demo={demo}/>}
   </div>
 }

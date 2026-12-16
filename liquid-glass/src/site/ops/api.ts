@@ -13,3 +13,38 @@ export async function request<T>(path:string, data?:unknown, account?:string): P
   }
   return result
 }
+
+export function createAdminSessionGuard<T>(
+  fetchSession: () => Promise<{ user: T | null }>,
+  onUser: (user: T | null) => void,
+  onFatalError: (failed: boolean) => void,
+) {
+  let seq = 0
+  let ready = false
+  let alive = true
+  return {
+    set(next: T | null) {
+      seq += 1
+      ready = true
+      onUser(next)
+      onFatalError(false)
+    },
+    async check() {
+      const id = ++seq
+      try {
+        const session = await fetchSession()
+        if (!alive || id !== seq) return
+        ready = true
+        onUser(session.user)
+        onFatalError(false)
+      } catch {
+        if (!alive || id !== seq) return
+        if (!ready) onFatalError(true)
+      }
+    },
+    dispose() {
+      alive = false
+      seq += 1
+    },
+  }
+}
