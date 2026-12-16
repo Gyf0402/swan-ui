@@ -339,7 +339,7 @@ export function folioHtml(locale: Locale): string {
           <p class="hero-copy">${copy.intro}</p>
           <span class="hero-note">${copy.edition}</span>
         </div>
-        <div class="showcase-view" aria-label="${initial.title}">
+        <div class="showcase-view" id="folio-showcase-view" aria-label="${initial.title}">
           <div class="frame" id="folio-frame" data-frame="black">
             <div class="art-stage">
               ${artSlides}
@@ -351,7 +351,7 @@ export function folioHtml(locale: Locale): string {
       <section class="studio" aria-label="${copy.choosePrint}">
         <div class="control-panel">
           <div class="print-heading">
-            <small>${copy.choosePrint} · 01 / 03</small>
+            <small id="folio-print-index">${copy.choosePrint} · 01 / 03</small>
             <h2 id="folio-print-title">${initial.title}</h2>
             <p id="folio-print-note">${initial.note}</p>
           </div>
@@ -442,6 +442,8 @@ export function folioHtml(locale: Locale): string {
           node.setAttribute('aria-hidden', String(!active));
         });
         $('#folio-frame').setAttribute('data-frame', data.frameClasses[state.frame]);
+        $('#folio-showcase-view').setAttribute('aria-label', print.title);
+        $('#folio-print-index').textContent = data.choosePrint + ' · ' + String(state.print + 1).padStart(2, '0') + ' / ' + String(data.prints.length).padStart(2, '0');
         $('#folio-print-title').textContent = print.title;
         $('#folio-print-note').textContent = print.note;
         $('#folio-size-label').textContent = data.sizeLabels[state.size];
@@ -485,6 +487,7 @@ export function folioHtml(locale: Locale): string {
         }
       }
       document.addEventListener('click', function (event) {
+        if (event.target === $('[data-folio-bag]')) { openBag(false); return; }
         var target = event.target.closest('button');
         if (!target) return;
         if (target.dataset.folioPrint !== undefined) { state.print = Number(target.dataset.folioPrint); render(); }
@@ -502,15 +505,23 @@ export function folioHtml(locale: Locale): string {
         } else if (target.hasAttribute('data-folio-bag-open')) openBag(true);
         else if (target.hasAttribute('data-folio-bag-close')) openBag(false);
         else if (target.dataset.folioQty !== undefined) {
-          var row = state.bag[Number(target.dataset.folioQty)];
+          var qtyIndex = Number(target.dataset.folioQty);
+          var qtyDelta = target.dataset.delta;
+          var row = state.bag[qtyIndex];
           if (row) {
-            row.qty = Math.max(1, Math.min(9, row.qty + Number(target.dataset.delta)));
+            row.qty = Math.max(1, Math.min(9, row.qty + Number(qtyDelta)));
             render();
+            var nextQty = $('[data-folio-qty="' + qtyIndex + '"][data-delta="' + qtyDelta + '"]');
+            if (nextQty) nextQty.focus();
           }
         } else if (target.dataset.folioRemove !== undefined) {
-          state.bag.splice(Number(target.dataset.folioRemove), 1); render();
+          var removeIndex = Number(target.dataset.folioRemove);
+          state.bag.splice(removeIndex, 1); render();
+          var nextRemove = state.bag.length ? $('[data-folio-remove="' + Math.min(removeIndex, state.bag.length - 1) + '"]') : null;
+          (nextRemove || $('[data-folio-bag-close]')).focus();
         } else if (target.hasAttribute('data-folio-clear')) {
           state.bag = []; state.note = data.bagHint; render();
+          $('[data-folio-bag-close]').focus();
         } else if (target.hasAttribute('data-folio-checkout')) {
           state.note = data.checkoutNote; render();
         }
