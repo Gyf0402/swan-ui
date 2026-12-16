@@ -153,8 +153,14 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
 
   // Keep the search work separate from pagination, the source menus and picks.
   const deferred=useDeferredValue(q.trim())
-  const catalog=useMemo(()=>searchCatalog(deferred,visible,posts,snapshot.entries),
-    [deferred,visible,posts,snapshot.entries])
+  // Only a complete, unfiltered inventory can invalidate a bookmarked facet.
+  // Keep this independent of keystrokes, source/category and picture matches.
+  const canValidate = advancedActive && !visualActive && !snapshot.loading && !snapshot.failed &&
+    creators.data !== undefined && !declared.loading && !declared.failed
+  const inventory=useMemo(()=>canValidate ? searchCatalog('',visible,posts,snapshot.entries) : undefined,
+    [canValidate,visible,posts,snapshot.entries])
+  const catalog=useMemo(()=>!deferred && inventory ? inventory : searchCatalog(deferred,visible,posts,snapshot.entries),
+    [deferred,inventory,visible,posts,snapshot.entries])
   const visualScores=visual.scores
   const {library,scenes,ideas,scores}=useMemo(()=>{
     if (!visualActive) return catalog
@@ -171,11 +177,11 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     ?filterDiscovery(baseGrid.filtered,discovery,declared.facts)
     :{rows:baseGrid.filtered,counts:emptyCounts},
     [isLibrary,advancedVisible,baseGrid.filtered,discovery,declared.loading,declared.failed,declared.facts])
-  const validationReady = searchReady && !staleSource && advancedVisible && deferred === q.trim() && !snapshot.loading && !snapshot.failed &&
-    !creators.loading && !creators.failed && !declared.loading && !declared.failed
+  const validationReady = searchReady && !staleSource && deferred === q.trim() && !!inventory
   const usableDiscovery = useMemo(
-    () => (validationReady && advancedActive ? availableDiscoveryFilters(discovery, baseGrid.filtered, declared.facts) : discovery),
-    [validationReady, advancedActive, discovery, baseGrid.filtered, declared.facts],
+    () => (inventory && snapshot.entries.every(row=>declared.facts.has(row.id))
+      ? availableDiscoveryFilters(discovery, inventory.library, declared.facts) : discovery),
+    [inventory, discovery, snapshot.entries, declared.facts],
   )
   const discoveryReady = !advancedActive || sameDiscoveryFilters(usableDiscovery, discovery)
   useEffect(() => {
