@@ -1,4 +1,18 @@
 export type StaffFeedbackAction = 'claim' | 'release' | 'accept' | 'reply' | 'resolve'
+export type FeedbackAction = StaffFeedbackAction | 'follow' | 'close'
+
+// A default selection and a return to the list both have an empty item.
+// Track navigation separately so even A → B → A supersedes an old action.
+export function createFeedbackNavigation() {
+  let version = 0
+  return {
+    invalidate() { version++ },
+    beginAction() {
+      const started = ++version
+      return () => started === version
+    },
+  }
+}
 
 export function nextStaffSelectionAfterAction(
   currentPicked: string,
