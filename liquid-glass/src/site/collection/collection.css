@@ -120,6 +120,24 @@
   transform: translate(-50%, -50%) scale(tan(atan2(100cqw, 704px)));
 }
 .sw-card[data-id=slide-to-confirm] .sw-sample { padding-inline: 54px }
+/* Small controls occupy only a fraction of the 504px stage, so fitted whole to the card they
+   read as specks. Give those cards a smaller stage of the same 1.6 ratio; the answer capture
+   tool reads this rule too, so the poster first frame and the live .sw-sample fallback share
+   the same frames. */
+.sw-gallery .sw-card { --sw-frame: 504px }
+.sw-gallery .sw-card:is([data-id=switch], [data-id=checkbox], [data-id=menu]) { --sw-frame: 264px }
+.sw-gallery .sw-card:is([data-id=dropdown-menu], [data-id=popover], [data-id=dialog], [data-id=toast]) { --sw-frame: 300px }
+.sw-gallery .sw-card[data-id=select] { --sw-frame: 336px }
+.sw-gallery .sw-card[data-id=button] { --sw-frame: 340px }
+.sw-gallery .sw-card:is([data-id=action-button], [data-id=button-group]) { --sw-frame: 352px }
+.sw-gallery .sw-card[data-id=tabs] { --sw-frame: 360px }
+.sw-gallery .sw-card:is([data-id=search], [data-id=input], [data-id=date-reel]) { --sw-frame: 400px }
+.sw-gallery .sw-card[data-id=accordion] { --sw-frame: 560px }
+.sw-gallery .sw-card:not([data-id=slide-to-confirm]) .sw-cover[data-kind=glass] .sw-sample {
+  width: var(--sw-frame);
+  height: calc(var(--sw-frame) * 0.625);
+  transform: translate(-50%, -50%) scale(tan(atan2(100cqw, var(--sw-frame))));
+}
 .sw-caption { padding: 12px 3px 0; gap: 10px }
 .sw-gallery .sw-caption { min-height: 53px }
 .sw-caption :is(h2, h3) { line-height: 1.35; font-size: 15px; font-weight: 590; letter-spacing: -.01em }
