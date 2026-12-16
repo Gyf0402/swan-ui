@@ -4,6 +4,7 @@ import { GlassButton, GlassButtonGroupItem } from '@/components/liquid-glass'
 import { LOCALE_KEY, SWAN_ORIGIN, localizedPath, type Locale } from './i18n'
 const SignIn=lazy(()=>import('./sign-in').then(({SignIn})=>({default:SignIn})))
 import { usePublication } from './publication'
+import { createAccountSessionController, type AccountProfile } from './account-session'
 
 const labels = {
   zh: ['登录', '工作台', '收藏', '已收藏', '保存失败，请重试'],
@@ -12,7 +13,7 @@ const labels = {
   ja: ['ログイン', 'マイページ', '保存', '保存済み', '保存できませんでした。再試行してください。'],
   tr: ['Giriş', 'Panelim', 'Kaydet', 'Kaydedildi', 'Kaydedilemedi. Tekrar deneyin.'],
 }
-export type Profile = { user: { name: string; id: string; role?: 'owner' | 'editor' | 'user' }; state: { saved: string[]; recent: string[] } }
+export type Profile = AccountProfile
 type Account = {
   profile: Profile | null
   enter: (continuation?: (signed: Profile) => void) => void
@@ -22,10 +23,15 @@ const Context = createContext<Account | null>(null)
 export const useAccount = () => useContext(Context)!
 
 export function SwanAccount({ locale, children }: { locale: Locale; children: ReactNode }) {
-  const [profile, setProfile] = useState<Profile | null>(null)
+  const [profile, setProfileState] = useState<Profile | null>(null)
+  const profileRef = useRef<Profile | null>(null)
   const [open, setOpen] = useState(false)
   const version = useRef(0)
   const afterSignIn = useRef<((signed: Profile)=>void) | undefined>(undefined)
+  function updateProfile(next: Profile | null) {
+    profileRef.current = next
+    setProfileState(next)
+  }
   useEffect(() => {
     if (location.protocol === 'file:') return
     async function refresh() {
@@ -39,7 +45,7 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
       const data = await fetch('/api/me', { cache: 'no-store' })
         .then(response => response.ok ? response.json() : null).catch(() => null)
       if (version.current !== request) return
-      setProfile(data?.user ? data : null)
+      updateProfile(data?.user ? data : null)
       if (show && data?.user) location.replace('/dashboard')
       else if (show) setOpen(true)
     }
@@ -54,36 +60,50 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
     }
   }, [])
 
-  function enter(continuation?: (signed:Profile)=>void) {
-    afterSignIn.current=continuation
+  function openSignInDialog(continuation?: (signed: Profile) => void) {
+    afterSignIn.current = continuation
     try { localStorage.setItem(LOCALE_KEY, locale) } catch {}
     if (location.protocol === 'file:') {
       location.assign(SWAN_ORIGIN + localizedPath('/', locale) + '?login=1')
-    } else if (profile && continuation) continuation(profile)
-    else if (profile) {
-      location.assign('/dashboard')
-    } else setOpen(true)
-  }
-
-  async function change(operation: 'visit' | 'bookmark', slug: string, signed=profile) {
-    if (!signed) return
-    const accountId = signed.user.id
-    const action=operation==='visit'?'visit':signed.state.saved.includes(slug)?'unsave':'save'
-    const response = await fetch('/api/state', {
-      method: 'PATCH', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Swan-Account': accountId },
-      body: JSON.stringify({ [action]: slug }),
-    })
-    if (response.status === 401 || response.status === 409) {
-      setProfile(null)
-      if (operation === 'bookmark') enter(data=>{void change('bookmark',slug,data).catch(()=>{})})
       return
     }
-    if (!response.ok) throw new Error('save')
-    const result: Profile = await response.json()
-    // A view and a bookmark may complete in either order.
-    const key = operation === 'visit' ? 'recent' : 'saved'
-    setProfile(current => current?.user.id === accountId
-      ? { ...current, state: { ...current.state, [key]: result.state[key] } } : current)
+    setOpen(true)
+  }
+
+  function enter(continuation?: (signed:Profile)=>void) {
+    const active = profileRef.current
+    if (location.protocol === 'file:') {
+      openSignInDialog(continuation)
+    } else if (active && continuation) {
+      afterSignIn.current = undefined
+      continuation(active)
+    } else if (active) {
+      afterSignIn.current = undefined
+      location.assign('/dashboard')
+    } else {
+      openSignInDialog(continuation)
+    }
+  }
+
+  const sessionController = createAccountSessionController({
+    getProfile: () => profileRef.current,
+    setProfile: updateProfile,
+    openSignIn: continuation => openSignInDialog(continuation),
+    async patchState(accountId, action, slug) {
+      const response = await fetch('/api/state', {
+        method: 'PATCH', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Swan-Account': accountId },
+        body: JSON.stringify({ [action]: slug }),
+      })
+      if (response.status === 401 || response.status === 409 || !response.ok) {
+        return { status: response.status, ok: response.ok }
+      }
+      const result: Profile = await response.json()
+      return { status: response.status, ok: true, profile: result }
+    },
+  })
+
+  function change(operation: 'visit' | 'bookmark', slug: string, signed?: Profile) {
+    return sessionController.change(operation, slug, signed)
   }
 
   return <Context.Provider value={{ profile, enter, change }}>
@@ -94,7 +114,7 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
         if (!follow) { location.replace('/dashboard');return }
         afterSignIn.current=undefined
         version.current++
-        setProfile(data)
+        updateProfile(data)
         setOpen(false)
         follow(data)
       }} /></Suspense>}
