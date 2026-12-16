@@ -13,6 +13,10 @@ concurrency:
   group: swan-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   collaboration:
     name: PR coordination
@@ -24,40 +28,91 @@ jobs:
       pull-requests: read
     steps:
       # Only this job reads PR metadata. Use files from the reviewed base.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+          sparse-checkout: |
+            tools
+            components
+      - &setup-node
+        id: node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
-      - run: node --test tools/pull-request.test.mjs
-      - if: github.event_name == 'pull_request'
+      - &setup-failure
+        name: Report checkout or Node.js setup failure
+        if: failure()
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## 检查环境准备失败
+
+          请查看代码检出和 Node.js 安装日志。在本地用 `git rev-parse HEAD` 核对提交，用 `node --version` 确认使用 Node.js 24。
+          EOF
+      - name: Test PR coordination rules
+        run: node --test tools/pull-request.test.mjs
+      - name: Check assigned issues and overlapping PRs
+        if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/pull-request.mjs
+      - name: Show how to check PR coordination
+        if: failure() && steps.node.outcome == 'success'
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## 协作检查失败
+
+          在仓库根目录用 Node.js 24 运行 `node --test tools/pull-request.test.mjs`，复查协作规则。
+          实际认领情况请在 GitHub 核对。请确认 PR 正文关联了早于 PR 创建、仍开放且已指派给作者的 Issue。
+          EOF
 
   contribution:
     name: Content and components
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: node tools/repo-check.mjs
-      - run: node tools/community.mjs check
-      - run: node liquid-glass/scripts/upstream.mjs verify
-      - run: node --test tools/repo-check.test.mjs tools/pull-request.test.mjs
-      - run: |
+      - *setup-node
+      - *setup-failure
+      - name: Lint GitHub Actions workflows
+        id: workflows
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 2 --max-time 30 \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive" \
+            --output "$RUNNER_TEMP/$archive"
+          printf '%s  %s\n' "$ACTIONLINT_SHA256" "$RUNNER_TEMP/$archive" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" .github/workflows/*.yml
+      - name: Check tracked files, handbook links, components and upstream
+        run: |
+          trap 'printf "## 内容与组件检查失败\n\n请先暂存改动，再在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
+          node tools/repo-check.mjs
+          node tools/community.mjs check
+          node liquid-glass/scripts/upstream.mjs verify
+          node --test tools/repo-check.test.mjs tools/pull-request.test.mjs tools/issue-claim.test.mjs
+      - name: Build and verify the release archive
+        run: |
+          trap 'printf "## 发布包检查失败\n\n请在仓库根目录用 python3 -B -X utf8 deploy/pack.py 打包，再复查失败命令。\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
           python3 -B -X utf8 deploy/pack.py
           sha256sum --check swan-ui-deploy.zip.sha256
           python3 -B -X utf8 deploy/release-gate-checks.py archive --zip swan-ui-deploy.zip --checksum swan-ui-deploy.zip.sha256
+      - name: Show how to lint workflows locally
+        if: failure() && steps.workflows.outcome == 'failure'
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## 工作流检查失败
+
+          安装 actionlint 1.7.12，在仓库根目录用 Bash 运行 `actionlint .github/workflows/*.yml`。
+          如失败发生在下载或校验阶段，请先核对发布包和 SHA-256。
+          EOF
 
   website:
     name: Site build and tests
@@ -67,20 +122,22 @@ jobs:
       CI: "true"
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 24
-          package-manager-cache: false
+      - *checkout
+      - *setup-node
+      - *setup-failure
       - name: Install locked dependencies
         run: |
+          trap 'printf "## 依赖安装失败\n\n请使用 Node.js 24，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
           npm install --global pnpm@10.8.1 --ignore-scripts --no-audit --no-fund
           pnpm --dir liquid-glass install --frozen-lockfile --ignore-scripts
           npm --prefix prototype ci --ignore-scripts --no-fund --no-audit
+      - name: Test gallery manifest and roadmap routes
+        run: |
+          trap 'printf "## 目录与路由清单检查失败\n\n安装锁定依赖后，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
+          node --test tools/pilot/gallery/*.test.mjs tools/pilot/roadmap/*.test.mjs
       - name: Compile contributor examples and run unit tests
         run: |
+          trap 'printf "## 组件编译或单元测试失败\n\n安装锁定依赖后，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
           node tools/community.mjs compile
           pnpm --dir liquid-glass exec tsc --noEmit -p ../tools/components.tsconfig.json
           node --test tools/*.test.mjs
@@ -92,6 +149,7 @@ jobs:
         env:
           SWAN_PUBLIC_ORIGIN: https://swan.example.com
         run: |
+          trap 'printf "## 站点构建或校验失败\n\n请在仓库根目录用 Bash 复查，后续校验依赖构建产物。\n\n    export SWAN_PUBLIC_ORIGIN=%s\n    %s\n" "$SWAN_PUBLIC_ORIGIN" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
           pnpm --dir liquid-glass build
           pnpm --dir liquid-glass exec tsc --noEmit
           node liquid-glass/scripts/file-build.mjs

@@ -169,6 +169,63 @@ test('allows supplementary references but rejects unverifiable closing tasks', a
   }
 })
 
+test('summary links only verified issues and covers both sides of a rename, once per module', async () => {
+  const issues = { 7: issue, 8: { ...issue, number: 8, assignees: [] }, 9: { ...issue, number: 9 } }
+  const { summary, errors } = await fixture({
+    body: 'Refs #8\nCloses #7\nRefs #9\nRefs #7', issues,
+    files: [manifest, modified('components/switch/README.md'), {
+      filename: 'liquid-glass/src/site/copy.ts', previous_filename: 'prototype/src/copy.mjs', status: 'renamed',
+    }],
+    peers: { 1: [source] },
+  })
+  assert.deepEqual(errors, [])
+  assert.match(summary, /协作检查通过/)
+  assert.match(summary, /已核验 Issue.*\[#7\]\(https:\/\/github\.com\/sample\/swan-ui\/issues\/7\).*\[#9\]/)
+  assert.equal(summary.match(/\/issues\/7\)/g).length, 1)
+  assert.doesNotMatch(summary, /\/issues\/8|内容来源/)
+  assert.equal(summary.match(/社区组件/g).length, 1)
+  assert.match(summary, /社区组件.*slug.*node tools\/community\.mjs compile/)
+  assert.match(summary, /站点前端.*窄屏.*pnpm --dir liquid-glass build/)
+  assert.match(summary, /后端与 API.*权限.*npm --prefix prototype test/)
+})
+
+test('summary suggests repository commands for the affected areas only', async () => {
+  const files = [
+    source, ...[
+      'integrations/swan-ai-cli/package.json', 'integrations/swan-ai-vscode/package.json', '.dockerignore',
+      'docs/content.md', '.github/workflows/contributions.yml', 'tools/pull-request.mjs',
+      'tools/pilot/roadmap/routes.mjs', '.gitignore',
+    ].map(modified),
+  ]
+  const { summary } = await fixture({ files })
+  assert.match(summary, /内容来源.*署名.*node tools\/community\.mjs check/)
+  assert.match(summary, /命令行工具.*npm --prefix integrations\/swan-ai-cli test/)
+  assert.match(summary, /VS Code 扩展.*npm --prefix integrations\/swan-ai-vscode test/)
+  assert.match(summary, /部署与打包.*deploy\/pack\.py/)
+  assert.match(summary, /文档与许可.*node tools\/repo-check\.mjs/)
+  assert.match(summary, /GitHub Actions.*actionlint/)
+  assert.match(summary, /协作与工具.*node --test tools\/\*\.test\.mjs/)
+  assert.match(summary, /试点工具.*node --test tools\/pilot\//)
+  assert.match(summary, /其他文件.*node tools\/repo-check\.mjs/)
+  assert.doesNotMatch(summary, /站点前端|后端与 API|社区组件/)
+})
+
+test('summary explains the automatic claim on missing, late or unassigned tasks', async () => {
+  for (const body of [null, 'Closes #21', 'Refs #7', 'Closes #7']) {
+    const { summary, errors } = await fixture({ body, issues: { 7: { ...issue, assignees: [] } } })
+    assert.ok(errors.length)
+    assert.match(summary, /协作检查未通过/)
+    assert.match(summary, /已核验 Issue.*无/)
+    assert.match(summary, /整条.*`\/claim` 或 `认领`.*自动指派.*Assignees/)
+    assert.doesNotMatch(summary, /等待维护者|\/issues\//)
+    assert.match(summary, /node tools\/community\.mjs compile/)
+  }
+  const { summary } = await fixture({ offline: true })
+  assert.match(summary, /文件列表获取失败/)
+  assert.match(summary, /Files changed.*git diff --name-status/)
+  assert.doesNotMatch(summary, /涉及模块|协作检查通过/)
+})
+
 test('unrelated or unassigned proposals cannot cover a new component', async () => {
   for (const extra of [
     { ...issue, number: 8, body: '### Slug\n\nother' }, { ...issue, number: 8, body: null },
@@ -284,15 +341,38 @@ test('limits distinct issue reads, allowing excess context but never unchecked c
 })
 
 test('limits output and never echoes raw PR or Issue Markdown, paths or API errors', async () => {
-  const raw = '\n::error::[untrusted](https://invalid.example)'
-  const files = [manifest, ...Array.from({ length: 50 }, (_, i) => modified(`docs/${i}${raw}`))]
-  const { errors, warnings } = await fixture({
-    files, body: raw + ' Refs #7', peers: { 1: files },
+  const raw = '\n::error::[untrusted](https://invalid.example) | <b>injected</b> `spoof`\r\n'
+  const files = [manifest, source, added(`components/${raw}/component.json`),
+    ...Array.from({ length: 50 }, (_, i) => modified(`docs/${i}${raw}`))]
+  const { errors, warnings, summary } = await fixture({
+    files, body: raw + 'Refs #7', peers: { 1: files },
+    metadata: { 1: { body: 'Refs #7' + raw, head: { sha: raw } } },
     issues: { 7: { ...issue, body: '### slug\n' + raw } },
   })
   const messages = [...errors, ...warnings].join('')
   assert.ok(messages.length < 1000)
   assert.doesNotMatch(messages, /untrusted|::error::|\n/)
+  assert.doesNotMatch(summary, /untrusted|::error::|injected|spoof|switch|hello\.json|路径已省略/)
+  assert.match(summary, /重复新增.*\/pull\/1\/files/)
+  assert.match(summary, /同时修改.*核对是否冲突/)
+  assert.match(summary, /同时关联任务 #7/)
+})
+
+test('summary limits conflict details without losing diagnostics or comparison links', async () => {
+  const files = [source, modified('README.md')]
+  const peers = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [i + 1, files]))
+  const { summary, errors, warnings } = await fixture({
+    files, number: 60, peers, metadata: { 1: { head: { sha: 'b'.repeat(40) } } },
+  })
+  assert.equal(errors.length, 50)
+  assert.equal(warnings.length, 50)
+  assert.equal(summary.match(/重复新增/g).length, 4)
+  assert.equal(summary.match(/同时修改/g).length, 4)
+  assert.match(summary, /PR #1\].*重复新增.*\/compare\/b{40}\.\.\.a{40}/)
+  assert.match(summary, /另有 46 项需处理/)
+  assert.match(summary, /另有 46 项提醒/)
+  assert.doesNotMatch(summary, /README|hello\.json|PR #50/)
+  assert.ok(summary.length < 2500)
 })
 
 test('editing notes after merge preserves the original decision without reading auto-closed issues', async () => {
