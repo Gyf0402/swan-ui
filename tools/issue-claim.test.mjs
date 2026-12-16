@@ -124,3 +124,68 @@ test('GitHub 忽略指派请求时，拒绝伪报成功，不修改标签', asyn
   assert.deepEqual(f.state(), [[], ['site', 'ready']])
   assert.match(f.comments.at(-1).body, /未能确认/)
 })
+
+const unavailable = () => Object.assign(new Error('HTTP 503'), { transient: true })
+
+test('读取遇到短暂故障退避两次后恢复，权限与持续故障不无限重试', async () => {
+  for (const outcome of ['recover', 'permission', 'outage']) {
+    const f = fixture()
+    const c = comment(10)
+    f.comments.push(c)
+    const waits = []
+    let attempts = 0
+    const run = processEvent(f.event(c), async (...args) => {
+      attempts++
+      if (outcome === 'permission') throw new Error('HTTP 403')
+      if (outcome === 'outage' || attempts <= 2) throw unavailable()
+      return f.api(...args)
+    }, now, ms => waits.push(ms))
+    if (outcome === 'recover') assert.deepEqual(await run, ['take'])
+    else {
+      await assert.rejects(run, /HTTP/)
+      assert.equal(attempts, outcome === 'permission' ? 1 : 3)
+      assert.equal(f.calls.length, 0)
+    }
+    assert.deepEqual(waits, outcome === 'permission' ? [] : [1000, 2000])
+  }
+})
+
+test('指派、退出、添加和移除标签、回执写入后丢失响应只回读一次，不重复写', async () => {
+  for (const taking of [true, false]) {
+    const f = fixture(taking ? [] : [alice])
+    const c = comment(10, alice, taking ? '/claim' : '/unclaim')
+    f.comments.push(c)
+    const result = await processEvent(f.event(c), async (method, ...args) => {
+      const value = await f.api(method, ...args)
+      if (method !== 'GET') throw unavailable()
+      return value
+    }, now, async () => {})
+    assert.deepEqual(result, [taking ? 'take' : 'leave'])
+    assert.equal(f.calls.filter(([m]) => m !== 'GET').length, 4)
+    assert.equal(f.comments.length, 2)
+    assert.deepEqual(f.state(), taking ? [['Alice'], ['site', 'claimed']] : [[], ['site', 'ready']])
+  }
+})
+
+test('指派未写入才重试，已有他人接手时保留负责人；回执状态不明确时停止', async () => {
+  for (const outcome of ['retry', 'occupied', 'receipt']) {
+    const f = fixture()
+    const c = comment(10)
+    f.comments.push(c)
+    let attempts = 0
+    const run = processEvent(f.event(c), async (method, path, body) => {
+      const target = outcome === 'receipt' ? '/comments' : '/assignees'
+      if (method === 'POST' && path.endsWith(target) && ++attempts === 1) {
+        if (outcome === 'occupied') f.issue.assignees.push(bob)
+        throw unavailable()
+      }
+      return f.api(method, path, body)
+    }, now, async () => {})
+    if (outcome === 'retry') assert.deepEqual(await run, ['take'])
+    else if (outcome === 'occupied') {
+      assert.deepEqual(await run, ['failed'])
+      assert.deepEqual(f.issue.assignees, [bob])
+    } else await assert.rejects(run, /503/)
+    assert.equal(attempts, outcome === 'retry' ? 2 : 1)
+  }
+})
