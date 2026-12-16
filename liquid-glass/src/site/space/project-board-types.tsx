@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { collection, entryPath } from '../collection/catalog'
 import { byExample, examplePath } from '../collection/showcase/manifest'
@@ -222,49 +222,182 @@ export function exportName(title:string, extension:string) {
   return safe + '.' + extension
 }
 
+type ExportTab = 'json' | 'markdown' | 'prompt'
+type ExportAction = 'json' | 'markdown' | 'prompt' | 'preview'
+type ExportFailure = { kind: 'copy' } | { kind: 'export'; caught: unknown }
+type ExportOuterState = {
+  epoch: number
+  busy: '' | ExportAction
+  failure: ExportFailure | null
+  data: BoardExport | null
+  dialog: boolean
+  copied: boolean
+  retry: '' | ExportAction
+}
+type ExportDialogState = {
+  epoch: number
+  tab: ExportTab
+  busy: boolean
+  copied: '' | ExportTab
+  failed: boolean
+}
+
+const emptyExportOuter = (epoch: number): ExportOuterState => ({
+  epoch, busy: '', failure: null, data: null, dialog: false, copied: false, retry: '',
+})
+const emptyExportDialog = (epoch: number, tab: ExportTab = 'json'): ExportDialogState => ({
+  epoch, tab, busy: false, copied: '', failed: false,
+})
+
 export const ExportPanel = memo(function ExportPanel({
-  locale, title, load, disabled=false,
-}:{locale:Locale;title:string;load:()=>Promise<BoardExport>;disabled?:boolean}) {
+  locale, title, load, disabled=false, copy=copyText,
+}:{
+  locale:Locale; title:string; load:()=>Promise<BoardExport>; disabled?:boolean
+  copy?:(value:string)=>Promise<boolean>|boolean
+}) {
   const words = boardWords(locale)
-  const [busy,setBusy] = useState('')
-  const [error,setError] = useState('')
-  const [data,setData] = useState<BoardExport|null>(null)
-  const [dialog,setDialog] = useState(false)
-  const [tab,setTab] = useState<'json'|'markdown'|'prompt'>('json')
-  const [copied,setCopied] = useState(false)
-  const [attempt,setAttempt] = useState<(()=>void)|null>(null)
-  async function run(key:string, task:(value:BoardExport)=>Promise<void>|void) {
-    if (busy || disabled) return
-    setBusy(key);setError('');setCopied(false)
+  const scopeRef = useRef({ title, load })
+  const epochRef = useRef(0)
+  const outerSeq = useRef(0)
+  const innerSeq = useRef(0)
+  const copySeq = useRef(0)
+  const busyRef = useRef<{ epoch: number; key: '' | ExportAction }>({ epoch: 0, key: '' })
+  if (scopeRef.current.title !== title || scopeRef.current.load !== load) {
+    scopeRef.current = { title, load }
+    epochRef.current++
+    outerSeq.current++
+    innerSeq.current++
+    copySeq.current++
+    busyRef.current = { epoch: epochRef.current, key: '' }
+  }
+  const epoch = epochRef.current
+  const [outer, setOuter] = useState<ExportOuterState>(() => emptyExportOuter(epoch))
+  const [inner, setInner] = useState<ExportDialogState>(() => emptyExportDialog(epoch))
+
+  useEffect(() => () => {
+    epochRef.current++
+    outerSeq.current++
+    innerSeq.current++
+    copySeq.current++
+    busyRef.current = { epoch: epochRef.current, key: '' }
+  }, [])
+
+  const currentOuter = outer.epoch === epoch ? outer : emptyExportOuter(epoch)
+  const currentInner = inner.epoch === epoch ? inner : emptyExportDialog(epoch)
+  const { busy, failure, data, dialog, copied: outerCopied, retry } = currentOuter
+  const { tab, busy: innerBusy, copied: innerCopied, failed: innerFailed } = currentInner
+  const error = !failure ? '' : failure.kind === 'copy' ? words.copyFailed : noticeMessage(locale, failure.caught, words.exportError)
+
+  async function writeClipboard(value: string) {
+    try { return Boolean(await copy(value)) }
+    catch { return false }
+  }
+
+  async function run(
+    key: ExportAction,
+    task: (value: BoardExport, stillCurrent: () => boolean) => Promise<void> | void,
+  ) {
+    if (busy || (busyRef.current.epoch === epoch && busyRef.current.key) || disabled) return
+    const currentEpoch = epoch
+    const req = ++outerSeq.current
+    busyRef.current = { epoch: currentEpoch, key }
+    const stillCurrent = () => epochRef.current === currentEpoch && outerSeq.current === req
+    setOuter(prev => {
+      const base = prev.epoch === currentEpoch ? prev : emptyExportOuter(currentEpoch)
+      return { ...base, busy: key, failure: null, retry: '', copied: key === 'prompt' ? false : base.copied }
+    })
     try {
       const value = await load()
-      await task(value)
+      if (!stillCurrent()) return
+      await task(value, stillCurrent)
     } catch (caught) {
-      setError(caught instanceof Error && locale==='zh' && caught.message ? caught.message : words.exportError)
-      setAttempt(()=>()=>{void run(key,task)})
+      if (!stillCurrent()) return
+      const nextFailure: ExportFailure = caught === 'copy' ? { kind: 'copy' } : { kind: 'export', caught }
+      setOuter(prev => {
+        const base = prev.epoch === currentEpoch ? prev : emptyExportOuter(currentEpoch)
+        return { ...base, failure: nextFailure, retry: key }
+      })
     } finally {
-      setBusy('')
+      if (stillCurrent()) {
+        busyRef.current = { epoch: currentEpoch, key: '' }
+        setOuter(prev => prev.epoch === currentEpoch ? { ...prev, busy: '' } : prev)
+      }
     }
   }
+
   function download(kind:'json'|'markdown') {
     void run(kind,value=>{
       if (kind==='json') downloadText(exportName(title,'json'),JSON.stringify(value.manifest,null,2),'application/json;charset=utf-8')
       else downloadText(exportName(title,'md'),value.markdown,'text/markdown;charset=utf-8')
     })
   }
+
   async function copyPrompt() {
-    await run('prompt',async value=>{
-      const ok = await copyText(value.prompt)
-      if (!ok) throw Error(words.copyFailed)
-      setCopied(true)
+    if (busy || (busyRef.current.epoch === epoch && busyRef.current.key) || disabled) return
+    const writeId = ++copySeq.current
+    await run('prompt', async (value, stillCurrent) => {
+      if (!stillCurrent() || copySeq.current !== writeId) return
+      const ok = await writeClipboard(value.prompt)
+      if (!stillCurrent() || copySeq.current !== writeId) return
+      if (!ok) throw 'copy'
+      setOuter(prev => {
+        const base = prev.epoch === epochRef.current ? prev : emptyExportOuter(epochRef.current)
+        return { ...base, copied: true }
+      })
+      setInner(prev => prev.epoch === epochRef.current && prev.copied ? { ...prev, copied: '' } : prev)
     })
   }
+
   function preview() {
     void run('preview',value=>{
-      setData(value);setDialog(true);setTab('json')
+      innerSeq.current++
+      setInner(emptyExportDialog(epochRef.current, 'json'))
+      setOuter(prev => {
+        const base = prev.epoch === epochRef.current ? prev : emptyExportOuter(epochRef.current)
+        return { ...base, data: value, dialog: true }
+      })
     })
   }
+
+  function retryOuter() {
+    if (retry === 'prompt') void copyPrompt()
+    else if (retry === 'preview') preview()
+    else if (retry === 'json' || retry === 'markdown') download(retry)
+  }
+
+  function changeTab(nextTab: ExportTab) {
+    if (nextTab === tab) return
+    innerSeq.current++
+    setInner(emptyExportDialog(epoch, nextTab))
+  }
+
+  function closeDialog() {
+    innerSeq.current++
+    setInner(emptyExportDialog(epoch, 'json'))
+    setOuter(prev => prev.epoch === epoch ? { ...prev, dialog: false } : emptyExportOuter(epoch))
+  }
+
   const previewText = useMemo(()=>!dialog||!data ? '' : tab==='json' ? JSON.stringify(data.manifest,null,2) : tab==='markdown' ? data.markdown : data.prompt, [dialog,data,tab])
+
+  async function copyPreview() {
+    if (disabled || !dialog || !data) return
+    const currentEpoch = epoch
+    const currentTab = tab
+    const text = previewText
+    const req = ++innerSeq.current
+    const writeId = ++copySeq.current
+    setInner({ epoch: currentEpoch, tab: currentTab, busy: true, copied: '', failed: false })
+    const ok = await writeClipboard(text)
+    if (epochRef.current !== currentEpoch || innerSeq.current !== req || copySeq.current !== writeId) return
+    if (!ok) {
+      setInner({ epoch: currentEpoch, tab: currentTab, busy: false, copied: '', failed: true })
+      return
+    }
+    setInner({ epoch: currentEpoch, tab: currentTab, busy: false, copied: currentTab, failed: false })
+    setOuter(prev => prev.epoch === currentEpoch && prev.copied ? { ...prev, copied: false } : prev)
+  }
+
+  const dialogCopied = innerCopied === tab
   return <>
     <div className="pb-export">
       <div className="pb-export-copy">
@@ -278,23 +411,24 @@ export const ExportPanel = memo(function ExportPanel({
           <GlassButtonGroupItem onClick={()=>download('markdown')}>{busy==='markdown'?words.saving:words.exportMarkdown}</GlassButtonGroupItem>
         </GlassButtonGroup>
         <GlassButtonGroup size="sm" className="bg-foreground text-background">
-          <GlassButtonGroupItem onClick={()=>void copyPrompt()}><Icon name={copied?'check':'works'} size={15}/>{copied?words.copied:busy==='prompt'?words.saving:words.exportPrompt}</GlassButtonGroupItem>
+          <GlassButtonGroupItem onClick={()=>void copyPrompt()}><Icon name={outerCopied?'check':'works'} size={15}/>{outerCopied?words.copied:busy==='prompt'?words.saving:words.exportPrompt}</GlassButtonGroupItem>
           <GlassButtonGroupSeparator/>
           <GlassButtonGroupItem onClick={preview}>{busy==='preview'?words.saving:words.exportPreview}</GlassButtonGroupItem>
         </GlassButtonGroup>
       </GlassButtonGroup>
-      {error && <div className="pb-inline-error" role="alert"><span>{error}</span>{attempt&&<GlassButton size="sm" disabled={disabled||!!busy} onClick={attempt}>{words.retry}</GlassButton>}</div>}
+      {error && <div className="pb-inline-error" role="alert"><span>{error}</span>{retry&&<GlassButton size="sm" disabled={disabled||!!busy} onClick={retryOuter}>{words.retry}</GlassButton>}</div>}
     </div>
-    {dialog&&data&&<Dialog title={words.exportDialog} wide onClose={()=>setDialog(false)}>
+    {dialog&&data&&<Dialog title={words.exportDialog} wide onClose={closeDialog}>
       <div className="pb-export-dialog">
-        <BoardTabs<typeof tab> className="pb-segment" label={words.exportDialog} value={tab}
+        <BoardTabs<ExportTab> className="pb-segment" label={words.exportDialog} value={tab}
           options={[{id:'json',name:words.exportJsonShort},{id:'markdown',name:words.exportMarkdownShort},{id:'prompt',name:words.exportPromptShort}]}
-          onChange={key=>{setTab(key);setCopied(false)}}/>
+          onChange={changeTab}/>
         <div className="pb-export-meta"><span>{boardCount(locale,'itemsCount',data.counts.resources)}</span><span>{boardCount(locale,'sectionsCount',data.counts.sections)}</span></div>
         <pre className="pb-export-pre" tabIndex={0}>{previewText}</pre>
+        {innerFailed && <div className="pb-inline-error" role="alert"><span>{words.copyFailed}</span><GlassButton size="sm" disabled={disabled||innerBusy} onClick={()=>void copyPreview()}>{words.retry}</GlassButton></div>}
         <footer>
-          <GlassButton size="sm" material="tinted" className="uc-primary" onClick={async()=>setCopied(await copyText(previewText))}>{copied?words.copied:tab==='prompt'?words.exportPrompt:words.copy}</GlassButton>
-          <GlassButton size="sm" onClick={()=>setDialog(false)}>{words.close}</GlassButton>
+          <GlassButton size="sm" material="tinted" className="uc-primary" disabled={disabled||innerBusy} onClick={()=>void copyPreview()}>{dialogCopied?words.copied:tab==='prompt'?words.exportPrompt:words.copy}</GlassButton>
+          <GlassButton size="sm" onClick={closeDialog}>{words.close}</GlassButton>
         </footer>
       </div>
     </Dialog>}
