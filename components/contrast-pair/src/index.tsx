@@ -28,7 +28,7 @@ export interface ContrastPairProps {
   readonly onChange?: (value: ContrastPairValue) => void;
   /** 可选内置预设列表，传空数组可隐藏预设区 */
   readonly presets?: readonly ContrastPairPreset[];
-  /** 自定义复制实现（主要用于测试或宿主集成），默认调用 navigator.clipboard.writeText */
+  /** 自定义复制实现（主要用于测试或宿主集成），默认通过临时只读文本框执行 document.execCommand('copy') 写入剪贴板 */
   readonly onCopyColor?: (hex: string) => Promise<void> | void;
   /** 预览区标题文案 */
   readonly sampleHeading?: string;
@@ -107,9 +107,13 @@ function copyTextToClipboard(text: string): void {
   if (typeof document === 'undefined') {
     throw new Error('Document unavailable');
   }
+  const previousActive =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const textarea = document.createElement('textarea');
   textarea.value = text;
   textarea.setAttribute('readonly', '');
+  textarea.setAttribute('aria-hidden', 'true');
+  textarea.tabIndex = -1;
   textarea.style.position = 'fixed';
   textarea.style.insetBlockStart = '-9999px';
   textarea.style.insetInlineStart = '-9999px';
@@ -124,6 +128,9 @@ function copyTextToClipboard(text: string): void {
     }
   } finally {
     document.body.removeChild(textarea);
+    if (previousActive?.isConnected) {
+      previousActive.focus({ preventScroll: true });
+    }
   }
 }
 

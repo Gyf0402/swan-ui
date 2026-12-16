@@ -29,7 +29,7 @@ Import `ContrastPair` and `ContrastPairProps` from `src/index.tsx`:
 | `defaultBackground` | `string` | `'#FFFFFF'` | Initial uncontrolled background and reset target |
 | `onChange` | `(value: ContrastPairValue) => void` | — | Called when a valid HEX color pair is committed |
 | `presets` | `readonly ContrastPairPreset[]` | 4 built-in presets | Quick preset list; pass `[]` to hide |
-| `onCopyColor` | `(hex: string) => Promise<void> \| void` | `navigator.clipboard.writeText` | Custom copy handler with retry feedback on failure |
+| `onCopyColor` | `(hex: string) => Promise<void> \| void` | Built-in `document.execCommand('copy')` via a temporary read-only textarea (restores button focus) | Custom copy handler with retry feedback on failure |
 | `sampleHeading` | `string` | Built-in text | Preview heading copy |
 | `sampleBody` | `string` | Built-in text | Preview body copy |
 | `sampleAction` | `string` | `'主要操作按钮'` | Preview button copy |

@@ -29,7 +29,7 @@ node tools/community.mjs preview contrast-pair
 | `defaultBackground` | `string` | `'#FFFFFF'` | 非受控初始背景色，同时作为「还原默认」目标 |
 | `onChange` | `(value: ContrastPairValue) => void` | — | 前景或背景变为合法 HEX 时触发 |
 | `presets` | `readonly ContrastPairPreset[]` | 内置 4 组预设 | 快捷配色预设列表，传 `[]` 可隐藏预设区 |
-| `onCopyColor` | `(hex: string) => Promise<void> \| void` | `navigator.clipboard.writeText` | 自定义复制回调，失败时会展示可重试提示 |
+| `onCopyColor` | `(hex: string) => Promise<void> \| void` | 内置 `document.execCommand('copy')`（临时只读文本框，结束后恢复原按钮焦点） | 自定义复制回调，失败时会展示可重试提示 |
 | `sampleHeading` | `string` | 内置标题 | 预览区标题示例文案 |
 | `sampleBody` | `string` | 内置正文 | 预览区正文示例文案 |
 | `sampleAction` | `string` | `'主要操作按钮'` | 预览区按钮示例文案 |
