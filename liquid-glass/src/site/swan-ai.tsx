@@ -1,8 +1,10 @@
-import { type ComponentType, useEffect, useRef, useState } from 'react'
+import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
 import { measure } from './activity'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowLeft02Icon, ArrowRight02Icon, ArrowUpRight01Icon, CopyIcon, Search01Icon } from '@hugeicons/core-free-icons'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import {
+  GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassButtonGroupText, GlassTabs,
+} from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { aiLabels } from './ai-labels'
 import { Glyph, Mark } from './ai-handoff/icons'
@@ -37,7 +39,8 @@ function loadStudio() {
 const pageSize = 5
 const optics = { shadow:.62, shadowOffset:.7, shadowSoftness:2.6 }
 type WorkflowComponent = ComponentType<import('./ai-workflow').WorkflowProps>
-type AgentCopyComponent = ComponentType<{id:string;locale:Locale;title:string;plain?:boolean}>
+type AgentCopyProps = {id:string;locale:Locale;title:string;plain?:boolean;grouped?:boolean}
+type AgentCopyComponent = ComponentType<AgentCopyProps>
 let workflowImport: Promise<WorkflowComponent> | null = null
 function loadWorkflow() {
   if (!workflowImport) workflowImport = import('./ai-workflow').then(module => module.Workflow).catch(error => {
@@ -56,7 +59,7 @@ function loadAgentCopy() {
 }
 
 function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:boolean}) {
-  const t = aiLabels(locale)
+  const t = useMemo(()=>aiLabels(locale),[locale])
   const [debug,setDebug] = useState(false)
   const preview = !stats.publicMcp && !debug
   const address = stats.publicMcp || (debug ? stats.mcp : 'https://{' + t.domain + '}/mcp')
@@ -65,6 +68,9 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
   const [inCommand,command] = useState(false)
   const timer=useRef<number>(undefined)
   useEffect(()=>()=>window.clearTimeout(timer.current),[])
+  const copyLabel=client==='url'?UI[locale].code.copy:t.copy
+  const copyIcon=<Glyph name={!inCommand&&feedback===UI[locale].code.copied?'check':'copy'} size={14}/>
+  const copyText=<span>{!inCommand&&feedback || copyLabel}</span>
   const value = {
     codex: '[mcp_servers.swan-ui]\nurl = "' + address + '"',
     cursor: JSON.stringify({mcpServers:{'swan-ui':{url:address}}},null,2),
@@ -85,10 +91,10 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
   return <section className="sai-setup">
     <div className="sai-section-heading">
       <h2>{t.setup}<span className="sai-tag">MCP</span></h2>
-      {!stats.publicMcp && <button className="sai-debug sn-button sn-quiet" type="button" disabled={pending}
+      {!stats.publicMcp && <GlassButton size="sm" material="tinted" className="sai-debug bg-surface text-foreground dark:bg-neutral-800" disabled={pending}
         onClick={()=>{show('');setDebug(!debug)}}>
         <Glyph name={debug?'back':'cli'} size={15}/>{debug ? t.online : t.local}
-      </button>}
+      </GlassButton>}
     </div>
     <div className="sai-config sn-panel">
       <div className="sai-tabs">
@@ -103,17 +109,23 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
       </div>
       <pre><code>{highlight(value,client==='claude'?'bash':client==='url'?'text':'tsx')}</code></pre>
       <div className="sai-config-footer">
-        {preview ? <span>{t.placeholder}</span> : <>
-          {client==='codex' ? <button className="sai-cli press" type="button" onClick={()=>void copy(true)}>
-            <Glyph name={inCommand&&feedback===UI[locale].code.copied?'check':'cli'} size={15}/>
-            <span aria-live="polite">{inCommand&&feedback || t.cli}</span>
-          </button> : <span>Streamable HTTP</span>}
+        {preview ? <span>{t.placeholder}</span> : client==='codex' ?
+          <GlassButtonGroup size="sm" className="sai-config-actions bg-surface text-foreground dark:bg-neutral-800" aria-label={t.setup+' · Codex'}>
+            <GlassButtonGroupItem className="sai-cli" aria-label={t.cli} onClick={()=>copy(true)}>
+              <Glyph name={inCommand&&feedback===UI[locale].code.copied?'check':'cli'} size={15}/>
+              <span>{inCommand&&feedback || t.cli}</span>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+            <GlassButtonGroupItem className="sai-config-copy" aria-label={copyLabel} onClick={()=>copy()}>{copyIcon}{copyText}</GlassButtonGroupItem>
+          </GlassButtonGroup> : <>
+          <span>Streamable HTTP</span>
           <div className="sai-config-actions">
-            <GlassButton size="sm" onClick={()=>copy()} icon={<Glyph name={!inCommand&&feedback===UI[locale].code.copied?'check':'copy'} size={14}/>}>
-              <span aria-live="polite">{!inCommand&&feedback || (client === 'url' ? UI[locale].code.copy : t.copy)}</span>
+            <GlassButton size="sm" material="tinted" className="sai-config-copy bg-surface text-foreground dark:bg-neutral-800" aria-label={copyLabel} onClick={()=>copy()}>
+              {copyIcon}{copyText}
             </GlassButton>
           </div>
         </>}
+        <span className="sr-only" role="status">{feedback}</span>
       </div>
     </div>
     <p className="sai-hint">{t[client]}{debug&&!stats.publicMcp&&<span>{t.tip}</span>}</p>
@@ -124,12 +136,13 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
 
 function Resources({locale,stats,pending}: {locale:Locale;stats:Stats;pending:boolean}) {
   const { generation } = usePublication()
-  const t = aiLabels(locale)
-  const l = labels(locale)
+  const t = useMemo(()=>aiLabels(locale),[locale])
+  const l = useMemo(()=>labels(locale),[locale])
   const [query,setQuery] = useState('')
   const [inputKey,resetInput] = useState(0)
   const [source,filter] = useState<Source|'all'>('all')
-  const [offset,page] = useState(0)
+  const [{offset,total},setPage] = useState({offset:0,total:0})
+  function page(offset:number,total=0) { setPage(current=>current.offset===offset&&current.total===total?current:{offset,total}) }
   const [data,results] = useState<Results | 'error' | null>(null)
   const [attempt,retry] = useState(0)
   const searching = source !== 'all' || !!query.trim()
@@ -152,7 +165,9 @@ function Resources({locale,stats,pending}: {locale:Locale;stats:Stats;pending:bo
     filter('all')
     page(0)
   }
-  const fmt = (n:number)=>n.toLocaleString(locale)
+  const fmt = useMemo(()=>new Intl.NumberFormat(locale).format,[locale])
+  // Preserve the pager (and keyboard focus) while the next result set loads.
+  const resultCount=data==='error'?0:data?.total??total
   return <section className="sai-directory">
     <div className="sai-section-heading">
       <h2>{t.catalog}<span className="sai-total" aria-busy={pending}>{pending ? '…' : fmt(stats.total)}</span></h2>
@@ -179,23 +194,27 @@ function Resources({locale,stats,pending}: {locale:Locale;stats:Stats;pending:bo
       </button>)}
     </div> : <>
       <div className="sai-back">
-        <button type="button" className="sn-button sn-quiet" onClick={()=>{reset();resetInput(n=>n+1)}}><HugeiconsIcon icon={ArrowLeft02Icon} size={15} />{t.back}</button>
+        <GlassButton size="sm" material="tinted" className="bg-surface text-foreground dark:bg-neutral-800" onClick={()=>{reset();resetInput(n=>n+1)}}><HugeiconsIcon icon={ArrowLeft02Icon} size={15} />{t.back}</GlassButton>
         {source !== 'all' && <strong>{name[source]}</strong>}
         {data && data !== 'error' && <span>{fmt(data.total)}</span>}
       </div>
       <div className="sai-results" aria-busy={!data} aria-live="polite">
-        {!data ? <ResourceSkeleton count={pageSize}/> : data==='error' ? <button type="button" className="sn-button" onClick={()=>retry(n=>n+1)}><Glyph name="retry" size={15}/>{l.retry}</button> :
+        {!data ? <ResourceSkeleton count={pageSize}/> : data==='error' ? <GlassButton size="sm" material="tinted" className="bg-surface text-foreground dark:bg-neutral-800" onClick={()=>retry(n=>n+1)}><Glyph name="retry" size={15}/>{l.retry}</GlassButton> :
           data.total===0 ? <p>{l.empty}</p> : data.items.map(item=><div key={item.id}>
             <a href={item.path}><strong>{item.title}</strong><small>{name[item.source]} · {item.description || item.id}</small></a>
-            <SaveToLibrary key={item.id+generation} item={item} locale={locale} />
+            <SaveToLibrary key={item.id+generation} item={item} t={t} />
             <DeferredAgentCopy plain id={item.id} locale={locale} title={item.title} />
           </div>)}
       </div>
-      {data && data !== 'error' && data.total>pageSize && <div className="sai-pages">
-        <button type="button" className="sn-button" disabled={!offset} onClick={()=>page(offset-pageSize)}><HugeiconsIcon icon={ArrowLeft02Icon} size={14} />{t.prev}</button>
-        <span>{1+offset/pageSize} / {Math.ceil(data.total/pageSize)}</span>
-        <button type="button" className="sn-button" disabled={offset+pageSize>=data.total} onClick={()=>page(offset+pageSize)}>{t.more}<HugeiconsIcon icon={ArrowRight02Icon} size={14} /></button>
-      </div>}
+      {resultCount>pageSize && <GlassButtonGroup size="sm" className="sai-pages bg-surface text-foreground dark:bg-neutral-800" aria-label={t.catalog}>
+        <GlassButtonGroupItem disabled={!data||!offset} onClick={()=>page(offset-pageSize,resultCount)}>
+          <HugeiconsIcon icon={ArrowLeft02Icon} size={14} />{t.prev}
+        </GlassButtonGroupItem>
+        <GlassButtonGroupText aria-live="polite">{1+offset/pageSize} / {Math.ceil(resultCount/pageSize)}</GlassButtonGroupText>
+        <GlassButtonGroupItem disabled={!data||offset+pageSize>=resultCount} onClick={()=>page(offset+pageSize,resultCount)}>
+          {t.more}<HugeiconsIcon icon={ArrowRight02Icon} size={14} />
+        </GlassButtonGroupItem>
+      </GlassButtonGroup>}
     </>}
   </section>
 }
@@ -206,8 +225,7 @@ function ResourceSkeleton({count}:{count:number}) {
   </span>)
 }
 
-function DeferredAgentCopy(props: {id:string;locale:Locale;title:string;plain?:boolean}) {
-  const t = aiLabels(props.locale)
+function DeferredAgentCopy(props: AgentCopyProps) {
   const [Component,setComponent] = useState<AgentCopyComponent | null>(null)
   const [failed,setFailed] = useState(false)
   useEffect(() => {
@@ -218,39 +236,45 @@ function DeferredAgentCopy(props: {id:string;locale:Locale;title:string;plain?:b
     return () => { active = false }
   }, [])
   if (Component) return <Component {...props}/>
-  return <button className="ai-result-copy sn-button sn-icon sn-quiet" type="button"
-    aria-label={failed ? labels(props.locale).retry : t.promptCopy + ' · ' + props.title}
+  return <GlassButtonGroupItem className="ai-result-copy px-0!"
+    aria-label={failed ? labels(props.locale).retry : aiLabels(props.locale).promptCopy + ' · ' + props.title}
     aria-busy={!failed || undefined} disabled={!failed}
     onClick={() => { if (failed) window.location.reload() }}>
     <HugeiconsIcon icon={CopyIcon} size={15} aria-hidden/>
-  </button>
+  </GlassButtonGroupItem>
 }
 
-function SaveToLibrary({item,locale}:{item:Result;locale:Locale}) {
-  const t=aiLabels(locale)
+function SaveToLibrary({item,t}:{item:Result;t:ReturnType<typeof aiLabels>}) {
   const request=useRef<string>(undefined)
+  const timer=useRef<number>(undefined)
   const [state,set]=useState<'idle'|'busy'|'saved'|'failed'>('idle')
   useEffect(()=>{
     function result(event:Event) {
       const detail=(event as CustomEvent<{requestId?:string;ok?:boolean}>).detail
-      if(detail?.requestId&&detail.requestId===request.current)set(detail.ok?'saved':'failed')
+      if(detail?.requestId&&detail.requestId===request.current){
+        window.clearTimeout(timer.current)
+        set(detail.ok?'saved':'failed')
+      }
     }
     window.addEventListener('swan-ai:library-add-result',result)
-    return ()=>window.removeEventListener('swan-ai:library-add-result',result)
+    return ()=>{window.clearTimeout(timer.current);window.removeEventListener('swan-ai:library-add-result',result)}
   },[])
   function save() {
     if(state==='busy')return
     const requestId=item.id+':'+Date.now()+':'+Math.random().toString(36).slice(2)
     request.current=requestId
+    window.clearTimeout(timer.current)
     set('busy')
+    timer.current=window.setTimeout(()=>{
+      if(request.current===requestId)set(value=>value==='busy'?'failed':value)
+    },3500)
     window.dispatchEvent(new CustomEvent('swan-ai:ensure-studio',{detail:{requestId,id:item.id,title:item.title,source:item.source,path:item.path,description:item.description}}))
-    window.setTimeout(()=>set(value=>value==='busy'?'failed':value),3500)
   }
   const copy=state==='saved'?t.savedLibrary:state==='failed'?t.saveFailed:t.saveLibrary
-  return <button className="ai-result-save sn-button sn-icon sn-quiet" type="button" onClick={save} disabled={state==='busy'}
+  return <GlassButtonGroupItem className="ai-result-save px-0!" onClick={save} disabled={state==='busy'}
     aria-label={copy+' · '+item.title} data-swan-hint={copy} data-state={state} aria-live="polite" aria-busy={state==='busy'}>
     <Glyph name={state==='saved'?'check':state==='failed'?'retry':'save'}/>
-  </button>
+  </GlassButtonGroupItem>
 }
 
 function WorkflowSkeleton({locale, t, failed, onRetry}: {locale:Locale; t:ReturnType<typeof aiLabels>; failed:boolean; onRetry:()=>void}) {

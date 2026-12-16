@@ -11,6 +11,14 @@ const terms={
   history:['版本历史','Version history','버전 기록','バージョン履歴','Sürüm geçmişi'],
   previous:['历史版本','Saved version','저장된 버전','保存した版','Kayıtlı sürüm'],
   current:['当前编辑','Current edits','현재 편집','編集中','Geçerli düzenleme'],
+  lastSaved:['上次保存','Last saved','마지막 저장','前回の保存','Son kayıt'],
+  restoredFrom:['恢复自','Restored from','복원한 버전','復元元','Geri yüklenen sürüm'],
+  privateRestore:['恢复和保存草稿都不会改变公开版本。','Restoring and saving a draft leave the published version unchanged.','복원하거나 초안을 저장해도 공개 버전은 바뀌지 않습니다.','復元や下書き保存で公開中の版は変わりません。','Geri yükleme ve taslağı kaydetme işlemleri yayımlanmış sürümü değiştirmez.'],
+  olderPreview:['旧预览','Outdated preview','이전 미리보기','古いプレビュー','Eski önizleme'],
+  compilerBusy:['编译服务繁忙','Compiler busy','컴파일러 사용 중','コンパイラが混雑しています','Derleyici meşgul'],
+  offline:['预览暂不可用','Preview unavailable','미리보기 사용 불가','プレビューを利用できません','Önizleme kullanılamıyor'],
+  retryPreview:['重试预览','Retry preview','미리보기 재시도','再試行','Önizlemeyi yeniden dene'],
+  canEdit:['请稍后重试。仍可编辑、保存草稿或导出项目。','Try again shortly. You can still edit, save a draft or export the project.','잠시 후 다시 시도하세요. 편집, 초안 저장 및 프로젝트 내보내기는 계속 가능합니다.','しばらくしてから再試行してください。編集、下書きの保存、書き出しは引き続き行えます。','Biraz sonra tekrar dene. Projeyi düzenleyebilir, taslağı kaydedebilir veya dışa aktarabilirsin.'],
   rollback:['恢复此版源码','Restore this code','이 코드 복원','このコードを復元','Bu kodu geri yükle'],
   historyNote:['保留最近 10 次不同的源码。恢复将替换当前编辑内容，署名、许可和封面保持不变。检查后请手动保存。','Keeps 10 earlier source versions. Restoring replaces current code and preserves credit, license and cover. Review and save manually.','이전 코드 10개를 보관합니다. 복원하면 현재 코드만 교체되고 크레딧, 라이선스와 표지는 유지됩니다. 확인 후 직접 저장하세요.','直近 10 件のソースを保持します。復元は現在のコードだけを置き換え、署名、ライセンス、カバーは保持します。確認後に手動で保存してください。','Son 10 kaynak sürümü saklanır. Geri yükleme mevcut kodu değiştirir. Yazar, lisans ve kapak korunur. Kontrol edip elle kaydedin.'],
   historyEmpty:['修改源码并再次保存后，就能在这里比较版本。','Change the code and save again to compare versions.','코드를 수정하고 다시 저장하면 버전을 비교할 수 있습니다.','コードを変更して再度保存すると比較できます。','Sürümleri karşılaştırmak için kodu değiştirip yeniden kaydedin.'],
@@ -37,6 +45,37 @@ const terms={
   splitView:['分屏','Split','분할','分割','Bölünmüş'],
   import:['导入文件','Import files','파일 가져오기','ファイルを読み込む','Dosya içe aktar'],
   export:['下载项目','Download project','프로젝트 다운로드','プロジェクトを保存','Projeyi indir'],
+  pickFiles:['选文件','Choose files','파일 선택','ファイルを選ぶ','Dosya seç'],
+  pickHelp:[
+    '用「导入文件」选一个 HTML，或一起选同一目录的 TSX 和 CSS。有子目录时，用「导入文件夹」或 ZIP 保留相对路径。',
+    'Import one HTML file or select TSX and CSS files from the same folder together. Use Import folder or a ZIP to keep nested paths.',
+    'HTML 파일 하나 또는 같은 폴더의 TSX와 CSS 파일을 함께 가져오세요. 하위 경로를 유지하려면 폴더나 ZIP을 가져오세요.',
+    '「ファイルを読み込む」で HTML 1 件、または同じ階層の TSX と CSS をまとめて選びます。相対パスを保つにはフォルダか ZIP を使います。',
+    'Tek bir HTML dosyası veya aynı klasördeki TSX ve CSS dosyalarını birlikte seç. Alt klasör yollarını korumak için klasör ya da ZIP içe aktar.',
+  ],
+  checkEntry:['检查入口','Check the entry file','진입점 확인','入口を確認する','Giriş dosyasını kontrol et'],
+  entryHelp:[
+    '检查代码下方的「入口」。内置 React 示例用 {react}，仓库里的章节进度条示例用 index.tsx。切换时选中 HTML 或脚本标签页，点「设为入口」。',
+    'Check Entry below the code. The built-in React example uses {react}. The chapter scrubber in the repository uses index.tsx. To switch, select an HTML or script tab and choose Set as entry.',
+    '코드 아래에서 진입점을 확인하세요. 내장 React 예제는 {react}, 저장소의 챕터 탐색 예제는 index.tsx를 사용합니다. 바꾸려면 HTML이나 스크립트 탭을 선택하고 진입점 설정을 누르세요.',
+    'コード下の「入口」を確認します。内蔵の React サンプルは {react}、リポジトリのチャプター移動の例は index.tsx です。変更するには HTML またはスクリプトのタブを選び、「入口に設定」を押します。',
+    'Kodun altındaki giriş dosyasını kontrol et. Yerleşik React örneği {react}, depodaki bölüm çubuğu örneği index.tsx kullanır. Değiştirmek için HTML veya betik sekmesini seçip “Giriş yap” düğmesine bas.',
+  ],
+  seePreview:['查看自动预览','Check the live preview','자동 미리보기 확인','自動プレビューを見る','Canlı önizlemeyi kontrol et'],
+  previewHelp:[
+    '预览区会在导入和停止输入后自动更新。「暂停」停止后续编译，「继续预览」运行最新代码。先看预览区的第一条错误，若有「定位错误」，点它跳到对应行。',
+    'The preview updates after import and when you stop typing. Pause stops automatic builds. Resume preview runs the latest code. Read the first error in the preview and use Jump to error if available.',
+    '가져오거나 입력을 멈추면 미리보기가 갱신됩니다. 일시 정지로 자동 컴파일을 멈추고 미리보기 계속으로 최신 코드를 실행하세요. 미리보기의 첫 오류를 보고 오류로 이동이 표시되면 눌러 해당 줄로 이동하세요.',
+    '読み込み後や入力を止めたときにプレビューが更新されます。「一時停止」で自動コンパイルを止め、「プレビューを再開」で最新のコードを実行します。最初のエラーを確認し、「エラーに移動」があれば該当行に移動できます。',
+    'İçe aktardığında ve yazmayı bıraktığında önizleme güncellenir. Duraklat, otomatik derlemeyi durdurur. Önizlemeyi sürdür ile son kodu çalıştır. Önizlemedeki ilk hatayı kontrol et. Varsa Hataya git ile ilgili satıra geç.',
+  ],
+  importLimits:[
+    '直接粘贴最多 {single} 字符。导入工程最多 {files} 个文件，合计 {chars} 字符。预览会把源码发送到本站，请先移除密钥和个人信息。',
+    'Paste up to {single} characters or import up to {files} files totaling {chars} characters. Preview sends code to this site. Remove secrets and personal data first.',
+    '직접 붙여넣기는 최대 {single}자, 가져오기는 최대 {files}개 파일, 총 {chars}자입니다. 미리볼 때 코드가 이 사이트로 전송됩니다. 먼저 비밀 키와 개인 정보를 삭제하세요.',
+    '貼り付けは最大 {single} 文字、読み込みは最大 {files} ファイル、合計 {chars} 文字です。プレビュー時にコードが当サイトに送信されます。事前に秘密鍵や個人情報を削除してください。',
+    'En fazla {single} karakter yapıştırabilir veya toplam {chars} karakterlik en fazla {files} dosya içe aktarabilirsin. Önizleme sırasında kod bu siteye gönderilir. Önce gizli anahtarları ve kişisel bilgileri kaldır.',
+  ],
   drop:['拖入 HTML、CSS、JS、TS、JSX 或 TSX，支持 ZIP 和 .swan.json 项目。最多 12 个文件，共 96,000 字符。','Drop HTML, CSS, JS, TS, JSX, TSX, ZIP or a .swan.json project. Up to 12 files and 96,000 characters.','HTML, CSS, JS, TS, JSX, TSX, ZIP 또는 .swan.json 파일을 놓으세요. 최대 12개, 총 96,000자입니다.','HTML、CSS、JS、TS、JSX、TSX、ZIP または .swan.json をドロップ。最大 12 ファイル、計 96,000 文字。','HTML, CSS, JS, TS, JSX, TSX, ZIP veya .swan.json dosyasını bırak. En çok 12 dosya ve toplam 96.000 karakter.'],
   react:['试用 React 示例','Try a React example','React 예시','React サンプル','React örneği'],
   newFile:['新建文件','New file','새 파일','新規ファイル','Yeni dosya'],
@@ -86,7 +125,12 @@ const terms={
   currentFile:['复制此文件','Copy file','파일 복사','ファイルをコピー','Dosyayı kopyala'],
   draftSaved:['已保存到工作台','Saved to workspace','작업 공간에 저장됨','ワークスペースに保存しました','Çalışma alanına kaydedildi'],
 } as const
+const tables=new Map<Locale,Record<keyof typeof terms,string>>()
 export const labWords=(locale:Locale)=> {
+  const cached=tables.get(locale)
+  if(cached)return cached
   const i={zh:0,en:1,ko:2,ja:3,tr:4}[locale]
-  return Object.fromEntries(Object.entries(terms).map(([k,row])=>[k,row[i]])) as Record<keyof typeof terms,string>
+  const table=Object.fromEntries(Object.entries(terms).map(([k,row])=>[k,row[i]])) as Record<keyof typeof terms,string>
+  tables.set(locale,table)
+  return table
 }

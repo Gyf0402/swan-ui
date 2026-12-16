@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 认领已有站点任务
-    url: https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready
-    about: 先看已有分工，在任务下留言说明想负责的范围和第一步。
-  - name: 共创入口与认领规则
+  - name: 查找和认领已有任务 · Find an existing issue
+    url: https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen
+    about: 单独评论 /claim 或 认领 即可自动指派。Comment with just /claim or 认领 for automatic assignment.
+  - name: 共创与认领规则
     url: https://github.com/ithtelab/swan-ui/blob/main/CONTRIBUTING.md
-    about: 先查同类改动和正在认领的任务。账号、付款和私密问题请走站内反馈。
+    about: 先查重，再认领。确认自己已列入 Assignees 即可动工。账号、付款和私密问题请走站内反馈。
+  - name: Contribution guide
+    url: https://github.com/ithtelab/swan-ui/blob/main/CONTRIBUTING.en.md
+    about: Find or open an issue, claim it and check Assignees before starting. Send sensitive feedback privately.

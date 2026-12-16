@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ComputerIcon, SmartPhone01Icon, Menu01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons'
 import { AnnouncementBar } from '../publication'
@@ -7,6 +8,25 @@ import { SwanArtwork } from '../swan/Artwork'
 import './preview.css'
 
 const hero = homeCopy('zh')
+const screens = [
+  {value:'desktop',label:'','aria-label':'桌面预览',icon:<HugeiconsIcon icon={ComputerIcon} size={16} aria-hidden data-swan-hint="桌面预览"/>},
+  {value:'phone',label:'','aria-label':'手机预览',icon:<HugeiconsIcon icon={SmartPhone01Icon} size={16} aria-hidden data-swan-hint="手机预览"/>},
+] as const
+const PreviewCover=memo(function PreviewCover({phone}:{phone:boolean}) {
+  return <>
+    <div className="op-mast" aria-hidden>
+      <strong><img width="27" height="27" src="/swan.svg" alt=""/>天鹅 UI</strong>
+      {!phone&&<span>文档　　 组件　　 网站案例　　 设计灵感　　 AI 接入</span>}
+      {phone?<HugeiconsIcon icon={Menu01Icon} size={20}/>:<b>登录</b>}
+    </div>
+    <div className="op-cover" aria-hidden>
+      <div className="ops-art"><SwanArtwork/></div>
+      <strong>{hero.title.map(part=><span key={part}>{part}</span>)}</strong>
+      <small>{hero.subtitle}</small>
+      <div><i><HugeiconsIcon icon={ArrowRight01Icon} size={24}/></i>{hero.slide}</div>
+    </div>
+  </>
+})
 
 // Render the public notice itself without visiting the site or producing a page view.
 export function SitePreview({ announcement, changed }: { announcement:string; changed:boolean }) {
@@ -26,30 +46,18 @@ export function SitePreview({ announcement, changed }: { announcement:string; ch
   return <section className="ops-box ops-preview">
     <div className="ops-row">
       <h2>首页预览</h2>
-      <div className="op-plot-types" role="group" aria-label="预览尺寸">
-        <button type="button" aria-label="桌面预览" data-swan-hint="桌面预览" aria-pressed={!phone} onClick={()=>setPreview('desktop')}><HugeiconsIcon icon={ComputerIcon} size={16}/></button>
-        <button type="button" aria-label="手机预览" data-swan-hint="手机预览" aria-pressed={phone} onClick={()=>setPreview('phone')}><HugeiconsIcon icon={SmartPhone01Icon} size={16}/></button>
-      </div>
+      <GlassTabs aria-label="预览尺寸" size="sm" className="op-plot-types" options={screens}
+        value={phone?'phone':'desktop'} onValueChange={setPreview}/>
     </div>
     <div className="op-scene" ref={stage}>
       {width>0 && <div className="op-screen" data-phone={phone} style={{zoom,width:basis}}>
         {announcement && !dismissed && <AnnouncementBar locale="zh" announcement={announcement} dismissNotice={()=>dismiss(true)}/>}
-        <div className="op-mast" aria-hidden>
-          <strong><img width="27" height="27" src="/swan.svg" alt=""/>天鹅 UI</strong>
-          {!phone&&<span>文档　　 组件　　 网站案例　　 设计灵感　　 AI 接入</span>}
-          {phone?<HugeiconsIcon icon={Menu01Icon} size={20}/>:<b>登录</b>}
-        </div>
-        <div className="op-cover" aria-hidden>
-          <div className="ops-art"><SwanArtwork/></div>
-          <strong>{hero.title.map(part=><span key={part}>{part}</span>)}</strong>
-          <small>{hero.subtitle}</small>
-          <div><i><HugeiconsIcon icon={ArrowRight01Icon} size={24}/></i>{hero.slide}</div>
-        </div>
+        <PreviewCover phone={phone}/>
       </div>}
     </div>
     <div className="op-preview-note">
       <span data-pending={changed}>{changed?'尚未保存':announcement?'公告已发布':'暂无公告'}</span>
-      {dismissed && announcement && <button type="button" onClick={()=>dismiss(false)}>重新预览公告</button>}
+      {dismissed && announcement && <GlassButton size="sm" onClick={()=>dismiss(false)}>重新预览公告</GlassButton>}
     </div>
   </section>
 }

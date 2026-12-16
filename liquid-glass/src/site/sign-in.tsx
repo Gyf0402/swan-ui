@@ -4,8 +4,8 @@ import { Cancel01Icon, ViewIcon, ViewOffSlashIcon } from '@hugeicons/core-free-i
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { GlassButton } from '@/components/liquid-glass/glass-button'
-import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
+import { GlassButton } from '@/components/liquid-glass'
+import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { localizedPath,type Locale } from './i18n'
 import { Recover } from './space/security'
@@ -13,7 +13,6 @@ import { recoveryWords } from './space/recovery'
 import { copyFor } from './space/lex'
 import { termsVersion } from './space/policy-version'
 import { usePublication } from './publication'
-import { useWalkthrough } from './walkthrough'
 import { words } from './space/words'
 
 const copy = {
@@ -86,6 +85,12 @@ const copy = {
 
 type Issue = 'badName' | 'badPassword' | 'invalid' | 'taken' | 'forbidden' | 'unavailable' | 'disabled' | 'closed' | 'code'
 
+// The dialog already frosts the page. Keep its fields opaque to avoid capturing the backdrop on input.
+const signInField = {
+  size: 'lg', material: 'tinted', className: 'w-full bg-surface text-foreground border border-border',
+  clearable: false, optics: {shadow:.45,shadowOffset:.58,shadowSoftness:1.9},
+} as const
+
 function responseIssue(status: number, error?: string): Issue {
   if (status === 403 && error?.includes('邀请码')) return 'code'
   if (status === 403 && error?.includes('注册')) return 'closed'
@@ -101,9 +106,8 @@ function responseIssue(status: number, error?: string): Issue {
 export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose: () => void; onSuccess?: (data: import('./account').Profile) => void }) {
   const t = copy[locale]
   const labels=copyFor(locale)
-  const demo=useWalkthrough()
   const [recover,help]=useState(false)
-  const { registration, inviteOnly } = usePublication()
+  const { registration, inviteOnly, demo } = usePublication()
   const id = useId()
   const [open, setOpen] = useState(false)
   const [register, setRegister] = useState(false)
@@ -182,6 +186,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
   return (
     <GlassDialog
       open={open}
+      modal="trap-focus"
       onOpenChange={(next) => {
         if (!next) request.current?.abort()
         setOpen(next)
@@ -189,12 +194,13 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
       onOpenChangeComplete={(next) => { if (!next) onClose() }}
     >
       <GlassDialogContent className="swan-sign-in" tint={0.88} blur={17} initialFocus={() => username.current}>
-        <div className="swan-sign-in-body">
+        <div className="swan-sign-in-body"><div className="swan-sign-in-content">
           <div className="swan-sign-in-heading">
             <GlassDialogTitle>{recover ? labels.reset : register ? t.createTitle : t.signInTitle}</GlassDialogTitle>
-            <GlassDialogClose aria-label={t.close}>
+            <GlassButton size="sm" material="tinted" tempo="quick" className="size-9! p-0! bg-surface text-foreground" aria-label={t.close}
+              onClick={()=>{request.current?.abort();setOpen(false)}}>
               <HugeiconsIcon icon={Cancel01Icon} aria-hidden />
-            </GlassDialogClose>
+            </GlassButton>
           </div>
           <GlassDialogDescription className="swan-sign-in-note">
             {recover ? recoveryWords(locale).methods : register ? inviteOnly ? t.invited : t.createNote : t.signInNote}
@@ -204,19 +210,20 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
             <div>
               <label htmlFor={id + '-name'}>{t.username}</label>
               <GlassInput
-                ref={username} id={id + '-name'} name="username" size="lg" className="w-full" tint={0.93} blur={14}
-                clearable={false} required readOnly={pending} spellCheck={false} autoCapitalize="off"
+                {...signInField} ref={username} id={id + '-name'} name="username"
+                required readOnly={pending} spellCheck={false} autoCapitalize="off"
                 autoComplete="username" placeholder={'2–32 ' + t.characters}
                 aria-invalid={badName} aria-describedby={badName ? id + '-error' : undefined}
               />
             </div>
             <div>
               <div className="swan-password"><label htmlFor={id + '-password'}>{t.password}</label>
-                {!register&&<button disabled={pending} type="button" onClick={()=>{help(true);setIssue(null)}}>{labels.forgot}</button>}</div>
+                {!register&&<GlassButton size="sm" material="tinted" className="bg-surface" disabled={pending}
+                  type="button" onClick={()=>{help(true);setIssue(null)}}>{labels.forgot}</GlassButton>}</div>
               <GlassInput
                 key={register ? 'new' : 'current'}
-                ref={secret} id={id + '-password'} name="password" size="lg" className="w-full" tint={0.93} blur={14}
-                clearable={false} required readOnly={pending} type={visible ? 'text' : 'password'}
+                {...signInField} ref={secret} id={id + '-password'} name="password"
+                required readOnly={pending} type={visible ? 'text' : 'password'}
                 autoComplete={register ? 'new-password' : 'current-password'} placeholder={'8–128 ' + t.characters}
                 spellCheck={false} autoCapitalize="off" autoCorrect="off"
                 aria-invalid={badPassword} aria-describedby={badPassword ? id + '-error' : undefined}
@@ -232,9 +239,9 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
             </div>
             {register&&inviteOnly&&<div>
               <label htmlFor={id+'-invite'}>{t.invite}</label>
-              <GlassInput ref={invitation} id={id+'-invite'} name="invitation" size="lg" className="w-full" tint={0.93} blur={14}
+              <GlassInput {...signInField} ref={invitation} id={id+'-invite'} name="invitation"
                 required readOnly={pending} maxLength={64} spellCheck={false} autoCapitalize="characters" autoComplete="off"
-                placeholder="XXXXX-XXXXX-XXXXX-XXXXX" clearable={false} aria-invalid={issue==='code'}
+                placeholder="XXXXX-XXXXX-XXXXX-XXXXX" aria-invalid={issue==='code'}
                 aria-describedby={issue==='code'?id+'-error':undefined}/>
             </div>}
             {register && (
@@ -249,17 +256,18 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
               </label>
             )}
             {((register && !registration) || issue) && <p className="swan-sign-in-error" id={id + '-error'} role="alert">{register && !registration ? t.closed : issue && t[issue]}</p>}
-            <GlassButton type="submit" size="lg" material="tinted" className="w-full bg-[#006de2] text-white dark:bg-[#0875e8]" disabled={pending || (register && !registration)}>
+            <GlassButton type="submit" size="lg" material="tinted" tempo="quick" className="w-full bg-[#006de2] text-white dark:bg-[#0875e8]" disabled={pending || (register && !registration)}>
               {pending ? (register ? t.registering : t.loggingIn) : (register ? t.register : t.login)}
             </GlassButton>
-            {demo&&!register&&<GlassButton type="button" onClick={()=>void submit()} size="lg" disabled={pending} className="w-full">{words(locale).demo}</GlassButton>}
+            {demo&&!register&&<GlassButton type="button" onClick={()=>void submit()} size="lg" tint={0.88} disabled={pending} className="w-full">{words(locale).demo}</GlassButton>}
           </form>
           {(registration || register) && <div className="swan-sign-in-mode">
             {register ? t.hasAccount : t.newHere}
-            <button type="button" disabled={pending} onClick={switchMode}>{register ? t.login : t.create}</button>
+            <GlassButton size="sm" material="tinted" className="bg-surface" type="button" disabled={pending}
+              onClick={switchMode}>{register ? t.login : t.create}</GlassButton>
           </div>}
           </>}
-        </div>
+        </div></div>
       </GlassDialogContent>
     </GlassDialog>
   )

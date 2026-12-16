@@ -39,9 +39,8 @@
 .pc-state[data-tone=ok] {color: var(--kind-new)}
 .pc-state[data-tone=warn] {color: var(--kind-removed)}
 .pc-tabs {min-width: 0; margin-top: 6px}
-.pc-tabs .pm-segments {display: inline-flex; max-width: 100%}
-.pc-tabs .pm-segments button {gap: 6px}
-.pc-tabs .pm-segments span {font-size: 12px; font-weight: 470}
+.pc-tabs [role=radiogroup] {max-width: 100%}
+.pc-tabs .pc-count {font-size: 12px; font-weight: 470; margin-inline-start: 2px}
 .pc-toolbar {gap: 14px; padding-bottom: 16px}
 
 .pc-orders {display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; column-gap: clamp(18px,3cqi,38px)}
@@ -94,8 +93,7 @@
 .uc-dialog .pc-form {gap: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere}
 .pc-form .pm-pair {gap: 13px 16px}
 .pc-form .pc-wide {grid-column: 1 / -1}
-.uc-dialog .pc-form label:not(.pm-toggle) {gap: 6px; min-width: 0}
-.uc-dialog .pc-form label.pm-toggle {display: flex; align-items: center; gap: 9px}
+.uc-dialog .pc-form label {gap: 6px; min-width: 0}
 .uc-dialog .pc-form :is(input:not([type=checkbox]),textarea,.swan-choice) {
   min-width: 0;
   width: 100%;
@@ -129,23 +127,22 @@
   .pc-statement {gap: 24px}
 }
 @container commerce (max-width: 600px) {
-  .pc-business > .pm-head {display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 12px}
-  .pc-business > .pm-head > div {display: contents}
-  .pc-business > .pm-head p {grid-column: 1 / -1; grid-row: 2; margin: 0}
-  .pc-business > .pm-head button {grid-area: 1 / 2}
-  .pc-tabs .pm-segments {display: flex; flex-wrap: wrap; border-radius: 17px; gap: 2px}
-  .pc-tabs .pm-segments button {flex: 1 auto; min-height: 32px; padding: 5px 7px; font-size: 12px; gap: 4px}
+  .pc-tabs [role=radiogroup] {display: flex; gap: 2px}
+  .pc-tabs [role=radio] {min-width: 0; flex: 1 auto; padding-inline: 4px; font-size: 12px}
   .pc-orders > section {grid-template-columns: minmax(0,1fr) auto; gap: 10px}
   .pc-orders > section > div {grid-column: 1 / -1}
   .pc-orders strong {grid-area: 2 / 1; text-align: start}
   .pc-orders > section:has(button) .pc-state {grid-area: 3 / 1; justify-self: start}
   .pc-orders button {grid-area: 2 / 2 / span 2}
   .pc-statement {grid-template-columns: minmax(0,1fr)}
-  .pc-toolbar .sn-button {padding-inline: 11px}
   .pc-stats {grid-column: 1 / -1; max-width: none}
   .pc-card footer {grid-column: 1 / -1; justify-content: start}
   .pc-ledger > section {grid-template-columns: minmax(0,1fr) auto; gap: 8px}
   .pc-ledger > section > div:nth-child(2) {grid-area: 2 / 1 / auto / -1}
+}
+@container commerce (max-width: 470px) {
+  .pc-tabs [role=radio] {height: 44px; line-height: 1.35; padding-inline: 1px}
+  .pc-tabs .pc-count {display: block; margin: 1px 0 0}
 }
 @container commerce (max-width: 390px) {
   .pc-summary .pm-pricing {grid-template-columns: minmax(0,1fr); gap: 6px}
@@ -154,6 +151,11 @@
   .pc-totals dd {font-size: 18px}
   .pc-card {grid-template-columns: minmax(0,1fr); gap: 14px}
   .pc-rule {display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; text-align: start}
+  .pc-export button {padding-inline: 8px; gap: 4px}
+}
+@container commerce (max-width: 285px) {
+  .pc-export button svg {display: none}
+  .pc-tabs [role=radio] {white-space: normal; height: auto; min-height: 52px}
 }
 @media (max-width: 560px) {
   .pc-form .pm-pair {grid-template-columns: minmax(0,1fr)}

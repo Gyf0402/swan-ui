@@ -1,0 +1,20 @@
+{
+  "slug": "slide-navigator",
+  "name": "SlideNavigator",
+  "title": "演示文稿缩略图导航",
+  "summary": "支持逐页切换与缩略图直达的演示文稿预览导航，联动页码、主画面与当前页标记。",
+  "category": "navigation",
+  "tags": [
+    "演示文稿",
+    "幻灯片",
+    "缩略图",
+    "翻页",
+    "导航",
+    "slides",
+    "presentation",
+    "thumbnail"
+  ],
+  "author": "zhuzhuc",
+  "license": "MIT",
+  "entry": "index.tsx"
+}

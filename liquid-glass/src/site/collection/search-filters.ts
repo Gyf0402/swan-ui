@@ -1,7 +1,8 @@
 // Declared discovery facts only. Unknown or missing metadata never becomes a
 // guessed framework, licence or visual class; it stays outside the facet.
 import { flags, hasFlag } from './search-meta.ts'
-import type { Result } from './grid.ts'
+import type { Category } from './classify.ts'
+import { categoryOf, sourceOf, type Filter, type Result } from './grid.ts'
 
 export const discoveryStacks = ['react','next','tailwind','html','vue'] as const
 export const discoveryEffects = ['motion','gsap','three'] as const
@@ -117,6 +118,13 @@ export function matchesDiscovery(facts:EntryFacts,filters:DiscoveryFilters) {
   return matches(filters.stack,facts.stack)&&matches(filters.effect,facts.effect)&&matches(filters.license,facts.license)
 }
 
+// A single predicate keeps rows, category counts and preview counts on the
+// same discovery-filtered data, including while declared facts are missing.
+export function discoveryMatcher(filters:DiscoveryFilters,facts:FactMap):((entry:Result)=>boolean)|undefined {
+  if(activeDiscoveryFilters(filters)===0)return
+  return entry=>matchesDiscovery(factsOf(entry,facts),filters)
+}
+
 export function filterDiscovery(entries:Result[],filters:DiscoveryFilters,bits:FactMap) {
   const rows=entries.filter(entry=>matchesDiscovery(factsOf(entry,bits),filters))
   const counts:FactCounts={stack:{},effect:{},license:{}}
@@ -159,4 +167,90 @@ export function availableDiscoveryFilters(filters:DiscoveryFilters,entries:Resul
 
 export function sameDiscoveryFilters(a:DiscoveryFilters,b:DiscoveryFilters) {
   return keys.every(key=>a[key].length===b[key].length&&a[key].every((value,i)=>value===b[key][i]))
+}
+
+// Stable relaxation tiers & tie-breaker order:
+// 1. Secondary/advanced refinements first (keep the user's category & source).
+// 2. Structural scope filters (category, group) only if no Tier-1 relaxation helps.
+// Within each tier, higher unlocked count wins; ties break by this fixed order.
+export const relaxTiers = [
+  ['effect', 'license', 'preview', 'stack'],
+  ['category', 'group'],
+] as const
+export const relaxOrder = ['effect', 'license', 'preview', 'stack', 'category', 'group'] as const
+export type RelaxTarget = typeof relaxOrder[number]
+export type RelaxContext = {
+  query: string
+  entries: Result[]
+  group: Filter
+  category?: Category
+  preview: boolean
+  discovery: DiscoveryFilters
+  facts: FactMap
+  complete: boolean
+}
+export type RelaxSuggestion = { target: RelaxTarget; count: number }
+
+function countMatches(
+  entries: Result[],
+  group: Filter,
+  category: Category | undefined,
+  preview: boolean,
+  discovery: DiscoveryFilters,
+  facts: FactMap,
+) {
+  const hasDiscovery = activeDiscoveryFilters(discovery) > 0
+  let count = 0
+  for (const entry of entries) {
+    const source = sourceOf(entry)
+    if (source === 'scene') continue
+    if (group !== 'all' && group !== source) continue
+    if (group === '21st' && preview && entry.kind === 'snapshot' && !(entry.info.tile || entry.info.image)) continue
+    if (category && categoryOf(entry) !== category) continue
+    if (hasDiscovery && !matchesDiscovery(factsOf(entry, facts), discovery)) continue
+    count++
+  }
+  return count
+}
+
+// Suggest at most one verifiable single-filter relaxation from complete local
+// data. Prefer secondary refinements over structural scope; within each tier,
+// higher unlocked count wins and ties break deterministically by relaxOrder.
+export function suggestFilterRelaxation(ctx: RelaxContext): RelaxSuggestion | null {
+  if (!ctx.complete || !ctx.query.trim()) return null
+  // The visual details endpoint can return 200 while omitting stale snapshot
+  // records. Hide relaxation counts whenever any matched snapshot lacks facts.
+  if (activeDiscoveryFilters(ctx.discovery) > 0 && ctx.entries.some(entry => entry.kind === 'snapshot' && !ctx.facts.has(entry.id))) {
+    return null
+  }
+  if (countMatches(ctx.entries, ctx.group, ctx.category, ctx.preview, ctx.discovery, ctx.facts) > 0) return null
+  for (const tier of relaxTiers) {
+    let best: RelaxSuggestion | null = null
+    for (const target of tier) {
+      let count = 0
+      if (target === 'effect') {
+        if (!ctx.discovery.effect.length) continue
+        count = countMatches(ctx.entries, ctx.group, ctx.category, ctx.preview, { ...ctx.discovery, effect: [] }, ctx.facts)
+      } else if (target === 'license') {
+        if (!ctx.discovery.license.length) continue
+        count = countMatches(ctx.entries, ctx.group, ctx.category, ctx.preview, { ...ctx.discovery, license: [] }, ctx.facts)
+      } else if (target === 'preview') {
+        if (ctx.group !== '21st' || !ctx.preview) continue
+        count = countMatches(ctx.entries, ctx.group, ctx.category, false, ctx.discovery, ctx.facts)
+      } else if (target === 'stack') {
+        if (!ctx.discovery.stack.length) continue
+        count = countMatches(ctx.entries, ctx.group, ctx.category, ctx.preview, { ...ctx.discovery, stack: [] }, ctx.facts)
+      } else if (target === 'category') {
+        if (!ctx.category) continue
+        count = countMatches(ctx.entries, ctx.group, undefined, ctx.preview, ctx.discovery, ctx.facts)
+      } else if (target === 'group') {
+        // Removing group while preview=1 would implicitly drop preview too.
+        if (ctx.group === 'all' || ctx.preview) continue
+        count = countMatches(ctx.entries, 'all', ctx.category, false, ctx.discovery, ctx.facts)
+      }
+      if (count > (best?.count ?? 0)) best = { target, count }
+    }
+    if (best) return best
+  }
+  return null
 }

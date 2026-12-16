@@ -1,10 +1,9 @@
-import {useEffect,useState} from 'react'
-import {GlassButton,GlassTabs} from '@/components/liquid-glass'
-import {GlassInput} from '@/components/liquid-glass/glass-input'
+import {memo,useRef,useState} from 'react'
+import {GlassButton,GlassButtonGroup,GlassButtonGroupItem,GlassButtonGroupSeparator,GlassTabs} from '@/components/liquid-glass'
 import {SwanSelect} from '../controls/choice'
 import {Icon} from '../space/controls'
 import {useData} from '../space/model'
-import {Pill,ViewLink,useDesk,type Management} from './management'
+import {DeskSearch,Pill,ViewLink,useDesk,type Management} from './management'
 import './recommend.css'
 
 const problems={compile:'编译失败',runtime:'运行失败',absent:'缺少源码',blank:'画面空白',empty:'缺少示例',utility:'无独立界面',values:'缺少有效数据'}
@@ -22,20 +21,15 @@ function Tagline({item}:{item:Resource}){
     <small><bdi>{item.author||item.source}</bdi> · {item.category}{item.issue&&' · '+problems[item.issue]}</small></span>
 }
 function Finder({mode,selected,disabled,choose,close}:{mode:Mode;selected:string;disabled:boolean;choose:(r:Resource)=>void;close:()=>void}){
-  const [value,edit]=useState('')
   const [term,set]=useState('')
   const label=mode==='review'?'搜索预览异常的条目':mode==='current'?'选择要维护的详情页':'搜索要置顶的内容'
-  useEffect(()=>{
-    const timer=window.setTimeout(()=>set(value.trim()),180)
-    return ()=>window.clearTimeout(timer)
-  },[value])
   const {data,failed,retry}=useData<Data>('/api/admin/recommend?find=1'+(mode==='review'?'&check=1':'')+'&q='+encodeURIComponent(term))
   const hits=data?.results.filter(r=>selected!==r.id)
-  return <div className="rc-finder" onKeyDown={e=>{if(e.key==='Escape')close()}}>
+  return <div className="rc-finder" onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing)close()}}>
     <div className="rc-findhead">
-      <GlassInput className="w-full" maxLength={100} value={value} onValueChange={edit} aria-label={label}
-        clearLabel="清空" start={<Icon name="search"/>} placeholder={label+'，支持名称、分类和作者'}/>
-      <button type="button" className="pm-link" onClick={close}>取消</button>
+      <DeskSearch label={label} maxLength={100} delay={180} search={value=>set(value.trim())}
+        placeholder={label+'，支持名称、分类和作者'}/>
+      <GlassButton size="sm" tempo="quick" material="tinted" className="bg-surface text-foreground" onClick={close}>取消</GlassButton>
     </div>
     <div className="rc-options">
       {failed?<button className="pm-link" onClick={retry}>加载失败，重试</button>:!hits?<small>搜索中…</small>:
@@ -51,7 +45,7 @@ function RuleBar({policy,save,busy,canManage}:{policy:Policy;save:(window:number
   const different=strict!==policy.strict||window!==policy.window
   return <div className="pm-panel rc-controls">
     <div className="rc-section"><div><h3>全站推荐策略</h3><p>只在相关资源里优先展示新作，不读取个人浏览记录。</p></div>
-      {canManage?<GlassButton size="sm" material="tinted" disabled={!different||busy} onClick={()=>save(window,strict)}>保存策略</GlassButton>:
+      {canManage?<GlassButton size="sm" tempo="quick" className="uc-primary" material="tinted" disabled={!different||busy} onClick={()=>save(window,strict)}>保存策略</GlassButton>:
         <Pill>只读策略</Pill>}</div>
     {canManage?<div className="rc-config">
       <div><span>匹配范围</span><GlassTabs aria-label="匹配范围" size="sm" value={strict?'strict':'balanced'}
@@ -77,7 +71,7 @@ function RuleBar({policy,save,busy,canManage}:{policy:Policy;save:(window:number
 }
 type Usage={enabled:boolean;rows:{area:string;event:string;n:number}[]}
 const countText=(n:number)=>n.toLocaleString('zh-CN')
-function RecommendationRates(){
+const RecommendationRates=memo(function RecommendationRates(){
   const [period,selectPeriod]=useState('30')
   const {data,failed,retry}=useData<Usage>('/api/admin/engagement?days='+period)
   const types=[['related','相关推荐'],['fresh','近期新作']] as const
@@ -117,12 +111,18 @@ function RecommendationRates(){
       <p>只汇总允许统计的访问。可在 <a className="pm-link" href="#analytics">访问统计 · 内容使用</a> 导出分栏目明细。</p>
     </>}
   </details>
-}
+})
 
 export function Recommendations(props:Management){
   const [id,set]=useState('')
   const [mode,open]=useState<Mode|null>(null)
   const [reason,expand]=useState('')
+  const opener=useRef<HTMLElement>(null)
+  const toggle=(next:Mode,button:HTMLElement)=>{
+    opener.current=button
+    open(mode===next?null:next)
+  }
+  const close=()=>{open(null);opener.current?.focus({preventScroll:true})}
   const {data,busy,submit,issue,wait,retry}=useDesk<Data>(props,'recommend',id?'?id='+encodeURIComponent(id):'')
   const access=useData<{self:{owner:boolean;permissions:string[]}}>('/api/admin/roles?view=self',props.refresh)
   const canManage=props.owner||!!access.data?.self.permissions.includes('recommend.manage')
@@ -130,9 +130,14 @@ export function Recommendations(props:Management){
   const {settings,current,items,excluded,unavailable,pool}=data
   const version=settings.version
   const update=(action:Action,target:string)=>void submit({action,id:current?.id,target,version},
-    {pin:'已置顶，详情页同步更新',restore:'已恢复自动推荐',hide:'本页已排除该项'}[action],()=>open(null))
+    {pin:'已置顶，详情页同步更新',restore:'已恢复自动推荐',hide:'本页已排除该项'}[action],mode?close:undefined)
   const pinned=items.filter(r=>r.reason==='pin').length
   const reset=(item:string)=><button className="pm-link" disabled={busy} onClick={()=>update('restore',item)}>恢复自动</button>
+  const resource=<>
+    <i><Icon name="works" size={19}/></i>
+    {current?<Tagline item={current}/>:<span>请选择资源</span>}
+    <span className="rc-change">切换资源 <Icon name="down" size={14}/></span>
+  </>
   return <div className="pm-stack rc-panel">
     <RuleBar key={settings.window+'-'+settings.strict} policy={settings} busy={busy} canManage={canManage} save={(window,strict)=>void submit({action:'policy',window,strict,version},'全站推荐策略已更新')}/>
     {issue&&<div className="rc-retry">{issue}<button className="pm-link" onClick={retry}>刷新</button></div>}
@@ -144,20 +149,23 @@ export function Recommendations(props:Management){
       <div className="rc-health">
         <span>自动推荐候选 <b>{pool.eligible.toLocaleString('zh-CN')}</b></span>
         {settings.window>0&&<span>近 {settings.window} 天上新 <b>{pool.fresh.toLocaleString('zh-CN')}</b></span>}
-        {pool.needsReview>0&&<button type="button" className="pm-link" aria-expanded={mode==='review'} onClick={()=>open(mode==='review'?null:'review')}>预览待检查 · {pool.needsReview}</button>}
+        {pool.needsReview>0&&<GlassButton size="sm" tempo="quick" material="tinted" className="bg-surface text-foreground"
+          disabled={busy} aria-expanded={mode==='review'} onClick={e=>toggle('review',e.currentTarget)}>预览待检查 · {pool.needsReview}</GlassButton>}
       </div>
       <div className="rc-lineage">
-        <button className="rc-root" type="button" onClick={()=>open(mode==='current'?null:'current')} aria-expanded={mode==='current'}>
-          <i><Icon name="works" size={19}/></i>
-          {current?<Tagline item={current}/>:<span>请选择资源</span>}
-          <span className="rc-change">切换资源 <Icon name="down" size={14}/></span>
-        </button>
-        {canManage&&<GlassButton size="sm" material="tinted" disabled={!current||busy||pinned===3} aria-expanded={mode==='pin'}
-          onClick={()=>open(mode==='pin'?null:'pin')}>添加置顶 · {pinned}/3</GlassButton>}
+        {canManage?<GlassButtonGroup className="ops-toolbar bg-surface text-foreground rounded-[18px]" size="sm" tempo="quick" aria-label="推荐资源" disabled={busy}>
+          <GlassButtonGroupItem className="rc-root" onClick={e=>toggle('current',e.currentTarget)} aria-expanded={mode==='current'}>
+            {resource}
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem className="rc-pin pm-confirm" disabled={!current||pinned>=3} aria-expanded={mode==='pin'}
+            onClick={e=>toggle('pin',e.currentTarget)}>添加置顶 <span>{pinned}/3</span></GlassButtonGroupItem>
+        </GlassButtonGroup>:<GlassButton className="rc-root bg-surface text-foreground rounded-[18px]" size="sm" tempo="quick" material="tinted"
+          onClick={e=>toggle('current',e.currentTarget)} aria-expanded={mode==='current'}>{resource}</GlassButton>}
       </div>
-      {mode&&<Finder key={mode} mode={mode} disabled={busy} selected={current?.id||''} close={()=>open(null)} choose={r=>{
+      {mode&&<Finder key={mode} mode={mode} disabled={busy} selected={current?.id||''} close={close} choose={r=>{
         if(mode==='pin')update('pin',r.id)
-        else{set(r.id);open(null);expand('')}
+        else{set(r.id);close();expand('')}
       }}/>}
       {current?.issue&&<p className="rc-hint">上次预览检查发现「{problems[current.issue]}」。已暂停自动推荐此资源，重新渲染通过后会自动恢复。</p>}
       <div className="rc-list">

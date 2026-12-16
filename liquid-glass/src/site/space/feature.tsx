@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { FrameSection } from '../chrome'
 import { localizedPath, type Locale } from '../i18n'
 import { ResourceCard } from './tile'
@@ -28,11 +28,17 @@ export function FeatureIntro({locale,feature,active}:{locale:Locale;feature:Feat
       <h2 className="font-display" dir="auto">{feature.title}</h2>
       {feature.summary&&<p dir="auto">{feature.summary}</p>}
     </div>
-    <div className="ed-actions">
-      {active?<a href={featureUrl(locale)}><Icon name="back" size={15}/>{t.editPick}</a>:
-        <a href={url}>{t.readFeature}<Icon name="forward" size={15}/></a>}
-      <GlassButton size="sm" onClick={share} icon={<Icon name="pin" size={15}/>}><span aria-live="polite">{state||t.featureShare}</span></GlassButton>
-    </div>
+    <GlassButtonGroup size="sm" tempo="quick" className="ed-actions bg-surface text-foreground" aria-label={t.feature}>
+      <GlassButtonGroupItem asChild>
+        {active?<a href={featureUrl(locale)}><Icon name="back" size={15}/>{t.editPick}</a>:
+          <a href={url}>{t.readFeature}<Icon name="forward" size={15}/></a>}
+      </GlassButtonGroupItem>
+      <GlassButtonGroupSeparator/>
+      <GlassButtonGroupItem onClick={share} aria-label={t.featureShare} data-swan-hint={t.featureShare}>
+        <Icon name="pin" size={15}/><span className="ed-share-label">{t.featureShare}</span>
+      </GlassButtonGroupItem>
+    </GlassButtonGroup>
+    <span className="ed-share-state" role="status">{state}</span>
     <span className="ed-stack" aria-hidden><i/><i/><i/></span>
   </section>
 }
@@ -48,7 +54,7 @@ export function HomeEdit({locale}:{locale:Locale}){
         <h2 className="font-display" dir="auto">{feature?.title||t.editPick}</h2>
         {feature?.summary&&<p dir="auto">{feature.summary}</p>}
       </div>
-      <a className="ed-all" href={featureUrl(locale,feature?.id)}>{feature?t.readFeature:t.seePicks}<Icon name="forward" size={15}/></a>
+      <GlassButton size="sm" asChild><a className="ed-all" href={featureUrl(locale,feature?.id)}>{feature?t.readFeature:t.seePicks}<Icon name="forward" size={15}/></a></GlassButton>
     </div>
     <div className="sw-grid">
       {front.map(item=><ResourceCard key={item.id} item={item} locale={locale}/>)}

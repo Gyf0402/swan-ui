@@ -1,12 +1,10 @@
-import { FeedbackLink } from '../space/feedback-link'
 import { Link, useHydrated, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowLeft02Icon, ArrowUpRight01Icon, ComputerIcon, SmartPhone01Icon } from '@hugeicons/core-free-icons'
-import { GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { DEMOS } from '@/docs/demos'
-import { SaveComponent } from '../account'
-import { AgentMenu } from '../ai-handoff'
+import { ItemActions } from './item-actions'
 import { column } from '../chrome'
 import { usePublication } from '../publication'
 import { CodeBlock, InstallCommand } from '../code'
@@ -52,13 +50,14 @@ function Flow({ entry, locale }: { entry: Extract<Entry, { kind: 'scene' }>; loc
   return <>
     <div className="sw-walk">
       <div className="sw-art" aria-hidden><ScenePreview key={step} slug={scene.slug} locale={locale} step={step} /></div>
-      <div className="sw-steps" role="group" aria-label={t.steps}>
+      <div className="sw-steps">
         <h2>{t.steps}</h2>
-        {scene.steps.map((s, i) => (
-          <button key={i} type="button" onClick={() => setStep(i)} aria-pressed={step === i}>
-            <span>{i + 1}</span>{s[locale]}
-          </button>
-        ))}
+        <GlassTabs orientation="vertical" aria-label={t.steps} value={String(step)}
+          onValueChange={value => setStep(Number(value))}
+          options={scene.steps.map((s, i) => ({
+            value: String(i),
+            label: <span className="sw-step"><span>{i + 1}</span>{s[locale]}</span>,
+          }))} />
       </div>
     </div>
     <div className="sw-row">
@@ -113,21 +112,21 @@ function Playground({ entry, locale }: { entry: Exclude<Entry, {kind: 'scene'}>;
       <div className="sw-tools">
         <GlassTabs size="sm" aria-label={terms.example} options={[{ value: 'preview', label: terms.preview }, { value: 'code', label: terms.code }]}
           value={mode} onValueChange={setMode} />
-        {mode === 'preview' && <div className="sw-width">
+        {mode === 'preview' && wide && <div className="sw-width">
           {phone && <>
             <span className="sw-viewport-size">390 × 844</span>
-            <button type="button" className="sw-viewport-scale" aria-pressed={actual}
+            <GlassButton size="sm" className="sw-viewport-scale" aria-pressed={actual}
               aria-label={actual ? t.deviceFit : t.deviceSize} data-swan-hint={actual ? t.deviceFit : t.deviceSize}
               onClick={() => setActual(value => !value)}>
               {actual ? <svg aria-hidden width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2v4H2m10-4v4h4M6 16v-4H2m10 4v-4h4" /></svg> : '1:1'}
-            </button>
+            </GlassButton>
           </>}
-          {[false, true].map(mobile => (
-            <button key={String(mobile)} type="button" aria-pressed={phone === mobile} aria-label={mobile ? t.phone : t.wide}
-              data-swan-hint={mobile ? t.phone : t.wide} onClick={() => { setPhone(mobile); setActual(false) }}>
-              <HugeiconsIcon icon={mobile ? SmartPhone01Icon : ComputerIcon} size={18} />
-            </button>
-          ))}
+          <GlassTabs size="sm" aria-label={terms.preview} value={phone ? 'phone' : 'wide'}
+            onValueChange={value => { setPhone(value === 'phone'); setActual(false) }}
+            options={(['wide', 'phone'] as const).map(value => ({
+              value, 'aria-label': t[value],
+              label: <span data-swan-hint={t[value]}><HugeiconsIcon icon={value === 'phone' ? SmartPhone01Icon : ComputerIcon} size={18} aria-hidden /></span>,
+            }))} />
         </div>}
       </div>
       <div hidden={mode !== 'preview'} className="sw-preview-pair" data-compare={phone || undefined}>
@@ -184,12 +183,8 @@ export function Detail({ entry, locale }: Props) {
         <header>
           <div className="sw-heading">
             <h1 className="font-display">{entry.title[locale]}</h1>
-            <div className="sw-actions">
-              <AgentMenu id={entry.id} locale={locale} title={entry.title[locale]}
-                example={entry.kind==='glass'?DEMOS[entry.doc.hero!].source:undefined}/>
-              <FeedbackLink locale={locale} id={entry.id} />
-              <SaveComponent slug={entry.id} locale={locale} />
-            </div>
+            <ItemActions id={entry.id} locale={locale} title={entry.title[locale]}
+              example={entry.kind==='glass'?DEMOS[entry.doc.hero!].source:undefined} />
           </div>
           {entry.kind === 'glass' ? <GlassCredit locale={locale} /> :
             <p className="sw-author">{entry.kind === 'community' ? entry.sample.author + ' · ' + entry.sample.license : t[entry.scene.platform]}</p>}

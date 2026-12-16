@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import type { Locale } from '../i18n'
+import { UI } from '../ui'
 import './preview-stage.css'
 
 const controls = {
@@ -66,22 +68,25 @@ export function PreviewStage({locale, preview, tabs, children, resize = true}: S
       void root.current?.requestFullscreen?.().catch(() => {})
     }
   }
+  const screen = {
+    'aria-label': full ? close : expand,
+    'data-swan-hint': full ? close : expand,
+    onClick: toggle,
+  }
+  const screenIcon = <svg viewBox="0 0 20 20" aria-hidden>
+    <path d={full ? 'M7.5 3v4.5H3M12.5 3v4.5H17M3 12.5h4.5V17M17 12.5h-4.5V17' : 'M3 8V3h5M12 3h5v5M3 12v5h5m4 0h5v-5'} />
+  </svg>
   return <div ref={root} className="sw-stage sw-fit" data-swan-popup-root="" data-full={full || undefined}>
     <div className="sw-tools">
       {tabs}
-      {(preview || full) && <div className="sw-resize">
-        {preview && resize && <>
-          <button type="button" data-swan-hint={fitText} aria-label={fitText} aria-pressed={fit} onClick={()=>setFit(true)}>
-            <svg viewBox="0 0 20 20" aria-hidden><path d="M7 3H3v4M13 3h4v4M3 13v4h4m6 0h4v-4"/><rect x="6" y="7" width="8" height="6" rx="1" /></svg>
-          </button>
-          <button type="button" data-swan-hint={originalText} aria-label={originalText} aria-pressed={!fit} onClick={()=>setFit(false)}>1:1</button>
-        </>}
-        <button type="button" aria-label={full ? close : expand} data-swan-hint={full ? close : expand} onClick={toggle}>
-          <svg viewBox="0 0 20 20" aria-hidden>
-            <path d={full ? 'M7.5 3v4.5H3M12.5 3v4.5H17M3 12.5h4.5V17M17 12.5h-4.5V17' : 'M3 8V3h5M12 3h5v5M3 12v5h5m4 0h5v-5'} />
-          </svg>
-        </button>
-      </div>}
+      {preview && resize ? <GlassButtonGroup size="sm" tempo="quick" className="sw-resize bg-surface text-foreground" aria-label={UI[locale].code.preview}>
+        <GlassButtonGroupItem data-swan-hint={fitText} aria-label={fitText} aria-pressed={fit} onClick={()=>setFit(true)}>
+          <svg viewBox="0 0 20 20" aria-hidden><path d="M7 3H3v4M13 3h4v4M3 13v4h4m6 0h4v-4"/><rect x="6" y="7" width="8" height="6" rx="1" /></svg>
+        </GlassButtonGroupItem>
+        <GlassButtonGroupItem data-swan-hint={originalText} aria-label={originalText} aria-pressed={!fit} onClick={()=>setFit(false)}>1:1</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator />
+        <GlassButtonGroupItem {...screen}>{screenIcon}</GlassButtonGroupItem>
+      </GlassButtonGroup> : (preview || full) && <GlassButton size="sm" className="sw-resize" {...screen}>{screenIcon}</GlassButton>}
     </div>
     {children(fit)}
   </div>

@@ -49,9 +49,9 @@
 .sp-zero,.sp-split h3+p{padding:24px 0 8px}
 .sp-form{display:flex;flex-direction:column;align-items:stretch;gap:17px;min-width:0}
 .sp-form label:not(.sp-upload label),.uc-dialog .sp-form label:not(.sp-consent){display:grid;gap:8px;font-weight:530;font-size:14px;line-height:1.55;margin:0}
-.sp-form input:not([type=checkbox],[type=file]),.sp-form textarea,.sp-form .swan-choice{box-sizing:border-box;width:100%;min-width:0;padding:11px 14px;font-size:14px;font-weight:410;color:inherit;line-height:1.6;border-radius:13px;background:var(--background);border:1px solid var(--border)}
+.sp-form input:not([type=checkbox],[type=file],[type=radio],.sp-field *),.sp-form textarea,.sp-form .swan-choice{box-sizing:border-box;width:100%;min-width:0;padding:11px 14px;font-size:14px;font-weight:410;color:inherit;line-height:1.6;border-radius:13px;background:var(--background);border:1px solid var(--border)}
 .sp-form textarea{resize:none;min-height:85px}
-.sp-form :is(input,.swan-choice,textarea):focus-visible{outline:2px solid var(--sp-blue);outline-offset:2px}
+.sp-form :is(input:not(:where(.sp-field *)),.swan-choice,textarea):focus-visible{outline:2px solid var(--sp-blue);outline-offset:2px}
 .sp-form label.sp-consent,.uc-dialog .sp-form label.sp-consent{display:flex;align-items:flex-start;gap:8px;margin:0;cursor:pointer;font-size:13px}
 .sp-consent input{accent-color:var(--sp-blue);margin-top:4px}
 .sp-form footer,.uc-dialog .sp-form footer{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin:0}
@@ -59,14 +59,14 @@
 .sp-form .sp-bad,.sp-bad,.uc-dialog .sp-bad{color:var(--sp-error)}
 /* The settings, recovery and feedback forms share field sizing. Other studio
    editors choose their own controls, including the glass input demos. */
-.sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,:has(.sc-control)){
+.sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,.sc-backup){
   --sp-good:var(--kind-new);--sp-error:var(--kind-removed);
   gap:16px;overflow-wrap:anywhere
 }
-.sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,:has(.sc-control)) label:not(.sp-consent){
+.sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,.sc-backup) label:not(.sp-consent){
   grid-template-columns:minmax(0,1fr);gap:6px;font-weight:540;min-width:0
 }
-.sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,:has(.sc-control)) :is(input:not([type=checkbox]),textarea,.swan-choice){
+.sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,.sc-backup) :is(input:not([type=checkbox],[type=radio],.sp-field *),textarea,.swan-choice){
   min-height:38px;padding:8px 11px;color:var(--foreground);background:var(--surface);
   border:1px solid var(--border-strong);border-radius:10px;font-size:var(--text-body-sm);
   font-weight:400;line-height:1.5;box-shadow:inset 0 1px 2px color-mix(in srgb,var(--border) 32%,transparent)
@@ -74,15 +74,22 @@
 .sp-form:is(.sp-request,.fb-form) textarea{resize:vertical;min-height:116px}
 .sp-form:is(.sp-request,.sp-account-form) label.sp-consent{display:flex;align-items:flex-start;line-height:1.55;font-weight:450}
 .sp-form:is(.sp-request,.sp-account-form) .sp-consent input{flex:none;margin-top:2px}
-.sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,:has(.sc-control)) :is(input,textarea,.swan-choice):focus-visible{
+.sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,.sc-backup) :is(input:not(:where(.sp-field *)),textarea,.swan-choice):focus-visible,
+.sp-form .sp-field:has(>input:focus-visible){
   outline:2px solid var(--ring);outline-offset:2px
 }
 @media(pointer:coarse){
-  .sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,:has(.sc-control)) :is(input:not([type=checkbox]),textarea){font-size:16px}
+  .sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,.sc-backup) :is(input:not([type=checkbox],[type=radio]),textarea){font-size:16px}
 }
 @media(prefers-reduced-motion:no-preference){
-  .sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,:has(.sc-control)) :is(input:not([type=checkbox]),textarea,.swan-choice){transition:border-color .16s,background-color .16s,box-shadow .16s}
+  .sp-form:is(.sp-request,.fb-form,.sp-recover,.sp-account-form,.sc-backup) :is(input:not([type=checkbox],[type=radio],.sp-field *),textarea,.swan-choice){transition:border-color .16s,background-color .16s,box-shadow .16s}
 }
+.sp-form .sp-field>input{min-width:0;width:100%;font-weight:400}
+.uc-dialog .sp-form .sp-field>input{padding:0;border:0;border-radius:0;background:transparent;font-size:inherit;outline:none}
+.sp-group{max-width:100%;border:1px solid var(--border)}
+.sp-group>button{min-width:0;flex-shrink:1;height:auto;min-height:32px;white-space:normal;overflow-wrap:anywhere;padding:5px 12px;line-height:1.35;font-size:var(--text-ui);text-wrap:balance}
+.sp-group>.sp-confirm{color:var(--kind-improved)}
+.sp-group>.sp-confirm[data-danger]{color:var(--kind-removed)}
 .sp-account{padding-inline:clamp(16px,2vw,24px)}
 .sp-account .sp-settings,.sp-account .sc-keys{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 .sp-account .sp-row{padding-block:19px}
@@ -90,7 +97,6 @@
 .sp-account .sp-row>button{max-width:100%;height:auto;min-height:32px;white-space:normal}
 .sp-account .sp-link{color:var(--kind-improved)}
 .sp-settings[data-closable]>.sp-row:last-child b{color:var(--kind-removed)}
-.sp-recover .sp-link{align-self:center}
 .sp-split,.sp-profiles{display:grid;align-items:start;gap:20px;grid-template-columns:minmax(0,1.3fr) minmax(260px,1fr)}
 .sp-split>.sp-panel+.sp-panel{margin:0}
 .sp-overview{--chart-pad:clamp(16px,2vw,24px)}
@@ -128,12 +134,6 @@
 .sp-inbox [data-unread=true] .sp-sign{color:var(--kind-improved)}
 .sp-inbox [data-unread=false] .sp-row b{font-weight:500;color:var(--sp-dim)}
 .sp-inbox article button:hover b{color:var(--kind-improved)}
-.sp-inbox .uc-kinds,.sp-split .uc-kinds{width:fit-content;max-width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-inline:contain;gap:2px}
-:is(.sp-inbox,.sp-split) .uc-kinds>button{flex:none;padding:5px 12px;font-size:var(--text-ui);border-radius:999px}
-.sp-split:not(:lang(zh)) .uc-kinds{align-items:stretch;border-radius:16px}
-.sp-split:not(:lang(zh)) .uc-kinds>button{flex:1 1 auto;white-space:normal;overflow-wrap:anywhere;min-width:0;padding-inline:8px;border-radius:13px;text-wrap:balance}
-:is(.sp-inbox,.sp-split) .uc-kinds>button[aria-pressed=true]{background:var(--surface);color:var(--foreground)}
-:is(.sp-inbox,.sp-split) .uc-kinds>button:focus-visible{outline-offset:-2px}
 /* The same optical field is used across public profiles and their editor. */
 .sp-banner{--ink:#164cdf;--haze:#94d6ff;--pearl:#dedaff;isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse 90% 140% at 110% 100%,var(--pearl),transparent 54%),radial-gradient(ellipse 74% 190% at 20% 130%,var(--haze),transparent 76%),linear-gradient(115deg,var(--ink) 12%,var(--haze) 133%)}
 .sp-banner[data-tone=night]{--ink:#091638;--haze:#164adb;--pearl:#66fff4}
@@ -233,7 +233,6 @@
   .sp-sign{width:32px;height:32px}
   .sp-inbox .sp-row>div{flex:1 1 100%}
   .sp-inbox>.sp-flex{gap:8px;margin-bottom:10px}
-  :is(.sp-inbox,.sp-split) .uc-kinds>button{padding-inline:10px}
   .sp-best header,.sp-best a{grid-template-columns:minmax(0,1fr) repeat(3,16%);font-size:12px;gap:6px}
   .sp-best :is(a,header)>span:first-child{gap:6px}
   .sp-best small{display:none}
@@ -255,7 +254,6 @@
 @media(max-width:440px){
   .sp-title:not(:lang(zh))>.sp-link{width:36px;height:36px;border:1px solid var(--border);border-radius:50%;justify-content:center;background:var(--surface)}
   .sp-title:not(:lang(zh))>.sp-link span{display:none}
-  .sp-split:not(:lang(zh)) .uc-kinds>button{font-size:var(--text-caption);padding-inline:4px}
   .sp-bars>div:nth-child(even):not(:last-child) small{display:none}
   .sp-best a svg{display:none}
   .sp-account .sp-row>button{padding-inline:12px}

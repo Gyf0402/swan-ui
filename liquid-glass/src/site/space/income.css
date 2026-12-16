@@ -27,10 +27,10 @@
   gap: 18px;
 }
 .earn-head>section,.earn-flow,.sp-box.earn-ledger {padding: var(--e-padding); border-radius: 20px}
-.earn .earn-top,.earn .earn-cta,.earn-estimate,.earn .earn-top h3,
-.earn-top .earn-demo,.earn-cta :is(button,a),.earn-split dt,.earn-part div,.earn-legend div,
+.earn .earn-top,.earn-estimate,.earn .earn-top h3,
+.earn-top .earn-demo,.earn-split dt,.earn-part div,.earn-legend div,
 .earn-legend dt,.earn-equation summary,.earn-equation summary span,.earn-equations dl div,
-.earn-tabs,.earn-detail div {
+.earn-detail div {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -83,25 +83,11 @@
 }
 .earn-wallet strong {font-size: clamp(32px, 4.9cqi, 50px); margin: 12px 0 10px}
 .earn-wallet p {font-size: 13px; color: #f2f6ff; max-width: 35ch; margin-bottom: 22px}
-.earn .earn-cta {margin-top: auto; gap: 9px}
-.earn-cta button,.earn-cta a {
-  padding: 9px 16px;
-  line-height: 1.4;
-  border-radius: 28px;
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-  background: #fff;
-  color: #0c368d;
-  border: 1px solid #ffffff69;
-  box-shadow: 0 3px 10px #04174321, inset 0 1px 0 #ffffff3d;
-  backdrop-filter: blur(14px);
-  transition: box-shadow .2s, transform .2s;
-}
-.earn-cta button+button {background: #1e49b573; color: white}
-.earn-cta :is(button,a):hover:not(:disabled) {transform: translateY(-1px);box-shadow: 0 4px 14px #0417435e}
-.earn-cta button:disabled {opacity: .58; cursor: not-allowed}
-.earn-cta :focus-visible {outline: 2px solid white; outline-offset: 3px}
+.earn-cta {display:flex;max-width:100%;margin-top:auto}
+.earn-cta>[data-glass-host] {color:var(--e-wave)}
+.earn-cta .sp-group {border-color:transparent}
+.earn-cta a {max-width:100%;height:auto;min-height:40px;white-space:normal;text-align:center}
+.earn-cta a:focus-visible {outline:2px solid white;outline-offset:3px}
 .earn-summary .earn-top {color: var(--muted-foreground); font-size: 12px}
 .earn-summary strong {font-size: clamp(26px, 3cqi, 32px);margin-top: 6px}
 .earn-split {display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 10px;margin: 16px 0 18px}
@@ -128,7 +114,7 @@
 .earn-equation {border-bottom: 1px solid var(--e-edge);margin-block: -5px 0;font-size: 13px}
 .earn summary {cursor: pointer;list-style: none}
 .earn summary::-webkit-details-marker {display: none}
-.earn :is(summary, .earn-series, .earn-tabs button):focus-visible {outline: 2px solid var(--ring);outline-offset: 2px;border-radius: 6px}
+.earn :is(summary, .earn-series):focus-visible {outline: 2px solid var(--ring);outline-offset: 2px;border-radius: 6px}
 .earn-equation summary {justify-content: space-between; padding: 5px 3px 16px;font-weight: 550}
 .earn-equation summary span+span {color: var(--sn-blue)}
 .earn-equation[open] summary span+span svg,.earn-item[open] .earn-more {transform: rotate(180deg)}
@@ -144,7 +130,7 @@
 .earn-personal strong {font-weight:600;color:var(--foreground);margin-inline:5px}
 .earn-flow .earn-top {justify-content: start}
 .earn-calendar,.earn-ledger small {font-size: 12px;color: var(--muted-foreground)}
-.earn-flow .sn-segments {margin-inline-start:auto}
+.earn-flow .earn-period {max-width:100%;margin-inline-start:auto}
 .earn-legend {display:flex;flex-wrap:wrap;gap: 6px 24px;font-size: 13px;margin: 12px 0 20px}
 .earn-legend dt {display: block}
 .earn-legend dd {font-weight: 600}
@@ -182,9 +168,7 @@
 .earn.sp-stack .earn-ledger {min-width:0; background:var(--surface);border-color:var(--border);box-shadow:none}
 .earn-ledger .earn-top {justify-content:start}
 .earn-find {margin-inline-start:auto; width:min(100%,240px); overflow:clip; overflow-clip-margin:12px}
-.earn-tabs {margin-top:14px;gap:0 23px;border-bottom:1px solid var(--e-edge)}
-.earn-tabs button {padding:6px 0 11px; border-bottom:2px solid transparent;font-size:14px;color:var(--muted-foreground);cursor:pointer}
-.earn-tabs button[aria-pressed=true] {color: var(--foreground);font-weight:580; border-color:currentColor}
+.earn-tabs {margin:14px 0 6px;max-width:100%}
 .earn-item {border-bottom:1px solid var(--e-edge)}
 .earn-item:last-child {border-bottom:0}
 .earn-item summary {display:grid;grid-template-columns:36px minmax(0,1fr) auto minmax(92px,.22fr) 16px;gap:12px;align-items:center;padding:14px 0}
@@ -218,13 +202,11 @@
 @container wallet (max-width: 560px) {
   .earn-equations,.earn-detail {grid-template-columns:minmax(0,1fr)}
   .earn-detail {margin-inline-start:0}
-  .earn-flow .sn-segments {margin:0;width:100%}
-  .earn-flow .sn-segments>button {flex:1;padding-inline:3px}
+  .earn-flow .earn-period,.earn-tabs {width:100%;margin-inline:0;align-items:stretch}
+  :is(.earn-period,.earn-tabs)>[role=radio] {flex:1 1 auto;min-width:0;height:auto;min-height:32px;padding-inline:4px;font-size:12px;white-space:normal;line-height:1.25}
   .earn-legend {justify-content:space-between;gap:4px;font-size:12px}
   .earn-legend div {display:block}
   .earn-find {width:100%}
-  .earn-tabs {justify-content:space-between;gap:0 8px}
-  .earn-tabs button {font-size:13px}
   .earn-plot {font-size:10px;gap:7px}
   .earn-group small {font-size:10px}
   .earn-group:nth-child(even) small,.earn-plot:not([data-count="7"]) .earn-group small {visibility:hidden}
@@ -243,9 +225,6 @@
   .earn-split dt svg {display:none}
   .earn-split dt {font-size:12px}
   .earn-split dd {font-size:15px}
-  .earn-cta :is(button,a) {font-size:12px;padding:8px 12px}
+  .earn-cta .sp-group>button {font-size:12px;padding-inline:8px}
   .earn-plot[data-count="90"] .earn-group i {border-radius:0}
-}
-@media(prefers-reduced-motion:reduce) {
-  .earn-cta :is(button,a) {transition:none}
 }

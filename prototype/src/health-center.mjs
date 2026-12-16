@@ -352,9 +352,9 @@ async function latestBackup(root, now, signal) {
     candidates.push({
       createdAt,
       scope: fullShape ? 'full' : 'core',
-      files: manifest.files && typeof manifest.files === 'object' ? Object.keys(manifest.files).length : manifest.sha256 && typeof manifest.sha256 === 'object' ? Object.keys(manifest.sha256).length : 0,
+      files: manifest?.files && typeof manifest.files === 'object' ? Object.keys(manifest.files).length : manifest?.sha256 && typeof manifest.sha256 === 'object' ? Object.keys(manifest.sha256).length : 0,
       valid: !!createdAt && (fullShape || pairShape)
-        && typeof manifest.batch === 'string' && /^[0-9a-f-]{36}$/.test(manifest.batch),
+        && typeof manifest?.batch === 'string' && /^[0-9a-f-]{36}$/.test(manifest.batch),
     })
   }
   if (!candidates.length) return { present: false, configured: true }

@@ -7,6 +7,25 @@ import type { CreatorEntry } from '../space/model'
 
 export const groups = ['all','glass','community','creator','21st'] as const
 export type Filter = typeof groups[number]
+
+// Use whole-source inventories, never counts from a filtered search. An omitted
+// inventory is unknown (still loading, failed or not requested) and stays usable.
+export function unavailableSources(inventory: {
+  totals?: Partial<Record<Filter, number>>
+  archiveSize?: number
+  works?: readonly { kind: string }[]
+  builtins?: readonly { kind: string }[]
+}): Filter[] {
+  const { totals, archiveSize, works, builtins } = inventory
+  return groups.filter(key => {
+    if (key === 'all') return false
+    if (totals) return totals[key] === 0
+    if (key === '21st') return archiveSize === 0
+    if (key === 'creator') return works?.some(work => work.kind === 'component') === false
+    return builtins?.some(item => item.kind === key) === false
+  })
+}
+
 export type Result = Entry | SnapshotEntry | CreatorEntry
 export type Sort = 'popular' | 'latest' | 'featured'
 export const pageSize = 24
@@ -23,11 +42,16 @@ function rank(order:(string|undefined)[], slug:string) {
   return i<0 ? order.length : i
 }
 export function buildGrid(library:Result[],group:Filter,category:Category|undefined,sort:Sort,
-  ranking:string[],picks:string[],searching:boolean,onlyPreviews=false,scores?:ReadonlyMap<string,number>) {
+  ranking:string[],picks:string[],searching:boolean,onlyPreviews=false,scores?:ReadonlyMap<string,number>,
+  include?:(entry:Result)=>boolean) {
   let previews=0
   const counts:Partial<Record<Category,number>>={}
   const sources:Record<Filter,number>={all:0,glass:0,community:0,creator:0,'21st':0}
   const filtered:Result[]=[]
+  // Entries in the structural scope before the optional predicate. Facet
+  // option counts use this pool so alternatives remain visible when a
+  // discovery filter is active.
+  const scope:Result[]=[]
   for(const entry of library) {
     const source=sourceOf(entry)
     if(source==='scene')continue
@@ -35,12 +59,13 @@ export function buildGrid(library:Result[],group:Filter,category:Category|undefi
     sources[source]++
     if(group!=='all'&&group!==source)continue
     const key=categoryOf(entry)
-    if(group==='21st'&&entry.kind==='snapshot'){
-      if(entry.info.tile||entry.info.image){
-        if(!category||category===key)previews++
-      }else if(onlyPreviews)continue
-    }
+    const snapshot=entry.kind==='snapshot'?entry:undefined
+    const hasPreview=!!(snapshot&&(snapshot.info.tile||snapshot.info.image))
+    if(group==='21st'&&snapshot&&!hasPreview&&onlyPreviews)continue
+    if(!category||category===key)scope.push(entry)
+    if(include&&!include(entry))continue
     counts[key]=(counts[key]??0)+1
+    if(group==='21st'&&hasPreview&&(!category||category===key))previews++
     if(!category||category===key)filtered.push(entry)
   }
   const popularity=new Map(ranking.map((id,i)=>[id,i]))
@@ -83,5 +108,5 @@ export function buildGrid(library:Result[],group:Filter,category:Category|undefi
     }
   }
   if(sort==='featured'&&editorial.size&&(!searching||!scores))filtered.sort((a,b)=>(editorial.get(a.id)??100)-(editorial.get(b.id)??100))
-  return {counts,sources,filtered,previews,quiet:sort==='popular'&&filtered.length>0&&!filtered.some(e=>popularity.has(e.id))}
+  return {counts,sources,filtered,previews,quiet:sort==='popular'&&filtered.length>0&&!filtered.some(e=>popularity.has(e.id)),scope}
 }

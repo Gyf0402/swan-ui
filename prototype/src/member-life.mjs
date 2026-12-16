@@ -28,7 +28,7 @@ export function boundedWork(work,{concurrency=4,waiting=32}={}){
     }
     if(active<concurrency)run()
     else if(queue.length<waiting)queue.push(run)
-    else reject(Object.assign(new Error('请求较多，请稍后再试。'),{status:503}))
+    else reject(Object.assign(new Error('请求较多，请稍后再试。'),{status:503,expose:true}))
   })
 }
 const scryptWork=boundedWork(hash,{concurrency:Math.max(1,Math.min(4,Math.floor(availableParallelism()/2))),waiting:32})
@@ -58,7 +58,7 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
   // Hashing a new password is asynchronous. An account may be disabled and
   // re-enabled, disconnected or reassigned while that work is in flight.
   const resetting=new Map()
-  let sweeping=false,timer
+  let sweeping=false,closed=false,timer=null
   const exists=name=>!!get("SELECT 1 FROM ops.sqlite_master WHERE type='table' AND name=?",name)
   function invalidate(owner){
     resetting.delete(owner)
@@ -257,7 +257,7 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
     return cleared
   }
   function sweep() {
-    if(sweeping)return 0
+    if(closed||sweeping)return 0
     sweeping=true
     let cleared=0
     try {
@@ -266,13 +266,28 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
     scheduleSweep()
     return cleared
   }
+  function stop() {
+    closed=true
+    if(timer){
+      clearTimeout(timer)
+      timer=null
+    }
+  }
   function scheduleSweep() {
-    if(timer)clearTimeout(timer)
+    if(timer){
+      clearTimeout(timer)
+      timer=null
+    }
+    if(closed)return
     let due
     try { due=get('SELECT min(due) due FROM ops.deletion_requests')?.due } catch { return }
     if(!due)return
     const delay=Math.max(0,Math.min(due-now(),2147480000))
-    timer=setTimeout(()=>{try{sweep()}catch{/* Database or worker closed. */}},delay)
+    timer=setTimeout(()=>{
+      timer=null
+      if(closed)return
+      try{sweep()}catch{/* Database or worker closed. */}
+    },delay)
     timer.unref?.()
   }
   async function reset(input,peer){
@@ -298,18 +313,16 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
       if(resetting.get(owner)===attempt)resetting.delete(owner)
     }
   }
-  function cancelCloseCode(input,peer) {
+  async function cancelCloseCode(input,peer) {
     const address=mail.addressOf(input.address),name=normalize(input.name)
     const request=name&&get('SELECT * FROM ops.deletion_requests WHERE login=?',name)
     const linked=request&&mail.emailOf(request.owner)?.address
-    if(request&&request.due>now()&&linked===address){
-      const result=mail.issue('cancel',address,request.owner,peer,false)
-      audit({id:request.owner,name:request.name},'发送撤销注销验证码','账号安全','10 分钟有效，仅限一次')
-      return result
-    }
-    // Unknown pairs receive the same normal response so this endpoint cannot
-    // be used to discover whether an account has a pending deletion.
-    return {ok:true,expires:600,resend:60}
+    const matched=Boolean(request&&request.due>now()&&linked===address)
+    // Unknown pairs go through the same availability and rate-limit checks and
+    // receive the same public response so this endpoint cannot enumerate pending deletions.
+    const result=await mail.issue('cancel',address,matched?request.owner:'',peer,false)
+    if(matched)audit({id:request.owner,name:request.name},'请求发送撤销注销验证码','账号安全','已进入发信队列，10 分钟有效，仅限一次')
+    return result
   }
   function restore(input,peer) {
     if(input.action==='cancelCloseCode')return cancelCloseCode(input,peer)
@@ -505,7 +518,7 @@ export function memberLife(ctx,{now=Date.now,graceMs=graceDefault}={}) {
     return {mail:mail.settings(),policy:policy()}
   }
   scheduleSweep()
-  return {info,consent,handle,reset,policy,configure,recovery,invalidate,sendReset,confirmOwner:prove,allowed(owner){
+  return {info,consent,handle,reset,policy,configure,recovery,invalidate,sendReset,stop,confirmOwner:prove,allowed(owner){
     check(!policy().requireVerified||mail.emailOf(owner),'投稿前请先到账号设置验证邮箱。',403)
   }}
 }

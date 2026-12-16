@@ -1,7 +1,9 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { localizedPath, type Locale } from '../i18n'
 import { api, asResource, notifyPublication, type Desk, type Work } from './model'
-import { Badge, Cover, Photo, themes, useTask, type Author, type Network, type Portrait } from './portal'
+import { Badge, Cover, Photo, PortalInput, themes, useTask, type Author, type Network, type Portrait } from './portal'
 import { copyFor } from './lex'
 import { words } from './words'
 import { Empty, Icon } from './controls'
@@ -531,13 +533,11 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
   const skillsHelpId = useId()
   const linksHelpId = useId()
   const pinnedHelpId = useId()
-  const visibilityHelpId = useId()
-  const visibilityStateId = useId()
   const nextLinkKey = useRef(0)
   const { busy, run, message, clear } = useTask(locale)
   const growth = data.growth
-  const eligibleWorks = data.works.filter(isPublished)
-  const eligibleIds = new Set(eligibleWorks.map(work => work.id))
+  const eligibleWorks = useMemo(() => data.works.filter(isPublished), [data.works])
+  const workMap = useMemo(() => new Map(eligibleWorks.map(work => [work.id, work])), [eligibleWorks])
 
   const [layout, setLayout] = useState<GrowthLayout>(() => resolveLayout(growth?.layout))
   const [bioTouched, setBioTouched] = useState(false)
@@ -550,13 +550,13 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
   })
   const [pinned, setPinned] = useState(() => {
     const unique = [...new Set(growth?.pinned || [])]
-    return unique.filter(id => eligibleIds.has(id)).slice(0, 3)
+    return unique.filter(id => workMap.has(id)).slice(0, 3)
   })
   const [visibility, setVisibility] = useState<GrowthVisibility>(() => growth?.visibility === 'hidden' ? 'hidden' : 'public')
   const [clientError, setClientError] = useState('')
-  const workMap = new Map(eligibleWorks.map(work => [work.id, work]))
-  const orderedPinned = pinned.map(id => workMap.get(id)).filter((work): work is Work => !!work)
-  const selectableWorks = [...orderedPinned, ...eligibleWorks.filter(work => !pinned.includes(work.id))]
+  const orderedPinned = useMemo(() => pinned.map(id => workMap.get(id)).filter((work): work is Work => !!work), [pinned, workMap])
+  const selectableWorks = useMemo(() => [...orderedPinned, ...eligibleWorks.filter(work => !pinned.includes(work.id))],
+    [orderedPinned, eligibleWorks, pinned])
 
   const clearError = () => {
     if (clientError) setClientError('')
@@ -566,7 +566,7 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
   function togglePinned(id: string) {
     clearError()
     setPinned(current => {
-      const available = current.filter(value => eligibleIds.has(value))
+      const available = current.filter(value => workMap.has(value))
       if (available.includes(id)) return available.filter(value => value !== id)
       if (available.length >= 3) return available
       return [...available, id]
@@ -577,7 +577,7 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
     clearError()
     setPinned(current => {
       const target = index + delta
-      const next = current.filter(id => eligibleIds.has(id))
+      const next = current.filter(id => workMap.has(id))
       if (target < 0 || target >= next.length) return current
       ;[next[index], next[target]] = [next[target], next[index]]
       return next
@@ -620,7 +620,7 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
       return
     }
     const finalSkills = normalizeSkills(skills, skillDraft)
-    const finalPinned = pinned.filter(id => eligibleIds.has(id)).slice(0, 3)
+    const finalPinned = pinned.filter(id => workMap.has(id)).slice(0, 3)
     const cleanRows = links.map(row => ({ ...row, label: row.label.trim(), url: row.url.trim() }))
       .filter(row => row.label || row.url)
     const nextBio = bio.trim()
@@ -656,14 +656,15 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
         <h4>{t.layout}</h4>
         <p className="cpg-help" aria-live="polite">{t[layoutKeys[layout][1]]}</p>
       </div>
-      <div className="cpg-layout-grid" role="group" aria-label={t.layout}>
-        {growthLayouts.map(value => <button key={value} type="button" className="cpg-layout-option"
-          aria-pressed={layout === value} data-swan-hint={t[layoutKeys[value][1]]}
-          onClick={() => { setLayout(value); clearError() }}>
-          <span className="cpg-layout-art" data-kind={value} aria-hidden><i/><i/><i/><i/></span>
-          <span>{t[layoutKeys[value][0]]}</span>
-        </button>)}
-      </div>
+      <GlassTabs className="cpg-layout-grid rounded-2xl" highlightClassName="rounded-xl! bg-surface"
+        aria-label={t.layout} value={layout} onValueChange={value => { setLayout(value); clearError() }}
+        options={growthLayouts.map(value => ({
+          value,
+          label: <span className="cpg-layout-option" data-swan-hint={t[layoutKeys[value][1]]}>
+            <span className="cpg-layout-art" data-kind={value} aria-hidden><i/><i/><i/><i/></span>
+            <span>{t[layoutKeys[value][0]]}</span>
+          </span>,
+        }))}/>
     </section>
 
     <section aria-label={t.bio}>
@@ -687,7 +688,7 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
           </button>)}
         </div>}
         <div className="cpg-add-row">
-          <input className="sn-field" aria-label={t.skills} value={skillDraft} maxLength={24} disabled={skills.length >= 8}
+          <PortalInput aria-label={t.skills} value={skillDraft} maxLength={24} disabled={skills.length >= 8}
             placeholder={t.skillsPlaceholder} aria-describedby={skillsHelpId}
             onChange={event => { setSkillDraft(event.currentTarget.value); clearError() }}
             onKeyDown={event => {
@@ -695,9 +696,9 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
               event.preventDefault()
               addSkill()
             }}/>
-          <button type="button" className="sn-button" disabled={!skillDraft.trim() || skills.length >= 8} onClick={addSkill}>
+          <GlassButton size="sm" disabled={!skillDraft.trim() || skills.length >= 8} onClick={addSkill}>
             <Icon name="new" size={15}/>{t.addSkill}
-          </button>
+          </GlassButton>
         </div>
         {skills.length >= 8 && <p className="cpg-limit" role="status">{t.skillsFull}</p>}
       </div>
@@ -730,9 +731,9 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
             </button>
           </div>)}
         </div>}
-        <button type="button" className="sn-button" disabled={links.length >= 5} onClick={addLink}>
+        <GlassButton size="sm" disabled={links.length >= 5} onClick={addLink}>
           <Icon name="new" size={15}/>{t.addLink}
-        </button>
+        </GlassButton>
         {links.length >= 5 && <p className="cpg-limit" role="status">{t.linksFull}</p>}
       </div>
     </section>
@@ -775,17 +776,14 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
     <section className="cpg-block cpg-visibility" aria-label={t.visibility}>
       <div className="cpg-block-title">
         <h4>{t.visibility}</h4>
-        <p id={visibilityHelpId} className="cpg-help">{t.visibilityHelp}</p>
+        <p className="cpg-help">{t.visibilityHelp}</p>
       </div>
-      <button type="button" role="switch" aria-checked={visibility === 'public'} aria-label={t.visibility}
-        aria-describedby={`${visibilityHelpId} ${visibilityStateId}`}
-        className="cpg-switch" onClick={() => { setVisibility(current => current === 'public' ? 'hidden' : 'public'); clearError() }}>
-        <span className="cpg-switch-copy">
-          <strong>{visibility === 'public' ? t.publicLabel : t.hiddenLabel}</strong>
-          <small id={visibilityStateId}>{visibility === 'public' ? t.publicDescription : t.hiddenDescription}</small>
-        </span>
-        <span className="cpg-switch-track" aria-hidden><i/></span>
-      </button>
+      <div className="cpg-switch">
+        <Switch size="sm" labelSide="left" checked={visibility === 'public'}
+          label={visibility === 'public' ? t.publicLabel : t.hiddenLabel}
+          description={visibility === 'public' ? t.publicDescription : t.hiddenDescription}
+          onChange={visible => { setVisibility(visible ? 'public' : 'hidden'); clearError() }}/>
+      </div>
     </section>
 
     <footer className="cpg-footer sn-actions">
@@ -794,9 +792,9 @@ export function ProfileGrowthCard({ locale, desk, data, reload, refresh, bio, se
         {message}
         {!data.profile && <p className="cpg-limit" role="status">{t.profileRequired}</p>}
       </div>
-      <button type="submit" disabled={busy || !data.profile} className="sn-button sn-primary">
+      <GlassButton size="sm" tempo="quick" type="submit" disabled={busy || !data.profile} material="tinted" className="uc-primary">
         {busy ? w.loading : t.saveGrowth}
-      </button>
+      </GlassButton>
     </footer>
   </form>
 }

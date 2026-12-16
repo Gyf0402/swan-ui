@@ -1,0 +1,19 @@
+{
+  "slug": "seat-picker",
+  "name": "SeatPicker",
+  "title": "剧场选座器",
+  "summary": "用方向键跨过道、跳过满座排，在限选人数内选择或更换座位。",
+  "category": "pickers",
+  "tags": [
+    "选座",
+    "座位图",
+    "剧场",
+    "键盘导航",
+    "seat map",
+    "seating",
+    "seat picker"
+  ],
+  "author": "linlibot",
+  "license": "MIT",
+  "entry": "index.tsx"
+}

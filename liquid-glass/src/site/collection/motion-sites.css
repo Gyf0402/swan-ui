@@ -1,7 +1,5 @@
 .ms-view .sw-filters p { padding-top: 18px }
 .ms-view .sw-filter-panel > :first-child p { padding-top: 0 }
-.ms-view .sw-filters button { min-height: 38px; padding-block: 7px; overflow-wrap: anywhere }
-.ms-view .sw-filters button span + span { min-width: 4ch; color: var(--muted-foreground); font-variant-numeric: tabular-nums; text-align: end }
 .ms-view .sw-toolbar { margin: 18px 0 14px; justify-content: flex-start; column-gap: 16px }
 .ms-view .sw-current { display: block; overflow-wrap: anywhere }
 .ms-view .sw-toolbar .sw-link { font-size: 13px; min-height: 36px }
@@ -18,16 +16,7 @@
   font-size: 13px;
 }
 .ms-series > span { color: var(--sw-quiet); margin-inline-end: 6px }
-.ms-series a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-}
-.ms-series a:hover { background: var(--muted) }
-.ms-series a[aria-current='page'] { color: var(--background); background: var(--foreground); border-color: transparent }
+.ms-series a[aria-current='page'] { color: var(--kind-improved); text-decoration: underline; text-underline-offset: 4px }
 .ms-guide {
   display: flex;
   flex-wrap: wrap;
@@ -37,10 +26,7 @@
   color: var(--sw-quiet);
   line-height: 1.65;
 }
-.ms-guide .ms-share { min-height: 36px; font-size: 13px; text-decoration: underline; text-underline-offset: 4px }
 .ms-series + .sw-toolbar, .ms-guide + .sw-toolbar { margin-top: 10px }
-.ms-view .ms-reset { text-decoration: underline; text-underline-offset: 4px }
-.ms-view .sw-note button { min-height: 36px; color: var(--foreground) }
 .ms-view .sw-cover:is([data-kind='creator'], .sw-archive) img {
   width: 100%;
   height: 100%;
@@ -128,7 +114,6 @@
   position: absolute; inset: 0; display: grid; gap: 8px; place-content: center;
   text-align: center; color: var(--muted-foreground); font-size: 13px;
 }
-.ms-status button { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px }
 .ms-status[data-over-cover] {
   inset: auto 0 0;
   grid-auto-flow: column;
@@ -136,7 +121,7 @@
   padding: 8px;
   background: var(--background);
 }
-.ms-status button { min-height: 36px }
+.ms-status button { justify-self: center }
 .ms-status i { width: 19px; height: 19px; border-radius: 50%; border: 2px solid var(--border); border-top-color: currentColor }
 @keyframes ms-rotate { to { transform: rotate(1turn) } }
 @media (prefers-reduced-motion: no-preference) {

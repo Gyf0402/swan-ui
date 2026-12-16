@@ -91,7 +91,14 @@
 .work-social__count { font-size: 12px; color: var(--muted-foreground) }
 .work-social__count[data-warning] { color: var(--kind-fixed) }
 .work-social__form-actions { justify-content: end; margin-inline-start: auto }
-.work-social__form-actions .sn-button { min-height: 32px; padding: 6px 14px }
+.work-social__form-actions button { min-height: 32px; padding-inline: 14px }
+.work-social__signin button, .work-social__thread > .work-social__more {
+  max-width: 100%;
+  height: auto;
+  min-height: 34px;
+  white-space: normal;
+  padding-block: 6px;
+}
 .work-social__thread { margin-top: 24px }
 .work-social__item {
   --comment-gutter: 44px;
@@ -125,7 +132,7 @@
 }
 .work-social__actions { gap: 1px; margin: 3px 0 -4px -8px }
 .work-social__actions:empty { display: none }
-.work-social__action, .work-social__more {
+.work-social__action, .work-social__more--inline {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -149,7 +156,8 @@
 .work-social__replies .work-social__item { --comment-gutter: 39px }
 .work-social__replies[data-depth="2"] { margin-inline-start: 13px; padding-inline-start: 14px }
 .work-social__reply-list > li + li { margin-top: 16px }
-.work-social__more { margin: 15px 0 0 -8px; font-weight: 540 }
+.work-social__more { margin-top: 15px; font-weight: 540 }
+.work-social__more--inline { margin-left: -8px }
 .work-social__more[aria-expanded=true] svg { transform: rotate(180deg) }
 .work-social__empty { padding-block: 22px }
 .work-social__loading, .work-social__load-error { min-height: 90px; margin-top: 14px }
@@ -180,27 +188,27 @@
   .work-social__replies .work-social__item { --comment-gutter: 35px }
   .work-social__replies[data-depth="2"] { margin-inline-start: 6px; padding-inline-start: 8px }
   .work-social__action, .work-social__more { min-height: 36px }
-  .work-social__form-actions .sn-button { min-height: 34px; padding-inline: 11px }
+  .work-social__form-actions button { min-height: 34px; padding-inline: 11px }
 }
 @container comments (max-width: 360px) {
   .work-social__form--compact { margin-inline-start: calc(-1 * var(--comment-gutter)) }
   .work-social__form-actions { gap: 3px }
-  .work-social__sort > button { padding-inline: 9px }
+  .work-social__sort [role=radio] { padding-inline: 9px }
   .work-social__form-meta { gap: 6px }
 }
 @media (pointer: coarse) {
   .work-social__textarea { font-size: 16px; min-height: 52px }
 }
 @media (hover: hover) {
-  .work-social__action:enabled:hover, .work-social__more:hover { color: var(--foreground); background: var(--muted) }
+  .work-social__action:enabled:hover, .work-social__more--inline:hover { color: var(--foreground); background: var(--muted) }
   a.work-social__author:hover { color: var(--sn-blue) }
   .work-social__like:not(:disabled):hover svg { color: var(--kind-removed) }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .work-social__form, .work-social__author, .work-social__action, .work-social__more, .work-social__like svg {
+  .work-social__form, .work-social__author, .work-social__action, .work-social__more--inline, .work-social__like svg {
     transition: color .17s, background-color .17s, border-color .17s, transform .18s var(--sn-ease);
   }
-  .work-social__action:enabled:active, .work-social__more:active { transform: scale(.965) }
+  .work-social__action:enabled:active, .work-social__more--inline:active { transform: scale(.965) }
   .work-social__spinner { animation: social-loading .8s linear infinite }
   @keyframes social-loading { to { transform: rotate(1turn) } }
 }

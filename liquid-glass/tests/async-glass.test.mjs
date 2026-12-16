@@ -26,6 +26,31 @@ test('上游引擎与着色器必须保持原样。只处理站点客户端，�
   assert.equal(shader(patched),shader(source))
 })
 
+test('只对邻近同层镜片检查融合，列表静态回退不响应鼠标光照', () => {
+  assert.ok(patched.includes('if (b === a) continue'))
+  assert.ok(patched.includes('if (k > 0.05 && !a.host.contains(b.host) && !b.host.contains(a.host) && plane(a.host) === plane(b.host))'))
+  assert.ok(patched.includes("host.closest('dialog,[role=\"dialog\"]"))
+  assert.ok(patched.includes("closest?.('.sw-poster[inert]')"))
+  assert.ok(patched.includes('still || stills.has(v)'))
+  assert.ok(patched.includes('relight && !stills.has(v)'))
+})
+
+test('缩放修正仅用于列表静态回退，交互触发器继续按原始条件测量', () => {
+  const popup = '/src/components/liquid-glass/glass-popup.tsx'
+  const original = readFileSync(new URL('..' + popup, import.meta.url), 'utf8')
+  const notices = []
+  const transform = (name, id, text=original) => asyncGlass().transform.call({
+    environment:{name}, warn:note=>notices.push(note)
+  },text,id)
+  const code = transform('client',popup).code
+  assert.ok(code.includes("poster = !!el.closest('.sw-poster[inert] .sw-sample')"))
+  assert.ok(code.includes('!poster && sc === 1 && stretch.x === 1 && stretch.y === 1 ? r'))
+  assert.equal(transform('ssr',popup),undefined)
+  assert.equal(transform('client',popup+'?raw'),undefined)
+  assert.equal(transform('client',popup,original+'\n// upstream'),undefined)
+  assert.equal(notices.length,1)
+})
+
 // Observe the scheduling contract without needing a graphics driver on CI.
 function renderer({parallel=true,success=true,webgl=true}={}) {
   const frames=[],timers=[],checks=[],samplers=[]

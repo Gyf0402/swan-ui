@@ -1,73 +1,7 @@
-import { createHash, randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { build } from 'esbuild'
-import { compile } from 'tailwindcss'
-import { compileProject, Problem } from './studio-project.mjs'
+import { randomBytes } from 'node:crypto'
 import { previewScroll } from './preview-scroll.mjs'
-
-const require=createRequire(import.meta.url)
-const hash=text=>createHash('sha256').update(text).digest('hex')
-const compileKey='studio-1'
-const runtimeCache=new Map()
-const resultCache=new Map()
-let active=0,theme
-const common=[
-  "import * as R from 'react'",
-  "import * as DOM from 'react-dom/client'",
-  "import * as Core from 'react-dom'",
-  "import * as J from 'react/jsx-runtime'",
-  "import { clsx } from 'clsx'",
-  "import { twMerge } from 'tailwind-merge'",
-  "window.React=R",
-  "const cn=(...args)=>twMerge(clsx(args))",
-  "window.__studioRuntime={react:R,'react-dom/client':DOM,'react-dom':Core,'react/jsx-runtime':J,clsx:Object.assign(clsx,{clsx,default:clsx}),'tailwind-merge':{twMerge},'@/lib/utils':{cn,default:cn}}",
-]
-// The runtime build has a fixed entry, never the user's file tree or options.
-// Only load the extra libraries if an allowed import is present.
-function runtime(deps){
-  if(!deps.length){
-    const code='window.__studioRuntime=Object.create(null)'
-    return {code,id:hash(code)}
-  }
-  const extra=[]
-  if(deps.includes('motion/react')||deps.includes('framer-motion'))extra.push("import * as motion from 'motion/react'; Object.assign(window.__studioRuntime,{'motion/react':motion,'framer-motion':motion})")
-  if(deps.includes('motion'))extra.push("import * as animate from 'motion'; window.__studioRuntime.motion=animate")
-  if(deps.includes('lucide-react'))extra.push("import * as icons from 'lucide-react'; window.__studioRuntime['lucide-react']=icons")
-  const tag=hash(extra.join('\n'))
-  if(!runtimeCache.has(tag)){
-    const task=build({stdin:{contents:[...common,...extra].join(';\n'),loader:'js',resolveDir:import.meta.dirname},
-      bundle:true,write:false,legalComments:'inline',platform:'browser',target:'es2021',minify:true,
-      format:'iife',logLevel:'silent',define:{'process.env.NODE_ENV':'"production"'}})
-      .then(result=>{
-        const code=result.outputFiles[0].text
-        return {code,id:hash(code)}
-      })
-    runtimeCache.set(tag,task)
-    task.catch(()=>runtimeCache.delete(tag))
-  }
-  return runtimeCache.get(tag)
-}
-
-async function utilities(files){
-  // Build only ordinary utility tokens from class literals. Never process user
-  // @config, @source, @plugin or arbitrary CSS as a Tailwind entry point.
-  const values=new Set()
-  for(const {path,content} of files){
-    if(!/\.(?:html?|jsx?|mjs|tsx?)$/i.test(path))continue
-    const literals=content.matchAll(/\b(?:className|class)\s*=\s*\{?\s*(["'\x60])([^\n"'\x60]{1,1300})\1/g)
-    for(const [, ,body] of literals){
-      for(const item of body.split(/\s+/)){
-        if(values.size>=800)break
-        if(/^[\w:/.\-#%[\]]{1,92}$/.test(item)&&!item.includes('//')&&!item.includes('@'))values.add(item)
-      }
-    }
-  }
-  if(![...values].some(v=>/^(flex|grid|block|hidden|relative|absolute|container|(?:bg|text|font|grid|items|justify|rounded|[mp][xytblr]?|gap|flex|w|h)-)/.test(v)))return ''
-  theme??=readFileSync(require.resolve('tailwindcss/index.css'),'utf8')
-  const builder=await compile(theme)
-  return builder.build([...values])
-}
+import { previewCompiler } from './compile-service.mjs'
+import { CompileUnavailable } from './compile-pool.mjs'
 
 function inFrame(config) {
   const runtime=window.__studioRuntime
@@ -248,29 +182,14 @@ function render(project,bundle,tailwind,kit,known){
     script('window.__render()')+'</body></html>'
   return {token,prefix,suffix,runtimeId:kit.id,...known===kit.id?{}:{runtime:scriptBody(kit.code)}}
 }
-export async function renderProject(project,known,check){
-  const key=hash(compileKey+JSON.stringify(project))
-  let task=resultCache.get(key)?.task
-  if(!task){
-    check(active<5,'工作台正在编译其他项目，请稍后重试。',429)
-    active++
-    task=Promise.all([compileProject(project),utilities(project.files)]).finally(()=>{active--})
-    const forget=()=>{if(resultCache.get(key)?.task===task)resultCache.delete(key)}
-    const timer=setTimeout(forget,5*60*1000)
-    timer.unref()
-    resultCache.set(key,{task,timer})
-    if(resultCache.size>20){
-      const oldest=resultCache.keys().next().value
-      clearTimeout(resultCache.get(oldest).timer)
-      resultCache.delete(oldest)
-    }
-    task.catch(()=>{clearTimeout(timer);forget()})
-  }
+export async function renderProject(project,known,check,{scope,signal,validateOnly=false}={}){
   try{
-    const [bundle,tailwind]=await task
-    return render(project,bundle,tailwind,await runtime(bundle.deps),known)
-  }catch(err){
-    if(err instanceof Problem)return {issue:err.issue}
+    const {issue,bundle,tailwind,kit}=await previewCompiler.project(project,{scope,signal,validateOnly})
+    if(issue)return {issue}
+    if(validateOnly)return {deps:[...bundle.deps]}
+    return render(project,bundle,tailwind,kit,known)
+  }catch(error){
+    if(signal?.aborted||error instanceof CompileUnavailable)throw error
     return {issue:{kind:'failed',file:project.entry,line:1}}
   }
 }

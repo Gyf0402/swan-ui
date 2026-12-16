@@ -19,7 +19,8 @@ export function openMotion(file = motionPath) {
     CREATE TABLE IF NOT EXISTS motion_html (id TEXT PRIMARY KEY, html TEXT NOT NULL) STRICT;`)
   const list = db.prepare('SELECT summary FROM motion WHERE active=1 ORDER BY rowid')
   const detail = db.prepare('SELECT summary,prompt,url FROM motion WHERE id=? AND active=1')
-  const page = db.prepare('SELECT html FROM motion_html WHERE id=?')
+  const page = db.prepare('SELECT h.html FROM motion_html h JOIN motion m ON m.id=h.id WHERE h.id=? AND m.active=1')
+  const present = db.prepare('SELECT 1 FROM motion WHERE id=? AND active=1')
   const title = db.prepare("SELECT json_extract(summary,'$.title') AS title FROM motion WHERE id=?")
   const version = db.prepare('PRAGMA data_version')
   let revision = -1, body
@@ -38,7 +39,7 @@ export function openMotion(file = motionPath) {
       return row && { ...JSON.parse(row.summary), prompt: row.prompt, url: row.url }
     },
     html: id => valid(id) ? page.get(id)?.html : undefined,
-    has: id => valid(id) && !!title.get(id),
+    has: id => valid(id) && !!present.get(id),
     names(ids) {
       return Object.fromEntries([...new Set(ids)].filter(valid).map(id => [id, title.get(id)?.title || id]))
     },

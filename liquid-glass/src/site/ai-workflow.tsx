@@ -1,5 +1,6 @@
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons'
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { AgentMenu } from './ai-handoff'
 import { clients as assistants, targets, localTool } from './ai-handoff/handoff'
 import { Mark } from './ai-handoff/icons'
@@ -27,8 +28,13 @@ export function Workflow({locale, t, hiddenButton}: WorkflowProps) {
       <p>{t.handoffSteps}</p>
       <p>{t.handoffFiles}</p>
       {!hiddenButton && <div className="sai-try">
-        <a href={localizedPath('/components/button',locale)}>GlassButton <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} aria-hidden/></a>
-        <AgentMenu id="button" locale={locale} title="GlassButton"/>
+        <GlassButtonGroup size="sm" className="ah-trigger ah-split bg-foreground text-background" aria-label={t.handoff}>
+          <GlassButtonGroupItem asChild>
+            <a href={localizedPath('/components/button',locale)}>GlassButton <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} aria-hidden/></a>
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <AgentMenu grouped id="button" locale={locale} title="GlassButton"/>
+        </GlassButtonGroup>
       </div>}
     </div>
     <div className="sai-links">

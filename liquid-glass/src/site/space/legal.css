@@ -11,10 +11,12 @@
 .sp-legal nav a:hover{background:var(--muted);color:var(--foreground)}
 .sp-legal nav a[aria-current]{background:color-mix(in srgb,var(--foreground) 6%,transparent);color:var(--foreground);font-weight:610}
 .sp-legal article{min-width:0;overflow-wrap:anywhere}
-.sp-legal article>a,.sp-legal footer a{display:inline-block;color:var(--kind-improved);font-size:var(--text-body-sm)}
+.sp-legal article>a,.sp-legal footer>a:not([data-glass-host]){display:inline-block;color:var(--kind-improved);font-size:var(--text-body-sm)}
+.sp-legal-actions{max-width:100%;border:1px solid var(--border)}
+.sp-legal-actions a{height:auto;min-height:32px;min-width:0;flex-shrink:1;white-space:normal;text-wrap:balance;text-align:center;line-height:1.35;padding:5px 10px;font-size:var(--text-ui)}
 .sp-legal article a:hover{text-decoration:underline;text-underline-offset:4px}
 .sp-legal article>:is(a,button),.sp-legal article>[role=status]{margin-top:16px}
-.sp-legal small,.sp-legal footer span{color:var(--muted-foreground);font-size:var(--text-ui);line-height:1.55}
+.sp-legal small,.sp-legal footer>span{color:var(--muted-foreground);font-size:var(--text-ui);line-height:1.55}
 .sp-legal h1{font:400 clamp(28px,3vw,32px)/1.24 var(--font-display);letter-spacing:-.025em;margin:9px 0 14px}
 .sp-legal:is(:lang(zh),:lang(ko),:lang(ja)) h1{font-weight:650}
 .sp-legal h2{font-size:19px;font-weight:625;line-height:1.4;letter-spacing:-.015em;margin:32px 0 10px}
@@ -39,15 +41,15 @@
 .sp-closure strong{font-weight:610;color:var(--foreground)}
 .sp-closure ul{list-style:disc;padding-inline-start:18px;color:var(--muted-foreground)}
 .sp-closure li+li{margin-top:4px}
-.sp-closure .sp-link{font-size:var(--text-ui);color:var(--kind-improved);min-height:30px}
 .sp-closure.sp-pending{gap:14px}
 .sp-closure.sp-pending label{margin:0}
 .sp-closure code{display:block;padding:12px;border-radius:10px;background:var(--muted);font:550 var(--text-ui)/1.55 var(--font-mono);user-select:all;overflow-wrap:anywhere}
-.sp-closure-actions{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
 .sp-account-form .sp-closure{padding-bottom:16px;border-bottom:1px solid var(--rail)}
 
 /* Rights request and its private timeline. */
 .sp-split .sp-request{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:clamp(16px,2vw,24px);box-shadow:none}
+.sp-request-kind{align-items:stretch;max-width:100%}
+.sp-request-kind>[role=radio]{min-width:0;flex:1 1 auto;height:auto;min-height:32px;white-space:normal;line-height:1.3;text-wrap:balance;padding:6px 8px}
 .sp-request>.sp-link{align-self:flex-start;color:var(--kind-improved)}
 .sp-request .sp-submit{display:flex;justify-content:flex-end}
 .sp-split .sp-requests{background:transparent;border:none;box-shadow:none;padding:6px 0}
@@ -69,4 +71,7 @@
 .sp-timeline li>strong{font-size:var(--text-ui);color:var(--foreground);font-weight:580}
 .sp-timeline li>p{font-size:var(--text-ui);line-height:1.6;white-space:pre-wrap}
 @media(min-width:761px){.sp-split:has(.sp-request){gap:clamp(24px,2.5vw,36px)}}
-@media(max-width:440px){.sp-case>header{flex-wrap:wrap;gap:6px}}
+@media(max-width:440px){
+  .sp-case>header{flex-wrap:wrap;gap:6px}
+  .sp-request-kind>[role=radio]{padding-inline:3px;font-size:12px}
+}

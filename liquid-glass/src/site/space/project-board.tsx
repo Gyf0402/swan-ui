@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { GlassButton, GlassButtonGroupItem } from '@/components/liquid-glass'
+import { PortalInput } from './portal'
 import type { Locale } from '../i18n'
 import { api } from './model'
 import { Icon } from './controls'
@@ -30,15 +32,15 @@ function CreateBoardDialog({
   }
   return <Dialog title={words.createTitle} onClose={onClose}>
     <form className="pb-create-form" onSubmit={e=>void send(e)}>
-      <label><span>{words.titleLabel}</span><input className="sn-field pb-input" value={title} onChange={e=>setTitle(e.target.value)}
+      <label><span>{words.titleLabel}</span><PortalInput className="pb-input" value={title} onValueChange={setTitle}
         maxLength={limits.title} required placeholder={words.titlePlaceholder} disabled={busy}/></label>
       <label><span>{words.descriptionLabel}</span><textarea className="sn-field pb-textarea" value={description}
         onChange={e=>setDescription(e.target.value)} maxLength={limits.description} placeholder={words.descriptionPlaceholder} disabled={busy}/></label>
       <ThemePicker value={theme} onChange={setTheme} locale={locale} disabled={busy}/>
-      {error&&<div className="pb-inline-error" role="alert"><span>{error}</span><button type="button" disabled={busy} onClick={()=>void send()}>{words.retry}</button></div>}
+      {error&&<div className="pb-inline-error" role="alert"><span>{error}</span><GlassButton size="sm" disabled={busy} onClick={()=>void send()}>{words.retry}</GlassButton></div>}
       <footer>
-        <button className="sn-button" type="button" disabled={busy} onClick={onClose}>{words.cancel}</button>
-        <button type="submit" className="sn-button sn-primary" disabled={busy}>{busy?words.creating:words.create}</button>
+        <GlassButton size="sm" disabled={busy} onClick={onClose}>{words.cancel}</GlassButton>
+        <GlassButton size="sm" type="submit" material="tinted" className="uc-primary" disabled={busy}>{busy?words.creating:words.create}</GlassButton>
       </footer>
     </form>
   </Dialog>
@@ -83,7 +85,7 @@ function BoardHome({
     }
   }
   if (!data&&loading) return <div className="pb-root"><div className="pb-state" role="status"><span className="pb-spinner" aria-hidden/><p>{words.loading}</p></div></div>
-  if (!data&&error) return <div className="pb-root"><div className="pb-state" role="alert"><p>{error||words.loadError}</p><button type="button" className="pb-text-btn" onClick={onRetry}>{words.retry}</button></div></div>
+  if (!data&&error) return <div className="pb-root"><div className="pb-state" role="alert"><p>{error||words.loadError}</p><GlassButton size="sm" onClick={onRetry}>{words.retry}</GlassButton></div></div>
   if (!data) return null
   const empty = data.boards.length===0
   return <div className="pb-root pb-home">
@@ -93,12 +95,11 @@ function BoardHome({
         <h2>{empty?words.emptyTitle:words.boardsStat}</h2>
         <p>{empty?words.emptyText:boardCount(locale,'boardsCount',data.boards.length)}</p>
       </div>
-      <button className="sn-button sn-primary" type="button" onClick={()=>setCreateOpen(true)}>
-        <Icon name="new" size={16}/>{words.newBoard}
-      </button>
+      <GlassButton material="tinted" className="uc-primary" icon={<Icon name="new"/>} iconPosition="start"
+        onClick={()=>setCreateOpen(true)}>{words.newBoard}</GlassButton>
     </header>
-    {error&&<div className="pb-inline-error" role="alert"><span>{error}</span><button type="button" onClick={onRetry}>{words.retry}</button></div>}
-    {actionError&&<div className="pb-inline-error" role="alert"><span>{actionError}</span>{retryAction&&<button type="button" onClick={retryAction}>{words.retry}</button>}</div>}
+    {error&&<div className="pb-inline-error" role="alert"><span>{error}</span><GlassButton size="sm" onClick={onRetry}>{words.retry}</GlassButton></div>}
+    {actionError&&<div className="pb-inline-error" role="alert"><span>{actionError}</span>{retryAction&&<GlassButton size="sm" onClick={retryAction}>{words.retry}</GlassButton>}</div>}
     {!empty&&<section className="pb-board-grid" aria-label={words.nav}>
       {data.boards.map(board=><article className="pb-board-card" key={board.id}>
         <BoardCoverArt theme={board.theme} cover={board.cover} locale={locale}/>
@@ -107,11 +108,11 @@ function BoardHome({
             <h3><button type="button" className="pb-board-open" onClick={()=>onOpen(board.id)} aria-label={words.edit+' '+board.title}>
               {board.title}
             </button></h3>
-            <button type="button" className="sn-button sn-icon sn-quiet pb-board-duplicate"
+            <GlassButtonGroupItem className="pb-board-duplicate"
               title={words.duplicate} aria-label={words.duplicate+' '+board.title}
               disabled={!!busyId} onClick={()=>void duplicate(board.id)}>
               {busyId===board.id?<span className="pb-spinner" aria-hidden/>:<Icon name="works" size={17}/>}
-            </button>
+            </GlassButtonGroupItem>
           </div>
           {board.description&&<p>{board.description}</p>}
           <div className="pb-board-meta">
@@ -133,6 +134,11 @@ export function ProjectBoards({locale,account}:{locale:Locale;account:string}) {
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState('')
   const [selected,setSelected] = useState<string|null>(null)
+  const view = useRef(0)
+  const go = useCallback((next:string|null)=>{
+    view.current += 1
+    setSelected(next)
+  },[])
   const [busyId,setBusyId] = useState('')
   const load = useCallback(async()=>{
     setLoading(true);setError('')
@@ -143,19 +149,22 @@ export function ProjectBoards({locale,account}:{locale:Locale;account:string}) {
   useEffect(()=>{void load()},[load])
   async function create(input:{title:string;description:string;theme:BoardTheme}) {
     const board = await api<Board>('/api/boards',{action:'create',...input},account)
-    setSelected(board.id)
-    void load()
+    go(board.id)
   }
   async function duplicate(id:string) {
+    const started = view.current
     setBusyId(id)
     try {
       const copy = await api<Board>('/api/boards',{action:'duplicate',id},account)
-      setSelected(copy.id)
-      void load()
+      if (view.current === started) go(copy.id)
     } finally { setBusyId('') }
   }
-  if (selected) return <BoardEditor key={selected} id={selected} locale={locale} account={account}
-    limits={data!.limits} onBack={()=>{setSelected(null);void load()}} onOpenCopy={id=>{setSelected(id);void load()}}/>
+  if (selected) {
+    const token = view.current
+    return <BoardEditor key={selected} id={selected} locale={locale} account={account}
+      limits={data!.limits} onBack={()=>{go(null);void load()}}
+      onOpenCopy={id=>{if (view.current === token) go(id)}}/>
+  }
   return <BoardHome locale={locale} data={data} loading={loading} error={error} busyId={busyId}
-    onRetry={()=>void load()} onOpen={setSelected} onCreate={create} onDuplicate={duplicate}/>
+    onRetry={()=>void load()} onOpen={id=>go(id)} onCreate={create} onDuplicate={duplicate}/>
 }

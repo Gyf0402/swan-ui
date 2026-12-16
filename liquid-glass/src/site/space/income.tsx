@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import type { Locale } from '../i18n'
 import { Icon } from './controls'
@@ -12,6 +13,8 @@ type Props = {locale: Locale; data: Market}
 const metricIcon = {sale: 'income', cost: 'out', payout: 'wallet'} as const
 const partKeys = ['available', 'hold', 'pending', 'paidOut'] as const
 const phases = [7, 30, 90] as const
+const searchOptics = {shadow:.4, shadowOffset:.62, shadowSoftness:2.1}
+const shortDay = (d:string)=>d.slice(5).replace('-','/')
 
 // A guilloché pattern behind the balance, independent of the plotted values.
 const waves = Array.from({length: 34}, (_, i) => {
@@ -86,24 +89,34 @@ function Trend({locale,statement}: {locale:Locale;statement:Statement}) {
   const [span, choose] = useState<number>(7)
   const [point, inspect] = useState<number|null>(null)
   const rows = useMemo(()=>flowDays(statement.days,span),[statement.days,span])
-  const t = incomeWords(locale), w = words(locale)
-  const max = Math.max(...rows.flatMap(r=>series.map(k=>r[k])))
-  const step = Math.max(2, 2 * 10**Math.floor(Math.log10(Math.max(1, max/2))))
-  const top = Math.max(step, Math.ceil(max / step) * step)
-  const labels = [w.week,w.month,t.days90]
+  const t = useMemo(()=>incomeWords(locale),[locale]), w = useMemo(()=>words(locale),[locale])
+  // Keep the bars and period control stable while the pointer moves across the plot.
+  const {max,top,totals,bars} = useMemo(()=>{
+    const max = Math.max(...rows.flatMap(r=>series.map(k=>r[k])))
+    const step = Math.max(2, 2 * 10**Math.floor(Math.log10(Math.max(1, max/2))))
+    const top = Math.max(step, Math.ceil(max / step) * step)
+    const totals = series.map(key=>rows.reduce((sum,row)=>sum+row[key],0))
+    const bars = max===0?[]:rows.map((row,i)=><>
+      {series.map(k=><i key={k} data-flow={k} style={{height:(row[k]*100/top)+'%', minHeight:row[k] ? 2 : 0}} />)}
+      {(span===7 || i===span-1 || i===0 || (i+1)%(span/5)===0 || i+1===span/2) &&
+        <small>{shortDay(row.day)}</small>}
+    </>)
+    return {max,top,totals,bars}
+  },[rows,span])
+  const period = useMemo(()=>{
+    const labels = [w.week,w.month,t.days90]
+    return <GlassTabs className="earn-period" aria-label={t.period} value={String(span)}
+      onValueChange={value=>{inspect(null);choose(Number(value))}}
+      options={phases.map((days,i)=>({value:String(days),label:<span data-days={days}>{labels[i]}</span>}))}/>
+  },[span,w.week,w.month,t.days90,t.period])
   const active = point===null ? undefined : rows[point]
-  const date = (d:string)=>d.slice(5).replace('-','/')
-  const totals = series.map(key=>rows.reduce((sum,row)=>sum+row[key],0))
   const selected = point ?? rows.length - 1
   const focusAt = (index:number) => inspect(Math.max(0,Math.min(rows.length-1,index)))
   return <section className="sn-panel earn-flow">
     <div className="earn-top">
       <h3>{t.trend}</h3>
-      <span className="earn-calendar">{active ? active.day : date(rows[0].day)+' – '+date(rows[rows.length-1].day)}</span>
-      <div className="sn-segments" role="group" aria-label={t.period}>
-        {phases.map((value,i)=><button type="button" data-days={value} key={value} aria-pressed={span===value}
-          onClick={()=>{inspect(null);choose(value)}}>{labels[i]}</button>)}
-      </div>
+      <span className="earn-calendar">{active ? active.day : shortDay(rows[0].day)+' – '+shortDay(rows[rows.length-1].day)}</span>
+      {period}
     </div>
     <dl className="earn-legend">{series.map((key,i)=>
       <div key={key} data-flow={key}><dt>{key==='payout'?t.paidOut:t[key]}</dt><dd>{yuan(active ? active[key] : totals[i])}</dd></div>
@@ -131,9 +144,7 @@ function Trend({locale,statement}: {locale:Locale;statement:Statement}) {
           }}>
           {rows.map((row,i)=><span key={row.day} className="earn-group" data-day={row.day} data-active={point===i} aria-hidden="true"
             onClick={()=>focusAt(i)}>
-            {series.map(k=><i key={k} data-flow={k} style={{height:(row[k]*100/top)+'%', minHeight:row[k] ? 2 : 0}} />)}
-            {(span===7 || i===span-1 || i===0 || (i+1)%(span/5)===0 || i+1===span/2) &&
-              <small>{date(row.day)}</small>}
+            {bars[i]}
           </span>)}
         </div>
       </div>}
@@ -149,19 +160,18 @@ function Journal({locale,statement}: {locale:Locale;statement:Statement}) {
   const lines=useMemo(()=>ledger(statement.entries),[statement.entries])
   const visible=lines.filter(({flow,entry})=> (filter==='all'||filter===flow) &&
     (!query || [entry.title,entry.id,entry.note].some(v=>v.toLocaleLowerCase(locale).includes(query))))
-  const date=new Intl.DateTimeFormat(locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Shanghai'})
+  const date=useMemo(()=>new Intl.DateTimeFormat(locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Shanghai'}),[locale])
   return <section className="sp-box earn-ledger">
     <div className="earn-top"><h3>{t.lines}</h3>{statement.total>statement.entries.length && <small>{t.first}</small>}
       <div className="earn-find">
         <GlassInput size="sm" type="search" value={q} aria-label={t.search} placeholder={t.search}
-          optics={{shadow:.4, shadowOffset:.62, shadowSoftness:2.1}}
+          optics={searchOptics}
           onValueChange={v=>{change(v);take(8)}} className="w-full" start={<Icon name="search" size={15}/>} clearLabel={w.reset}/>
       </div>
     </div>
-    <div className="earn-tabs" role="group" aria-label={t.searchLabel}>
-      {(['all',...series] as const).map(key=><button key={key} data-filter={key} type="button" aria-pressed={filter===key}
-        onClick={()=>{setFilter(key);take(8)}}>{key==='all'?w.all:t[key]}</button>)}
-    </div>
+    <GlassTabs className="earn-tabs" aria-label={t.searchLabel} value={filter}
+      onValueChange={value=>{setFilter(value);take(8)}}
+      options={(['all',...series] as const).map(value=>({value,label:<span data-filter={value}>{value==='all'?w.all:t[value]}</span>}))}/>
     {!visible.length&&<div className="earn-zero">{!lines.length?c.noOrder:t.none}</div>}
     {visible.slice(0,limit).map(row=>{
       const {entry:e,type}=row
@@ -191,7 +201,7 @@ function Journal({locale,statement}: {locale:Locale;statement:Statement}) {
         </dl>
       </details>
     })}
-    {visible.length>limit&&<button type="button" className="sn-button earn-next" onClick={()=>take(n=>n+12)}>{w.more}<Icon name="down" size={14}/></button>}
+    {visible.length>limit&&<GlassButton size="sm" className="earn-next" onClick={()=>take(n=>n+12)}>{w.more}<Icon name="down" size={14}/></GlassButton>}
   </section>
 }
 

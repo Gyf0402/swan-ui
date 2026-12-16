@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { GlassButton } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { SwanSelect } from '@/site/controls/choice'
-import { brand, localizedPath, type Locale } from '../i18n'
+import { brand, dashboardPath, localizedPath, type Locale } from '../i18n'
 import { Icon } from './controls'
 import { boardCount, boardWords } from './project-board-words'
-import { BoardCoverArt, BoardPreview, BoardTabs, dateText, ExportPanel, noticeMessage, kindLabel, type BoardExport, type PublicBoard } from './project-board-types'
+import { BoardCoverArt, BoardPreview, boardSearchOptics, BoardTabs, dateText, ExportPanel, noticeMessage, kindLabel, type BoardExport, type PublicBoard } from './project-board-types'
 
 async function readJSON<T>(url:string) {
   const response = await fetch(url,{cache:'no-store',credentials:'same-origin'})
@@ -49,10 +50,11 @@ export function PublicProjectBoard({token,locale,account}:{token:string;locale:L
 
   const kinds = useMemo(()=>[...new Set((data?.items||[]).map(item=>item.resource?.kind).filter(Boolean) as string[])], [data])
   const sources = useMemo(()=>[...new Set((data?.items||[]).map(item=>item.resource?.source).filter(Boolean) as string[])], [data])
+  const sectionMap = useMemo(()=>new Map(data?.sections.map(value=>[value.id,value])),[data])
+  const entries = useMemo(()=>data?.items.map((item,index)=>({item,index}))||[],[data])
   const filtered = useMemo(()=>{
-    if (!data) return []
     const term = query.trim().toLowerCase()
-    return data.items.filter(item=>{
+    return entries.filter(({item})=>{
       const resource = item.resource
       if (!resource) return false
       if (kind!=='all'&&resource.kind!==kind) return false
@@ -61,25 +63,24 @@ export function PublicProjectBoard({token,locale,account}:{token:string;locale:L
       if (term&&![resource.title,resource.author,resource.category,item.note,resource.license].join(' ').toLowerCase().includes(term)) return false
       return true
     })
-  }, [data,query,kind,source,section])
+  }, [entries,query,kind,source,section])
   const hasFilters = !!query.trim()||kind!=='all'||source!=='all'||section!=='all'
   function clearFilters() { setQuery('');setKind('all');setSource('all');setSection('all') }
   const home = localizedPath('/',locale)
+  const loadExport = useCallback(()=>readJSON<BoardExport>('/api/board?'+new URLSearchParams({
+    share:token,export:'1',locale,origin:location.origin,
+  })),[token,locale])
 
   if (loading&&!data) return <div className="pb-root pb-public"><div className="pb-public-skeleton" role="status" aria-busy="true">
     <span className="pb-spinner" aria-hidden/><p>{words.loading}</p></div></div>
   if (invalid) return <div className="pb-root pb-public"><section className="pb-public-invalid">
     <span aria-hidden><img src="/swan.svg" width="42" height="42" alt=""/></span>
     <h1 className="font-display">{words.invalidTitle}</h1><p>{words.invalidText}</p>
-    <a className="sn-button sn-primary" href={home}>{words.invalidAction}</a>
+    <GlassButton asChild material="tinted" className="uc-primary"><a href={home}>{words.invalidAction}</a></GlassButton>
   </section></div>
   if (error||!data) return <div className="pb-root pb-public"><div className="pb-state" role="alert">
-    <p>{error||words.loadError}</p><button type="button" className="pb-text-btn" onClick={()=>void load()}>{words.retry}</button></div></div>
+    <p>{error||words.loadError}</p><GlassButton size="sm" onClick={()=>void load()}>{words.retry}</GlassButton></div></div>
 
-  const sectionMap = new Map(data.sections.map(value=>[value.id,value]))
-  const loadExport = () => readJSON<BoardExport>('/api/board?'+new URLSearchParams({
-    share:token,export:'1',locale,origin:location.origin,
-  }))
   return <div className="pb-root pb-public">
     <header className="pb-public-hero">
       <div className="pb-public-copy">
@@ -92,7 +93,7 @@ export function PublicProjectBoard({token,locale,account}:{token:string;locale:L
             : <strong>{data.author.label}</strong>}
           <time dateTime={new Date(data.updated).toISOString()}>{words.publicUpdated} · {dateText(data.updated,locale)}</time>
         </div>
-        {account&&<a className="pb-text-btn pb-manage-link" href={localizedPath('/dashboard',locale)+'#boards'}>{words.backToBoards}<Icon name="forward" size={14}/></a>}
+        {account&&<a className="pb-text-btn pb-manage-link" href={dashboardPath(locale,'boards')}>{words.backToBoards}<Icon name="forward" size={14}/></a>}
       </div>
       <div className="pb-public-art"><BoardCoverArt theme={data.theme} cover={data.cover} locale={locale}/></div>
     </header>
@@ -105,11 +106,11 @@ export function PublicProjectBoard({token,locale,account}:{token:string;locale:L
     <section className="pb-public-browse sn-rail">
       <div className="pb-public-browse-head">
         <div><h2>{words.items}</h2><p>{hasFilters&&filtered.length+' / '}{boardCount(locale,'itemsCount',data.items.length)} · {boardCount(locale,'sectionsCount',data.sections.length)}</p></div>
-        {hasFilters&&<button type="button" className="pb-text-btn" onClick={clearFilters}>{words.clearFilters}</button>}
+        {hasFilters&&<GlassButton size="sm" onClick={clearFilters}>{words.clearFilters}</GlassButton>}
       </div>
       <div className="pb-public-filters">
         <GlassInput size="sm" value={query} onValueChange={setQuery} start={<Icon name="search" size={16}/>}
-          optics={{shadow:.5,shadowOffset:.68,shadowSoftness:2.5}}
+          optics={boardSearchOptics}
           placeholder={words.filterPlaceholder} aria-label={words.filterPlaceholder} clearLabel={words.clearFilters} className="pb-search-input"/>
         {kinds.length>1&&<BoardTabs className="pb-filter-strip" label={words.kindAll} value={kind}
           options={[{id:'all',name:words.kindAll},...kinds.map(id=>({id,name:kindLabel(words,id)}))]} onChange={setKind}/>}
@@ -126,7 +127,7 @@ export function PublicProjectBoard({token,locale,account}:{token:string;locale:L
       </div>
 
       {filtered.length>0 ? <div className="pb-public-items">
-        {filtered.map(item=>{
+        {filtered.map(({item,index})=>{
           const resource = item.resource!
           const sectionValue = sectionMap.get(item.sectionId)
           const info = [resource.author,kindLabel(words,resource.kind),resource.category,resource.license].filter(Boolean)
@@ -134,7 +135,7 @@ export function PublicProjectBoard({token,locale,account}:{token:string;locale:L
             <BoardPreview item={resource} locale={locale}/>
             <a className="pb-public-card" href={localizedPath(resource.path||'/',locale)}>
               <div className="pb-public-card-head">
-                <span className="pb-item-index">{String(data.items.indexOf(item)+1).padStart(2,'0')}</span>
+                <span className="pb-item-index">{String(index+1).padStart(2,'0')}</span>
                 <h3>{resource.title}</h3>
                 <Icon name="out" size={16}/>
               </div>
@@ -152,7 +153,7 @@ export function PublicProjectBoard({token,locale,account}:{token:string;locale:L
         })}
       </div> : <div className="pb-public-empty">
         <span aria-hidden><Icon name="search" size={26}/></span><h3>{words.publicEmpty}</h3><p>{words.publicEmptyHint}</p>
-        {hasFilters&&<button type="button" className="pb-text-btn" onClick={clearFilters}>{words.clearFilters}</button>}
+        {hasFilters&&<GlassButton size="sm" onClick={clearFilters}>{words.clearFilters}</GlassButton>}
       </div>}
     </section>
     <footer className="pb-public-foot"><img src="/swan.svg" width="22" height="22" alt=""/><span>{words.publicNote}</span></footer>

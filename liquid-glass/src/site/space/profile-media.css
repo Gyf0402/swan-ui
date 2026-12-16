@@ -12,18 +12,27 @@
   gap: 8px 20px;
 }
 .cpm-field .sn-actions { flex: none; max-width: 100%; gap: 6px }
+.cpm-field [role=toolbar], .cpm-crop [role=toolbar] { max-width: 100% }
+.cpm-field [role=toolbar] button, .cpm-crop [role=toolbar] button {
+  flex-shrink: 1;
+  min-height: 32px;
+  height: auto;
+  white-space: normal;
+  padding-block: 5px;
+  line-height: 1.25;
+}
 .cpm-field .cpg-error { width: 100% }
 .cpm-field bdi { white-space: nowrap }
 .cpm-field h4 { font-weight: 590; margin-bottom: 2px }
 .cpm-fields > .cpg-help { border-top: 1px solid var(--rail); padding-top: 12px }
-@container creator-settings (max-width: 550px) {
+@container creator-settings (max-width: 630px) {
   .cpm-field { flex-direction: column; align-items: start }
-  .cpm-field .sn-button { padding-inline: 10px }
-  .cpm-field .sn-quiet { padding-inline: 4px }
+  .cpm-field [role=toolbar] button { padding-inline: 9px; min-width: 34px; min-height: 34px }
+  .cpm-field .cpm-label { display: none }
 }
 
 .uc-dialog:has(.cpm-crop[data-kind=cover]) { max-width: min(760px, 100vw - 24px) }
-.cpm-crop canvas {
+.cpm-crop > canvas {
   display: block;
   width: 100%;
   height: auto;
@@ -34,8 +43,8 @@
   user-select: none;
   background: var(--muted);
 }
-.cpm-crop canvas:active { cursor: grabbing }
-.cpm-crop[data-kind=avatar] canvas {
+.cpm-crop > canvas:active { cursor: grabbing }
+.cpm-crop[data-kind=avatar] > canvas {
   border-radius: 50%;
   width: min(85%, 36dvh, 285px);
   outline: 1px solid var(--rail);
@@ -64,8 +73,6 @@
   cursor: pointer;
 }
 .uc-dialog .cpm-crop input:disabled { cursor: default }
-.cpm-crop footer .sn-quiet { margin-inline-end: auto; padding-inline: 4px }
 @media (max-width: 410px) {
-  .uc-dialog .cpm-crop footer { gap: 6px }
-  .cpm-crop footer .sn-button { padding-inline: 9px }
+  .cpm-crop footer [role=toolbar] button { padding-inline: 8px; min-width: 0 }
 }

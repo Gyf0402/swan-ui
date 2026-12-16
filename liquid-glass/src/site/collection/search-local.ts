@@ -27,10 +27,9 @@ function ownsLocation(pathname: string, section: SearchSection) {
 }
 
 function acceptsHandoff(source: SearchSection, section: SearchSection, search: Record<string, unknown>) {
-  // The only deliberate free-text hand-off today is "all submissions" from
-  // /sites to the creator gallery. Keep this narrow: a token belonging to a
-  // swapped route must never be adopted while React is finishing navigation.
-  if (section !== 'community' || source !== 'sites') return false
+  // Gallery links make a destination key on click. Only "all submissions"
+  // still forwards a foreign key, and a bookmarked query takes precedence.
+  if (section !== 'community' || source !== 'sites' || search.q !== undefined) return false
   return ['item', 'tab', 'collection', 'challenge', 'feature', 'album', 'page', 'author', 'origin']
     .every(key => search[key] === undefined)
 }
@@ -81,21 +80,31 @@ export function useLocalSearch({ section, search }: { section: SearchSection; se
   const located = useLocation({ select: l => l.state.localSearch })
   const pathname = useLocation({ select: l => l.pathname })
   const navigating = useRouterState({ select: router => router.status === 'pending' || router.isLoading })
+  const settled = hydrated && !navigating && ownsLocation(pathname, section)
   // History state is opaque. Same-area tokens restore directly; a foreign
   // token arrives only when a link intentionally forwards its state and is
   // copied into a new token for this area.
   const own = located && validKey.test(located) && located.startsWith(section + '-') ? located : undefined
   const source = located && validKey.test(located) && !located.startsWith(section + '-')
     ? located.split('-')[0] as SearchSection : undefined
-  const foreign = !navigating && source && acceptsHandoff(source, section, search) &&
-    ownsLocation(pathname, section) ? readLocalSearch({ localSearch: located }) : undefined
+  const foreign = settled && source && acceptsHandoff(source, section, search)
+    ? readLocalSearch({ localSearch: located }) : undefined
   const legacy = hydrated && typeof search.q === 'string' ? search.q.slice(0, 160) : ''
   const original = hydrated ? legacy || readLocalSearch({ localSearch: own }) || foreign || '' : ''
   const [query, set] = useState(original)
   const token = useRef(own)
+  const pending = useRef<{ localSearch: string; located?: string } | undefined>(undefined)
   useEffect(() => {
-    if (!hydrated || navigating) return
-    if (!navigating && !own && foreign !== undefined && !token.current?.startsWith(section + '-')) {
+    if (!settled) return
+    // Replay only an edit made while the router was unavailable. An earlier
+    // history entry's token must never repopulate a deliberately cleared list.
+    const edit = pending.current
+    pending.current = undefined
+    if (edit && edit.located === located && edit.localSearch.startsWith(section + '-')) {
+      writeEdit(edit.localSearch)
+      return
+    }
+    if (!own && foreign !== undefined && !token.current?.startsWith(section + '-')) {
       const adopted = adoptLocalSearch(section, { localSearch: located })
       if (!adopted) return
       token.current = adopted.localSearch
@@ -103,18 +112,6 @@ export function useLocalSearch({ section, search }: { section: SearchSection; se
       const next: Record<string,unknown> = {...search, page: undefined, q: undefined}
       void navigate({ to: '.', replace: true, resetScroll: false, search: next, state: { localSearch: adopted.localSearch } })
       return
-    }
-    // The first keystroke can land before hydration finishes. Keep that
-    // in-memory token, then write it into history once the router is ready.
-    if (!own && token.current?.startsWith(section + '-')) {
-      const pending = token.current
-      const saved = readLocalSearch({ localSearch: pending })
-      if (saved) {
-        set(saved)
-        const next: Record<string,unknown> = {...search, page:undefined, q:undefined}
-        void navigate({ to: '.', replace: true, resetScroll: false, search: next, state: { localSearch: pending } })
-        return
-      }
     }
     token.current = own
     set(original)
@@ -125,7 +122,14 @@ export function useLocalSearch({ section, search }: { section: SearchSection; se
       const next: Record<string,unknown> = {...search, q:undefined}
       void navigate({ to: '.', replace: true, resetScroll: false, search:next, state:{localSearch} })
     }
-  }, [hydrated, navigating, own, foreign, located, legacy, section, navigate, search])
+  }, [settled, own, foreign, located, legacy, section, navigate, search])
+
+  function writeEdit(localSearch: string) {
+    // Replacing the route on every keystroke would interrupt IME composition.
+    if (own === localSearch && search.page === undefined && search.q === undefined) return
+    const next: Record<string,unknown> = {...search, page:undefined, q:undefined}
+    void navigate({ to: '.', replace:true, resetScroll:false, state:{localSearch}, search:next })
+  }
 
   function setQuery(raw: string) {
     const value = raw.slice(0, 160)
@@ -133,12 +137,11 @@ export function useLocalSearch({ section, search }: { section: SearchSection; se
     if (!token.current?.startsWith(section + '-')) token.current = makeKey(section)
     const localSearch = token.current
     save(localSearch, value)
-    // Replacing the route on every keystroke would interrupt IME composition.
-    if (hydrated && !navigating && (own !== localSearch || search.page !== undefined || search.q !== undefined)) {
-      const next: Record<string,unknown> = {...search, page:undefined, q:undefined}
-      void navigate({ to: '.', replace:true, resetScroll:false, state:{localSearch}, search:next })
-    }
+    pending.current = settled ? undefined : { localSearch, located }
+    if (settled) writeEdit(localSearch)
   }
 
-  return { query, setQuery, state: { localSearch: token.current } }
+  // Wait for bookmark migration before a page normalises other query params.
+  const ready = settled && !legacy && !foreign && token.current === own
+  return { query, setQuery, state: { localSearch: token.current }, ready }
 }

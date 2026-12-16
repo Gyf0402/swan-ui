@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
+import { SwanSelect } from '../controls/choice'
 import { dashboardPath, localizedPath, type Locale } from '../i18n'
 import { useAccount } from '../account'
 import { api, useData, notifyPublication } from './model'
-import { Action, Badge, Cover, Row, State, fields, themes, useTask, type Area, type Album } from './portal'
+import { Action, Badge, Cover, PortalInput, Row, State, fields, themes, useTask, type Area, type Album } from './portal'
 import { copyFor } from './lex'
 import { words } from './words'
 import { PendingImages, ProfileMedia, type ProfileImages } from './profile-media'
@@ -18,6 +20,33 @@ const themeNames:Record<Locale,Record<typeof themes[number],string>>={
   ko:{lagoon:'라군',night:'밤하늘',iris:'아이리스',peach:'복숭아',mint:'민트',silver:'실버'},
   ja:{lagoon:'ラグーン',night:'夜空',iris:'アイリス',peach:'ピーチ',mint:'ミント',silver:'シルバー'},
   tr:{lagoon:'Lagün',night:'Gece',iris:'Süsen',peach:'Şeftali',mint:'Nane',silver:'Gümüş'},
+}
+function AlbumPicker({locale,albums,album,choose}:{locale:Locale;albums:Album[];album?:string;choose:(id?:string)=>void}){
+  const label=copyFor(locale).albums
+  const all=words(locale).all
+  const select=(next:string)=>choose(next||undefined)
+  const value=albums.find(item=>item.id===album)?.id??''
+  const rail=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const root=rail.current
+    const selected=root?.querySelector<HTMLElement>('[aria-checked=true]')
+    if(!root||!selected)return
+    const item=selected.getBoundingClientRect(),bounds=root.getBoundingClientRect()
+    if(item.left<bounds.left||item.right>bounds.right)root.scrollLeft+=item.left-bounds.left-8
+  },[value,locale])
+  // Keep the lens bounded even on profiles with many long album names.
+  if(albums.length>4||albums.some(item=>item.title.length>18)){
+    return <SwanSelect className="cpp-album-picker" aria-label={label} value={value} onValueChange={select} leading={<Icon name="albums"/>}>
+      <option value="">{all}</option>
+      {albums.map(item=><option key={item.id} value={item.id}>{item.title} · {item.items.length}</option>)}
+    </SwanSelect>
+  }
+  return <div ref={rail} className="sn-toolbar-rail sp-album-tabs cpp-albums">
+    <GlassTabs aria-label={label} value={value} onValueChange={select}
+      options={[{value:'',label:all},...albums.map(item=>({
+        value:item.id,icon:<Icon name="albums"/>,label:<><bdi>{item.title}</bdi><small>{item.items.length}</small></>,
+      }))]}/>
+  </div>
 }
 function safeHost(value:string){
   try{
@@ -51,10 +80,9 @@ export function PublicProfile({locale,handle,album,choose,request}:{locale:Local
         {!!collections.length&&<span><b>{collections.length.toLocaleString(locale)}</b> {components.publicTitle}</span>}
       </div>}>
       <div className="cpf-public-actions">
-        {data.mine?<a className="sn-button" href={dashboardPath(locale,'profile')}><Icon name="edit" size={15}/>{t.profileEdit}</a>:
-          <button type="button" disabled={busy} aria-pressed={data.following} aria-busy={busy}
-            className={data.following?'sn-button':'sn-button sn-primary'} onClick={toggle}>
-            <Icon name={data.following?'check':'new'} size={15}/>{data.following?t.following:t.follow}</button>}
+        {data.mine?<GlassButton asChild material="tinted"><a href={dashboardPath(locale,'profile')}><Icon name="edit" size={15}/>{t.profileEdit}</a></GlassButton>:
+          <GlassButton material="tinted" tempo="quick" disabled={busy} aria-pressed={data.following} aria-busy={busy} onClick={toggle}>
+            <Icon name={data.following?'check':'new'} size={15}/>{data.following?t.following:t.follow}</GlassButton>}
         {message}
       </div>
     </PublicGrowthPanel>
@@ -66,8 +94,7 @@ export function PublicProfile({locale,handle,album,choose,request}:{locale:Local
         <small>{components.itemsHeading} · {item.items?.length||0}</small>
       </a>)}
     </section>}
-    {!!data.albums.length&&<div className="sp-album-tabs" role="group" aria-label={t.albums}><button aria-pressed={!album} onClick={()=>choose()}>{w.all}</button>{data.albums.map(it=>
-      <button key={it.id} aria-pressed={it.id===album} onClick={()=>choose(it.id)}><Icon name="albums" size={16}/><bdi>{it.title}</bdi><small>{it.items.length}</small></button>)}</div>}
+    {!!data.albums.length&&<AlbumPicker locale={locale} albums={data.albums} album={album} choose={choose}/>}
     {album&&<p className="sp-album-info">{data.albums.find(a=>a.id===album)?.blurb}</p>}
   </div>
 }
@@ -118,14 +145,14 @@ export function ProfileEditor({locale,desk,data,reload,refresh}:Props){
           <Cover theme={x}/>{x===theme&&<Icon name="check"/>}
         </button>)}</div></div>}
       <div className="cpg-pair">
-        <label>{w.credit}<input className="sn-field" name="nickname" required disabled={busy} value={name} maxLength={32}
+        <label>{w.credit}<PortalInput name="nickname" required disabled={busy} value={name} maxLength={32}
           onChange={e=>setName(e.target.value)}/></label>
-        <label>{t.website}<input className="sn-field" name="url" type="url" placeholder="https://" maxLength={650}
+        <label>{t.website}<PortalInput name="url" type="url" placeholder="https://" maxLength={650}
           disabled={busy} value={url} onChange={e=>setUrl(e.target.value)}/></label>
       </div>
       <footer className="sn-actions">
         {message||(!busy&&Object.keys(images).length>0&&<PendingImages locale={locale}/>)}
-        <button className="sn-button sn-primary" type="submit" disabled={busy}>{busy?w.loading:t.update}</button>
+        <GlassButton size="sm" tempo="quick" material="tinted" className="uc-primary" type="submit" disabled={busy}>{busy?w.loading:t.update}</GlassButton>
       </footer>
     </form>
     <ProfileGrowthCard locale={locale} desk={desk} data={data} reload={reload} refresh={refresh}
@@ -140,9 +167,9 @@ export function ProfileEditor({locale,desk,data,reload,refresh}:Props){
         <p>{pending?w.pending:approved?t.verified:t.badgeHelp}</p>
       </header>
       {!pending&&!approved&&<div className="cpg-fields">
-        <label>{t.proof}<input className="sn-field" name="proof" type="url" maxLength={650} required defaultValue={badge?.proof} placeholder="https://"/></label>
+        <label>{t.proof}<PortalInput name="proof" type="url" maxLength={650} required defaultValue={badge?.proof} placeholder="https://"/></label>
         <label>{t.note}<textarea className="sn-field" rows={3} required maxLength={480} name="note" defaultValue={badge?.note}/></label>
-        <footer className="sn-actions"><button type="submit" className="sn-button" disabled={badgeTask.busy}>{t.send}</button>{badgeTask.message}</footer>
+        <footer className="sn-actions"><GlassButton size="sm" type="submit" disabled={badgeTask.busy}>{t.send}</GlassButton>{badgeTask.message}</footer>
       </div>}
     </form>
   </div>
@@ -179,7 +206,7 @@ export function Portfolio({locale,desk,data,reload}:Props){
     </div>}
     {dialog&&<Dialog wide title={dialog.id?w.edit:t.albumAdd} onClose={()=>open(undefined)}>
       <form className="sp-form" onSubmit={e=>save({...fields(e),id:dialog.id,items,action:'album'})}>
-        <label>{t.albumTitle}<input name="title" required defaultValue={dialog.title} maxLength={42}/></label>
+        <label>{t.albumTitle}<PortalInput name="title" required defaultValue={dialog.title} maxLength={42}/></label>
         <label>{t.note}<textarea name="blurb" maxLength={150} defaultValue={dialog.blurb}/></label>
         <p>{t.albumTip}</p>
         <div className="sp-album-pick">{data.works.map(item=><button type="button" key={item.id} aria-pressed={items.includes(item.id)}
@@ -188,7 +215,11 @@ export function Portfolio({locale,desk,data,reload}:Props){
         {message}<footer><Action disabled={busy||!items.length}>{w.done}</Action></footer>
       </form></Dialog>}
     {remove&&<Dialog title={t.remove} onClose={()=>ask(undefined)}><p>{remove.title}</p>{message}<footer>
-      <Action plain click={()=>ask(undefined)}>{w.cancel}</Action><Action disabled={busy} click={()=>save({action:'removeAlbum',id:remove.id})}>{w.remove}</Action>
+      <GlassButtonGroup size="sm" tempo="quick" disabled={busy} aria-label={t.remove} className="bg-surface text-foreground">
+        <GlassButtonGroupItem onClick={()=>ask(undefined)}>{w.cancel}</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem className="text-kind-removed" onClick={()=>save({action:'removeAlbum',id:remove.id})}>{w.remove}</GlassButtonGroupItem>
+      </GlassButtonGroup>
     </footer></Dialog>}
   </>
 }

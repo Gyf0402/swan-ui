@@ -4,17 +4,33 @@
 
 Start with something that got in your way while using the site. We welcome improvements to the homepage, gallery, search, community, creator dashboard, admin panel, APIs, copy, translations, examples, and developer tools.
 
-## Choose a starting point
+## Claim an issue before starting work
 
-- **Small fixes** can go straight to a pull request (PR). For a typo, broken link, translation correction, or minor layout fix, edit the relevant file and describe how to check the result. **Improve this page** in the site footer takes you to the source.
-- **New features and changes across pages** start with a [site or content proposal](https://github.com/ithtelab/swan-ui/issues/new?template=site.yml). Include the page, intended audience, steps to reproduce the problem, expected result, and scope. Explain compatibility and rollback plans for changes to APIs, databases, paid access, or moderation.
-- **Bug reports** go through the [bug template](https://github.com/ithtelab/swan-ui/issues/new?template=bug.yml). Use the site’s private feedback channel for personal information. Keep account details, raw logs, and secrets out of public issues.
-- **New components** need a proposal. Read the [design and acceptance criteria](docs/design.en.md), fill out the [component proposal](https://github.com/ithtelab/swan-ui/issues/new?template=component.yml), and link the open issue in your PR. Changes to existing components can skip this step.
-- **Content contributions** can stand on their own. Follow the [content guide](docs/content.en.md) to edit page source, docs, or translations. To recommend an external project, submit one public source record with the author, a description in your own words, and the original URL.
+See [issue assignment and PR checks](docs/actions.en.md) for simultaneous claims, missing bot responses and failed CI checks.
 
-## Check for duplicates and coordinate work
+**Every change starts with an issue in this repository.** This includes typos, broken links, translations and edits to existing components. Maintainers follow the same steps.
 
-Search [open issues](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) and [open PRs](https://github.com/ithtelab/swan-ui/pulls), then search the public catalog locally. Search and metadata checks only need Node.js 24.16 or a later 24.x release. No account is required.
+1. **Check for duplicates.** Search [open issues](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) and [open PRs](https://github.com/ithtelab/swan-ui/pulls). If someone is already working on it, agree on roles in the original issue first.
+2. **Pick an issue.** Use an existing issue, preferably [one marked `ready`](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready). If there’s no matching issue, [open one](https://github.com/ithtelab/swan-ui/issues/new/choose) with the scope and acceptance criteria. You can claim your new issue even before it has a label.
+3. **Comment to claim.** Post `/claim` or `认领` on its own in the open issue. GitHub Actions automatically assigns an unassigned issue to the first person to claim it and marks it `claimed`. Existing assignees keep their assignments. **Start work or open a draft PR as soon as you see your name under Assignees.** If assignment fails, ask a maintainer for help on the issue.
+
+> **Command format**　Use one command per comment. Only leading and trailing whitespace is allowed. Describe your scope and first step in a separate comment.
+
+To step aside, post `/unclaim` or `释放` on its own. This removes only your assignment. The issue returns to `ready` when the last assignee leaves.
+
+After seven days without progress, a maintainer checks in. If you step aside or another three days pass without a reply, they remove your assignment and preserve the discussion and work so far.
+
+## Choose a template for a new issue
+
+- [Site or content](https://github.com/ithtelab/swan-ui/issues/new?template=site.yml) covers small fixes, features, docs, translations and tools. Describe the page, intended audience and expected change. **Improve this page** in the footer takes you to the source. Include compatibility and rollback plans for changes to APIs, databases, paid access or moderation.
+- [Bug reports](https://github.com/ithtelab/swan-ui/issues/new?template=bug.yml) need steps to reproduce, actual results and expected behavior. Use the site’s private feedback channel for personal information. Keep account details, raw logs and secrets out of public issues.
+- [New component proposals](https://github.com/ithtelab/swan-ui/issues/new?template=component.yml) follow the [design and acceptance criteria](docs/design.en.md). Describe the gap in the existing options and give the `slug` that matches the directory name.
+
+To recommend an external project, follow the [content guide](docs/content.en.md) and submit one public source record with the author, a description in your own words and the original URL.
+
+## Search existing work
+
+Search and metadata checks only need Node.js 24.16 or a later 24.x release. No account is required.
 
 ```sh
 node tools/community.mjs find "登录"
@@ -31,10 +47,6 @@ node tools/community.mjs check
 | Someone is already working on it | Offer to help with mobile layout, translation, test cases, or verification on the original issue |
 | The interaction model or user goal is different | Propose a new approach and describe the closest match, the gap, and specific acceptance criteria |
 
-**To claim an issue**, comment on one labeled `ready`. Describe your scope and first step. Once a maintainer confirms, they replace `ready` with `claimed` and assign the issue. If GitHub cannot assign you, the maintainer’s public confirmation counts. You can open a draft PR early.
-
-After seven days without progress, a maintainer will check in. If you step aside or another three days pass without a reply, they will reopen the task for others and preserve the discussion and work so far.
-
 ## Develop and submit a change
 
 1. [Fork the repository](https://github.com/ithtelab/swan-ui/fork), clone your fork, and follow the [local development guide](docs/develop.en.md) to install the locked dependencies and start the demo. Use pnpm for the frontend in `liquid-glass` and npm for the backend in `prototype`.
@@ -43,7 +55,9 @@ After seven days without progress, a maintainer will check in. If you step aside
 4. Check interaction changes at 320, 390, 768, and 1440 pixels wide. Try light and dark themes, keyboard, touch, reduced motion, load failures, and empty results. Include before-and-after screenshots using sample data. For text-only edits, the path and a before-and-after comparison are enough.
 5. Stage only the relevant files with `git add`. Run the applicable checks below and say what remains untested. Open a PR from your fork against `ithtelab/swan-ui:main`. A maintainer reviews it before merging. We prefer Simplified Chinese for commit messages and PR descriptions. English is welcome, and maintainers will prepare a Chinese summary at merge time.
 
-In the [PR description](.github/pull_request_template.md), use `Closes #123` to close an issue on merge or `Refs #123` to keep it open. Replace the example number with the actual issue number. Each new component needs an open issue in this repository. The proposal’s `slug` should match the component directory name. The coordination check examines at most the first 12 distinct issue references. For multiple new components, open separate PRs or link a proposal with a matching `slug` for each.
+**Every [PR description](.github/pull_request_template.md) must link an open issue in this repository assigned to the PR author.** Use `Closes #123` to close the issue on merge or `Refs #123` to keep it open. Replace the example number with the real one. The coordination check examines at most the first 12 distinct issue references.
+
+Each new component needs a linked open proposal with a `slug` matching its directory name. For multiple new components, open separate PRs or link a proposal for each.
 
 ### Run checks from the repository root
 
@@ -52,6 +66,7 @@ node tools/repo-check.mjs
 node tools/community.mjs check
 node tools/community.mjs compile
 node --test tools/*.test.mjs
+node --test "liquid-glass/tests/*.test.mjs"
 pnpm --dir liquid-glass build
 pnpm --dir liquid-glass exec tsc --noEmit
 pnpm --dir liquid-glass exec tsc --noEmit -p ../tools/components.tsconfig.json
@@ -76,7 +91,7 @@ Repository examples and public gallery listings receive separate reviews. To req
 ## Review and merge
 
 - **Automated checks** in the [workflow](.github/workflows/contributions.yml) cover files, component and source metadata, compilation, types, upstream consistency, builds, and tests. The [catalog tool](tools/community.mjs) rejects duplicate normalized identifiers, names, titles, or canonical source URLs. It also rejects matching component entry code after normalizing line endings and trimming outer whitespace. Similar results are flagged for human review. The tool works locally without fetching submitted URLs or reading private site data.
-- **Overlapping PRs** are compared by the [coordination check](tools/pull-request.mjs) against up to 12 of the oldest other open PRs. If two PRs add the same `components/<slug>/` directory or the same `content/sources/*.json` path, the newer PR fails the check and the older one receives a warning. Other overlapping file edits only generate warnings. Coordinate with the other contributor and keep one addition. Check for equivalent requests, branches outside the comparison, and different URLs for the same project yourself.
+- **Overlapping PRs** are compared by the [coordination check](tools/pull-request.mjs) across all pages of open PRs, including drafts. Shared issues prompt a comparison. Check manually if the report is incomplete or times out. If two PRs add the same `components/<slug>/` directory or the same `content/sources/*.json` path, the newer PR fails the check and the older one receives a warning. Other overlapping file edits only generate warnings. Coordinate with the other contributor and keep one addition. Check for equivalent requests, branches outside the comparison, and different URLs for the same project yourself.
 - **Who reviews PRs?** [ithtelab](https://github.com/ithtelab) is the [site maintainer](.github/CODEOWNERS). The maintainer uses Codex to inspect changes, verify sources and licensing, run tests, resolve conflicts and integrate PRs. Reviews and merges use the maintainer’s GitHub account. Push revisions to the same PR for another review.
 - **Merge policy**　Contributor PRs need maintainer approval, passing checks and resolved discussions. The maintainer’s own changes must also pass the checks. Changes to licensing, real payments, user data handling or production deployment require a separate decision by the site owner. Merging does not deploy the site.
 - **Permissions** are described in the [repository license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). You retain your copyright. Submit original components under MIT. Contributions to licensed directories follow the applicable license. For other work, you allow Swan UI to use, modify, host, and distribute it as part of the project and its public repository. Include attribution and evidence of redistribution rights for third-party material.

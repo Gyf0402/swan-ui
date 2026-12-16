@@ -1,28 +1,37 @@
-name: 站点问题
-description: 可公开复现的显示、操作、兼容性或性能问题
+name: 站点问题 · Bug report
+description: 可公开复现的显示、操作、兼容性或性能问题 · Report a reproducible UI, compatibility or performance bug.
 title: "[问题] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: 请用合成示例，截图请打码。不要提交密钥、隐私数据、私人站点链接或安全问题细节。
+      value: |
+        先查[开放任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen)和[进行中的 PR](https://github.com/ithtelab/swan-ui/pulls)。已有任务请回原 Issue 协调分工。新任务请写清范围和验收步骤。
+        想负责实现，请在已有或新建的 Issue 下单独评论 `/claim` 或 `认领`，系统会自动指派。**在 Assignees 里看到自己即可动工。**
+
+        Check open issues and PRs first. Coordinate on the original issue or open one with the scope and acceptance criteria.
+        To take on the work, comment with only `/claim` or `认领` on the issue for automatic assignment. **Start work as soon as you see your name under Assignees.**
+
+        请用合成示例，截图打码。不要提交密钥、隐私数据、私人站点链接或安全问题细节。
+        Use sample data and redact screenshots. Omit secrets, private data, private links and security details.
   - type: input
     id: route
     attributes:
-      label: 页面与运行环境
+      label: 页面与运行环境 · Page and environment
       placeholder: /components，Chrome，390 × 844，暗色，中文
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 最短复现步骤
+      label: 最短复现步骤 · Steps to reproduce
       placeholder: 从哪个页面开始，点了哪里，出现了什么现象
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: 预期效果与实际结果
+      label: 预期效果与实际结果 · Expected and actual results
+      description: 列出影响范围和修复后应看到的结果。Describe the scope and how to verify the fix.
     validations:
       required: true
