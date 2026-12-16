@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="181" height="24" viewBox="0 0 181 24" role="img" aria-label="Swan UI · In development">
+  <title>Swan UI · In development</title>
+  <clipPath id="shape"><rect width="181" height="24" rx="6"/></clipPath>
+  <g clip-path="url(#shape)">
+    <path fill="#222b3e" d="M0 0h78v24H0z"/>
+    <path fill="#215fc7" d="M78 0h103v24H78z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round">
+    <path d="m11.8 9-3 3 3 3m5.4-6 3 3-3 3M15.7 7.5l-2.4 9"/>
+  </g>
+  <g fill="#fff" font-size="12" font-family="system-ui, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-weight="600" text-anchor="middle">
+    <text x="48" y="16.2">Swan UI</text><text x="129.5" y="16.2">In development</text>
+  </g>
+</svg>

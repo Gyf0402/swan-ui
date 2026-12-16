@@ -1,10 +1,10 @@
 # Changelog
 
-## v3.5
+Swan UI development updates by date, followed by the Liquid Glass UI release history.
 
-### v3.5.1 — 2026-12-16
+## Swan UI · 2026-12-16
 
-Filters and workspaces
+### Filters and workspaces
 
 **Improved**
 
@@ -14,12 +14,13 @@ Filters and workspaces
 
 **Fixed**
 
+- Site updates now use dates. Version numbers identify the original Liquid Glass UI releases.
 - Restored submit buttons in account dialogs where they could disappear. The selected community tab stays in view on small screens.
 - The sign-up checkbox now aligns with the first line of the agreement, even on narrow screens.
 
-### v3.5.0 — 2026-12-15
+## Swan UI · 2026-12-15
 
-Swan UI 3.5 · Find and reuse components
+### Swan UI 3.5 · Find and reuse components
 
 **New**
 
@@ -35,79 +36,65 @@ Swan UI 3.5 · Find and reuse components
 - The homepage now transfers under 0.8 MB, down from about 2.5 MB. The swan texture file is 93% smaller. Search results, community pages and website examples shift less as they load. Mobile filters are easier to read on first open, and the page-not-found message now supports all five languages.
 - Recover your account, request deletion and track privacy and copyright requests. Email verification is available when the site has email enabled. Administrators can assign roles, review content quality, verify backups and check site health.
 
-## v3.4
+## Swan UI · 2026-12-14
 
-### v3.4.22 — 2026-12-14
-
-Interactive works open live
+### Interactive works open live
 
 **Improved**
 
 - The editor, remix, review and community detail views compile runnable source into a live preview automatically. Pause later builds when needed and resume with one click. Gallery cards still load lightweight covers.
 
-### v3.4.21 — 2026-12-14
-
-Preview components on a phone
+### Preview components on a phone
 
 **Fixed**
 
 - [GlassCard](/en/docs/card.md) · Mobile previews use a portrait viewport with their own menus and dialogs. The weather and calendar cards now stack on narrow screens.
 
-### v3.4.20 — 2026-12-13
+## Swan UI · 2026-12-13
 
-A new home for Swan UI
+### A new home for Swan UI
 
 **Improved**
 
 - Slide into the component gallery or explore websites and design flows. Liquid Glass UI links to its author and original repository.
 
-### v3.4.19 — 2026-12-13
-
-Read Swan UI documentation on the site
+### Read Swan UI documentation on the site
 
 **Improved**
 
 - Read the AI setup guide, search the resource index and browse the full documentation by chapter. Original files remain available to assistants.
 
-### v3.4.18 — 2026-12-13
-
-Use the published domain for AI tools
+### Use the published domain for AI tools
 
 **Improved**
 
 - The setup page uses your HTTPS domain after deployment. Local testing has its own switch.
 
-### v3.4.17 — 2026-12-13
-
-Connect your assistant to Swan UI
+### Connect your assistant to Swan UI
 
 **Improved**
 
 - [AI integration](/en/docs/ai.md) · Search across components, websites and design flows with the same MCP tools or HTTP API.
 
-### v3.4.16 — 2026-12-13
-
-Read long websites at full width
+### Read long websites at full width
 
 **Improved**
 
 - Long websites fill the preview width. Scroll inside the preview to explore the page. Single scenes still fit the window.
 
-### v3.4.15 — 2026-12-13
-
-Fit the preview to your screen
+### Fit the preview to your screen
 
 **Improved**
 
 - Website examples open directly in the preview. Fit the whole page, view it at actual size, or go full screen. Common scripts and fonts load locally.
 
-### v3.4.14 — 2026-12-13
-
-Preview components in the local library
+### Preview components in the local library
 
 **Improved**
 
 - Browse live previews in the 21st grid. Open a card to try the component and switch to its original code. If a preview cannot run, the card shows a source excerpt when available.
+
+## Liquid Glass UI · v3.4
 
 ### v3.4.13 — 2026-12-12
 
@@ -246,7 +233,7 @@ Fixes for Sweep and Button.
 - The picture of the page that glass bends, and that a page leans in with before a Sweep, now rounds each corner of a box as the page does and sees a mask that is one gradient. A shape rounded on one side only (a dome, a bowl) no longer turns into a pill or a square while the page leans, and a progressive blur keeps its bands in place of one blurred box: both showed on a Carousel when the theme was switched. Boxes whose four corners are alike and given in px, and pages without such masks, are pictured pixel for pixel as before.
 - The site's Docs panel: the line above llms.txt bent at both ends, because it was the top border of the rounded link under it. It is a straight line now.
 
-## v3.2
+## Liquid Glass UI · v3.2
 
 ### v3.2.13 — 2026-12-10
 
@@ -370,7 +357,7 @@ Date Reel: a date and time picker of wheels that glide on when flicked and land 
 
 - [GlassDateReel](/en/docs/date-reel.md) · Date Reel is a date and time picker on UI SDK's Date Input: every segment is a wheel, and its input lies over it, so the keyboard, typing and the form are UI SDK's. Flick a wheel and it glides on and lands on an entry; drag it past its end and it stretches and comes back; tap an entry to turn it in. The band across the wheels is a flat fill, not glass. Its motion was measured frame by frame on Arc UI's Date reel (`DATE_REEL`).
 
-## v3.1
+## Liquid Glass UI · v3.1
 
 ### v3.1.7 — 2026-12-07
 
@@ -442,7 +429,7 @@ Input: a field whose clear button is a droplet of it.
 
 - [GlassInput](/en/docs/input.md) · Input is a text field of frosted glass on UI SDK's Input. Type in it and its clear button pinches off its end as a droplet; press it and the text goes, the caret stays, and the droplet melts back in. Submit a value that fails its check and the field shakes while `GlassInputError` rises in under it as a pill, then goes up and out two seconds later: Lué Studio's contact form, frame for frame. It takes a Field's label, text or an icon around the value (`start`, `end`), three sizes, and every native input prop.
 
-## v3.0
+## Liquid Glass UI · v3.0
 
 ### v3.0.22 — 2026-12-06
 
@@ -681,7 +668,7 @@ Sweep: a page turns behind a band of colour.
 
 - [sweepPage](/en/docs/sweep.md) · A band centred on a control near a side of a tall screen changed its width along a line; it now runs on evenly. An icon drawn for the first time was missing from the picture of a page that leans in (Sweep, and a toast's arrival); the picture is taken again as soon as the icon is there.
 
-## v2.4
+## Liquid Glass UI · v2.4
 
 ### v2.4.8 — 2026-12-03
 
@@ -774,7 +761,7 @@ Toast.
 
 - [GlassToaster](/en/docs/toast.md) · Toast: news that arrives on the page. The page around where a toast will stand leans in towards it for a third of a second, the toast comes up out of it on the spring Dialog's pane rises on, and a ripple runs out as the page lets go. Toasts pile up behind the newest one; a press opens the pile into a list under a header of two glass buttons, Show less and a cross that opens into Clear, as a notification centre has them. They are swiped away with the glass following the finger, and carry their type's icon, an action and a close button in the corner. The lean is ported from glimm's page effect and moves a picture of the page, so it runs wherever WebGL2 does; `gather={false}` leaves the page still. The queue, the timers, the swipe, the keyboard and the announcements come from UI SDK.
 
-## v2.3
+## Liquid Glass UI · v2.3
 
 ### v2.3.8 — 2026-12-02
 
@@ -878,7 +865,7 @@ Accordion.
 
 - [GlassButton](/en/docs/button.md) · The `tint` of clear glass covers it to its edge when the glass lies on a picture. Over a photo or a coloured block, the rim took what was under the glass for a neighbour and mirrored it over the tint, so only the middle looked tinted. The rim now mirrors what differs from what the glass lies on: a neighbour beside it shows as before, and glass on a plain page has not changed.
 
-## v2.2
+## Liquid Glass UI · v2.2
 
 ### v2.2.2 — 2026-12-01
 
@@ -912,7 +899,7 @@ Dialog.
 
 - [GlassDialog](/en/docs/dialog.md) · Dialog: a pane of glass that rises over the whole page. The page dims and waits; the pane comes up in the middle of the screen in Card's frosted glass, a little past its size, then settled, and sinks back faster than it came. It comes with a title, a description, a footer and Close parts, forms that close it once they are valid (`method="dialog"`), `inline` to keep it inside a frame, and a controller to open it from a menu item or from code. The inert page, the focus trap, Escape, the outside press and ARIA come from UI SDK.
 
-## v2.1
+## Liquid Glass UI · v2.1
 
 ### v2.1.2 — 2026-11-28
 
@@ -942,7 +929,7 @@ Search: one field that looks in several layers.
 
 - `GlassLayer` draws a row of droplets: with more than one `data-glass-drop` child they bud off the body's end as a chain, each to the place its own element has (four at most), and tells each element where its droplet is (`--glass-drop-x`, `--glass-drop-size`, `--glass-drop-out`) so its content rides with the glass. `restHeight` shades glass that grows as if it were still the height it has at rest, so its rim, bend and shadow stay the same size. `optics.outlineAlpha` (with `outlineColor` and `outlineWidth`) draws a hairline on the very edge of clear glass, outside the rim line.
 
-## v2.0
+## Liquid Glass UI · v2.0
 
 ### v2.0.9 — 2026-11-28
 
@@ -1044,7 +1031,7 @@ Buttons melt into each other as they come near.
 
 - [GlassButton](/en/docs/button.md) · The rim of clear glass mirrors a picture of what lies around it, taken now and then. Taken while a neighbour was still lit by a press (or swollen), it could keep that light on the rim after it had gone, until the pointer came back over the glass. While anything on the page moves or is lit, the glass now keeps the picture it has, and takes a new one at once when all is still.
 
-## v1.7
+## Liquid Glass UI · v1.7
 
 ### v1.7.4 — 2026-11-24
 
@@ -1100,7 +1087,7 @@ Menu.
 
 - [GlassMenu](/en/docs/menu.md) · `GlassPopup` has a third way out: `useGlassPopup({ opening: 'grow' })` grows a control's glass into the surface it opens, wherever that surface lies. One shape on one spring, drawn by one canvas once the label has gone, and the page behind is read once per opening. Its numbers are `MENU` in `engine.ts`. Select, Dropdown Menu and Popover keep their own motion.
 
-## v1.6
+## Liquid Glass UI · v1.6
 
 ### v1.6.13 — 2026-11-24
 
@@ -1244,7 +1231,7 @@ Popover.
 - [GlassPopover](/en/docs/popover.md) · `GlassPopup` has a second way out: `useGlassPopup({ opening: 'morph' })` turns any control into the surface it opens, for a menu of your own. Popover is built on it; Select and Dropdown Menu keep their stretch.
 - [GlassPopover](/en/docs/popover.md) · Popover answers its own closing: as the surface comes back in, the button swells, lights up and is thrown the other way before it settles. The light reaches the label and the content too.
 
-## v1.5
+## Liquid Glass UI · v1.5
 
 ### v1.5.12 — 2026-11-23
 
@@ -1386,7 +1373,7 @@ Button Group and Dropdown Menu.
 
 - Less work per frame. Moving the mouse no longer re-uploads every visible glass's textures on each frame: only the light is shaded again. A `live` Card reads the page behind it about 60 times a second instead of on every frame of a 120 Hz display, and skips the upload when the picture is the same. The look is unchanged.
 
-## v1.4
+## Liquid Glass UI · v1.4
 
 ### v1.4.2 — 2026-11-22
 
@@ -1413,7 +1400,7 @@ Select: a list that stretches out of its button.
 - [GlassSelect](/en/docs/select.md) · Select: the list swells out of the whole button as one body of glass, a neck stretches between them and snaps, and closing plays the same motion backwards. Keyboard, focus and ARIA come from UI SDK.
 - [GlassSelect](/en/docs/select.md) · GlassPopup, the building block behind it: put the same stretch on your own menu or popover.
 
-## v1.3
+## Liquid Glass UI · v1.3
 
 ### v1.3.12 — 2026-11-22
 
@@ -1534,7 +1521,7 @@ Slider, Switch and Checkbox are back.
 - [Switch](/en/docs/switch.md) · The switch of the first previews: its knob swells into clear glass as it crosses the track.
 - [Checkbox](/en/docs/checkbox.md) · The checkbox of the first previews: always under a cap of clear glass.
 
-## v1.2
+## Liquid Glass UI · v1.2
 
 ### v1.2.2 — 2026-11-19
 
@@ -1569,7 +1556,7 @@ Card brings back its radial rim.
 
 - [GlassCard](/en/docs/card.md) · Card's glass is the first card's again: the rim pulls what is behind towards the centre, deep and wide, and a 5 px frost blurs the bent picture, under a 70% tint (white on a light page, black on a dark one) and a 1.3 px white line. It is drawn by the WebGL glass, so it now looks the same in Safari, Firefox and on phones. Your `tint`, `blur` and `optics` still override it.
 
-## v1.1
+## Liquid Glass UI · v1.1
 
 ### v1.1.4 — 2026-11-19
 
@@ -1639,7 +1626,7 @@ GlassCard is back, a 64 px glass button, and a quieter site.
 - On phones the menu opened as a thin strip under the bar; it fills the screen again. The "What's new" row on component pages fits phones, and at tablet widths the version badge no longer sits under the menu.
 - Versions and dates in the release notes are easier to read.
 
-## v1.0
+## Liquid Glass UI · v1.0
 
 ### v1.0.1 — 2026-11-18
 
@@ -1672,7 +1659,7 @@ Five components, one verb each, drawn by one zero-dependency WebGL2 engine.
 
 - GlassCard, the slider and the form controls of the 0.x previews. The kit is now five components.
 
-## v0.3
+## Liquid Glass UI · v0.3
 
 ### v0.3.0 — 2026-11-01
 
@@ -1682,7 +1669,7 @@ Browser support notes and a lighter GlassCard on phones.
 
 - GlassCard renders fewer frames on mobile and documents which browsers get the glass.
 
-## v0.2
+## Liquid Glass UI · v0.2
 
 ### v0.2.3 — 2026-10-30
 
@@ -1724,7 +1711,7 @@ Glass that refracts the live page.
 
 - GlassCard with live DOM refraction: the page behind is painted into the lens.
 
-## v0.1
+## Liquid Glass UI · v0.1
 
 ### v0.1.0 — 2026-10-30
 

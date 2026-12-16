@@ -16,7 +16,7 @@ Explore working components, try full pages, then remix them in the live editor.
 </p>
 
 <p align="center">
-  <a href="liquid-glass/public/en/changelog.md"><img alt="Swan UI v3.5.1" height="24" src="docs/images/badges/version.svg"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready"><img alt="Ready to claim" height="22" src="https://img.shields.io/github/issues/ithtelab/swan-ui/ready?label=Ready&amp;color=1c7b61&amp;labelColor=303746&amp;style=flat"></a>
+  <a href="liquid-glass/public/en/changelog.md"><img alt="Swan UI · In development" height="24" src="docs/images/badges/development-en.svg"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready"><img alt="Ready to claim" height="22" src="https://img.shields.io/github/issues/ithtelab/swan-ui/ready?label=Ready&amp;color=1c7b61&amp;labelColor=303746&amp;style=flat"></a>
   <a href="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml"><img alt="Build and tests" height="22" src="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml/badge.svg?branch=main"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/stargazers"><img alt="GitHub Stars" height="22" src="https://img.shields.io/github/stars/ithtelab/swan-ui?style=flat&amp;logo=github&amp;label=Stars&amp;color=2765dc"></a>
 </p>
 

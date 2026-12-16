@@ -79,7 +79,7 @@ export function ComponentNews({ slug, locale }: { slug: string; locale: Locale }
       {/* The one part that gives way on a narrow phone. */}
       <span className="min-w-0 truncate font-medium text-foreground">{t.docs.whatsNewHere}</span>
       <KindPill kind={first.kind} locale={locale} size="xs" />
-      <span className="shrink-0 font-mono text-micro text-muted-foreground">v{first.version}</span>
+      <span className="shrink-0 font-mono text-micro text-muted-foreground">{first.source === 'site' ? first.date : `v${first.version}`}</span>
       <span className="min-w-0 flex-1 truncate text-muted-foreground max-sm:hidden">
         <Inline text={first.text[locale]} />
       </span>
@@ -101,16 +101,16 @@ export function ComponentNews({ slug, locale }: { slug: string; locale: Locale }
       <ol className="flex flex-col gap-2.5 border-t border-border px-3 py-3">
         {/* The newest change heads the list on phones, where the summary hides its text. */}
         {news.slice(0, 6).map((n, i) => (
-          <li key={i} className={`grid grid-cols-[64px_minmax(0,1fr)] items-baseline gap-3 text-ui ${i === 0 ? 'sm:hidden' : ''}`}>
-            <Link to="/{-$locale}/changelog" params={p} hash={`v${n.version}`} className="font-mono text-caption text-muted-foreground transition-colors hover:text-foreground">
-              v{n.version}
+          <li key={i} className={`grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-3 text-ui ${i === 0 ? 'sm:hidden' : ''}`}>
+            <Link to="/{-$locale}/changelog" params={p} hash={n.anchor} className="font-mono text-caption text-muted-foreground transition-colors hover:text-foreground">
+              {n.source === 'site' ? n.date : `v${n.version}`}
             </Link>
             <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-relaxed text-muted-foreground">
               <KindPill kind={n.kind} locale={locale} size="xs" />
               <Inline text={n.text[locale]} />
-              <time dateTime={n.date} className="text-caption text-muted-foreground">
+              {n.source === 'glass' && <time dateTime={n.date} className="text-caption text-muted-foreground">
                 {formatDate(n.date, locale, 'short')}
-              </time>
+              </time>}
             </span>
           </li>
         ))}
