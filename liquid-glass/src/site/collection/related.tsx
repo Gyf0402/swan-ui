@@ -90,14 +90,16 @@ export function Related({id,locale,fallback}:{id:string;locale:Locale;fallback?:
   const grid=useRelatedSignals(visible.length>0,recent,visible.map(row=>row.item.id).join(','))
   useEffect(()=>{
     if(!open)return
-    const node=panel.current
     function escape(event:KeyboardEvent){
-      if(event.key==='Escape'&&!event.defaultPrevented){
-        event.preventDefault();setOpen(false);toggle.current?.focus()
+      if(event.key==='Escape'&&!event.defaultPrevented&&!document.querySelector('dialog[open],[role="dialog"]')){
+        event.preventDefault()
+        const inside=panel.current?.contains(document.activeElement)
+        setOpen(false)
+        if(inside)toggle.current?.focus()
       }
     }
-    node?.addEventListener('keydown',escape)
-    return ()=>node?.removeEventListener('keydown',escape)
+    window.addEventListener('keydown',escape)
+    return ()=>window.removeEventListener('keydown',escape)
   },[open])
   if(!data)return failed?fallback??null:null
   if(!data.items.length)return null

@@ -43,15 +43,15 @@ export function DiscoveryFilterControls(props:Props){
   useEffect(()=>{
     if(!open)return
     function escape(event:KeyboardEvent){
-      if(event.key==='Escape'&&!event.defaultPrevented){
+      if(event.key==='Escape'&&!event.defaultPrevented&&!document.querySelector('dialog[open],[role="dialog"]')){
         event.preventDefault()
+        const inside=panel.current?.contains(document.activeElement)
         onOpenChange(false)
-        toggle.current?.focus()
+        if(inside)toggle.current?.focus()
       }
     }
-    panel.current?.addEventListener('keydown',escape)
-    const target=panel.current
-    return ()=>target?.removeEventListener('keydown',escape)
+    window.addEventListener('keydown',escape)
+    return ()=>window.removeEventListener('keydown',escape)
   },[open,onOpenChange])
   const summary=activeCount?`${t.open} · ${activeCount}`:t.open
   return <>

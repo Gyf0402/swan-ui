@@ -136,9 +136,12 @@ export function SearchField({locale, section, value, onValueChange, placeholder,
         if (e.nativeEvent.isComposing || e.keyCode === 229) return
         if (e.key === 'Escape') {
           e.preventDefault()
-          show(false)
-          highlight(-1)
-          if (value) onValueChange('')
+          if (expanded) {
+            show(false)
+            highlight(-1)
+          } else if (value) {
+            onValueChange('')
+          }
         } else if (e.key === 'Enter') {
           e.preventDefault()
           commit(expanded ? all[active] ?? value : value)
