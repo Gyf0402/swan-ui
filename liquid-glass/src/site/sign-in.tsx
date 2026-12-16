@@ -5,7 +5,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { GlassButton } from '@/components/liquid-glass'
-import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
+import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { localizedPath,type Locale } from './i18n'
 import { Recover } from './space/security'
@@ -186,6 +186,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
   return (
     <GlassDialog
       open={open}
+      modal="trap-focus"
       onOpenChange={(next) => {
         if (!next) request.current?.abort()
         setOpen(next)
@@ -196,9 +197,10 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
         <div className="swan-sign-in-body"><div className="swan-sign-in-content">
           <div className="swan-sign-in-heading">
             <GlassDialogTitle>{recover ? labels.reset : register ? t.createTitle : t.signInTitle}</GlassDialogTitle>
-            <GlassDialogClose aria-label={t.close}>
+            <GlassButton size="sm" material="tinted" tempo="quick" className="size-9! p-0! bg-surface text-foreground" aria-label={t.close}
+              onClick={()=>{request.current?.abort();setOpen(false)}}>
               <HugeiconsIcon icon={Cancel01Icon} aria-hidden />
-            </GlassDialogClose>
+            </GlassButton>
           </div>
           <GlassDialogDescription className="swan-sign-in-note">
             {recover ? recoveryWords(locale).methods : register ? inviteOnly ? t.invited : t.createNote : t.signInNote}
