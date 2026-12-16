@@ -26,7 +26,13 @@ export function buildLocalLibraryItem(item: PanelAssetInput) {
   const urlIsRelative = rawUrl !== '' && isSiteRelativePath(rawUrl)
   const resolvedPath = item.path || (urlIsRelative ? rawUrl : undefined)
   const resolvedUrl = rawUrl && !urlIsRelative ? rawUrl : undefined
-  const hasDeliverableSource = item.sourceAvailable !== false
+  // The library merges saves by ID. Omitted fields would keep an old README.
+  const sourceFiles = item.sourceAvailable === false
+    ? { files: [], file: '', entryFile: '' }
+    : {
+        ...(item.files?.length ? { files: item.files } : {}),
+        ...(item.entryFile ? { entryFile: item.entryFile } : {}),
+      }
 
   return {
     id: item.id,
@@ -42,8 +48,7 @@ export function buildLocalLibraryItem(item: PanelAssetInput) {
     ...(resolvedPath ? { path: resolvedPath } : {}),
     ...(item.description ? { description: item.description } : {}),
     ...(typeof item.sourceAvailable === 'boolean' ? { sourceAvailable: item.sourceAvailable } : {}),
-    ...(hasDeliverableSource && item.files?.length ? { files: item.files } : {}),
-    ...(hasDeliverableSource && item.entryFile ? { entryFile: item.entryFile } : {}),
+    ...sourceFiles,
     ...(item.dependencies !== undefined ? { dependencies: item.dependencies } : {}),
   }
 }

@@ -120,3 +120,33 @@ test('sourceAvailable:false 时保留标记且不把说明文件写入可交付�
   assert.equal(saved.entryFile, undefined)
   assert.equal(saved.url, 'https://mobbin.com/flows/demo')
 })
+
+test('同一条目再次保存为无源码时，重载后清除旧 README 文件信息并保留笔记', () => {
+  const storage = memoryStorage()
+  const store = createLibrary(storage)
+  const detail = {
+    id: 'legacy-readme',
+    title: 'Reference',
+    source: '21st',
+    files: ['README.md'],
+    file: 'README.md',
+    entryFile: 'README.md',
+  }
+  store.add({ ...detail, note: '保留这条笔记' })
+
+  const input = buildLocalLibraryItem({ ...detail, sourceAvailable: false })
+  assert.deepEqual(input.files, [])
+  assert.equal(input.file, '')
+  assert.equal(input.entryFile, '')
+  store.add(input)
+
+  const items = createLibrary(storage).state().items
+  assert.equal(items.length, 1)
+  const [saved] = items
+  assert.equal(saved.id, detail.id)
+  assert.equal(saved.note, '保留这条笔记')
+  assert.equal(saved.sourceAvailable, false)
+  assert.equal(saved.files, undefined)
+  assert.equal(saved.file, undefined)
+  assert.equal(saved.entryFile, undefined)
+})
