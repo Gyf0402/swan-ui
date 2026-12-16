@@ -240,6 +240,7 @@ function Dock({ locale, section }: { locale: Locale; section: Section }) {
               params={{ ...p, slug: 'ai' }}
               activeOptions={exactActive}
               {...follow}
+              aria-current={section === 'ai' ? 'true' : undefined}
               className={cn(navigationMenuTriggerStyle(), section === 'ai' && 'font-medium text-foreground')}
             >
               {t.ai}
@@ -341,7 +342,7 @@ function MobileMenu({ locale, section }: { locale: Locale; section: Section }) {
                 </Link>,
               )}
               {close(
-                <Link to="/{-$locale}/docs/$slug" params={{ ...p, slug: 'ai' }} activeOptions={exactActive} className={row}>
+                <Link to="/{-$locale}/docs/$slug" params={{ ...p, slug: 'ai' }} activeOptions={exactActive} aria-current={section === 'ai' ? 'true' : undefined} className={cn(row, section === 'ai' && 'bg-muted font-medium')}>
                   {t.nav.ai}
                 </Link>,
               )}
