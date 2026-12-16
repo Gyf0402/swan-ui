@@ -25,12 +25,14 @@ test('新查询首屏失败时隔离旧结果，仅允许从 offset=0 重试且�
     sources: ['glass', 'community'],
   }, true, initialFilters)
   assert.equal(state.page?.items.length, 24)
+  assert.equal(state.nextOffset, 24)
   assert.equal(canLoadMoreCatalog(state), true)
 
   // 输入无命中词 NonExistingItem，首屏请求失败（503）
   const nextFilters = { q: 'NonExistingItem', kind: '', source: '' }
   state = beginCatalogLoad(state, true, nextFilters)
   assert.equal(state.page, null)
+  assert.equal(state.nextOffset, 0)
   assert.equal(canLoadMoreCatalog(state), false)
 
   state = failCatalogLoad(state, '服务暂时不可用', 0, true, nextFilters)
@@ -90,6 +92,59 @@ test('同一条件加载下一页失败时保留已加载项，从失败 offset 
   assert.equal(state.page?.items.length, 39)
   assert.equal(new Set(state.page?.items.map(i => i.id)).size, 39)
   assert.equal(canLoadMoreCatalog(state), false)
+})
+
+function loadPage(state, offset, ids, hasMore = true) {
+  const replace = !state.page
+  state = beginCatalogLoad(state, replace, state.filters)
+  return finishCatalogLoad(state, {
+    items: ids.map(id => ({ id })),
+    total: 8,
+    offset,
+    limit: 3,
+    hasMore,
+  }, replace, state.filters)
+}
+
+test('部分重叠时按服务端返回行数翻页，失败重试沿用该偏移量', () => {
+  let state = loadPage(initialCatalogState(), 0, ['a', 'b', 'c'])
+  state = loadPage(state, state.nextOffset, ['c', 'd', 'd'])
+  assert.deepEqual(state.page.items.map(item => item.id), ['a', 'b', 'c', 'd'])
+  assert.equal(state.page.offset, 0)
+  assert.equal(state.nextOffset, 6)
+
+  state = beginCatalogLoad(state, false, state.filters)
+  state = failCatalogLoad(state, '网络波动', state.nextOffset, false, state.filters)
+  assert.equal(state.nextOffset, 6)
+  assert.equal(state.retryOffset, 6)
+  assert.equal(state.retryReplace, false)
+
+  state = loadPage(state, state.retryOffset, ['e', 'f'], false)
+  assert.deepEqual(state.page.items.map(item => item.id), ['a', 'b', 'c', 'd', 'e', 'f'])
+  assert.equal(state.nextOffset, 8)
+  assert.equal(state.retryOffset, null)
+  assert.equal(canLoadMoreCatalog(state), false)
+})
+
+test('整页重叠时仍推进偏移量，可以继续加载后面的新资源', () => {
+  let state = loadPage(initialCatalogState(), 0, ['a', 'b', 'c'])
+  state = loadPage(state, state.nextOffset, ['a', 'b', 'c'])
+  assert.equal(state.page.items.length, 3)
+  assert.equal(state.nextOffset, 6)
+  assert.equal(canLoadMoreCatalog(state), true)
+
+  state = loadPage(state, state.nextOffset, ['d', 'e'], false)
+  assert.deepEqual(state.page.items.map(item => item.id), ['a', 'b', 'c', 'd', 'e'])
+  assert.equal(canLoadMoreCatalog(state), false)
+})
+
+test('空页或服务端重复返回原偏移量时停止加载更多，保留已有项', () => {
+  const first = loadPage(initialCatalogState(), 0, ['a', 'b', 'c'])
+  for (const state of [loadPage(first, 3, []), loadPage(first, 0, ['a', 'b', 'c'])]) {
+    assert.deepEqual(state.page.items, first.page.items)
+    assert.equal(state.nextOffset, 3)
+    assert.equal(canLoadMoreCatalog(state), false)
+  }
 })
 
 test('快速切换搜索与来源时，乱序返回的旧请求不会污染当前结果与加载按钮', () => {

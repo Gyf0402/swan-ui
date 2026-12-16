@@ -16,6 +16,7 @@ export type CatalogState<T extends CatalogItemLike = CatalogItemLike> = {
   key: string
   filters: CatalogFilters
   page: CatalogPageLike<T> | null
+  nextOffset: number
   loading: boolean
   error: string
   retryOffset: number | null
@@ -34,6 +35,7 @@ export function initialCatalogState<T extends CatalogItemLike = CatalogItemLike>
     key: catalogQueryKey(filters),
     filters,
     page: null,
+    nextOffset: 0,
     loading: true,
     error: '',
     retryOffset: null,
@@ -55,6 +57,7 @@ export function beginCatalogLoad<T extends CatalogItemLike>(
     key,
     filters,
     page: fresh ? null : state.page,
+    nextOffset: fresh ? 0 : state.nextOffset,
     loading: true,
     error: '',
     retryOffset: null,
@@ -72,31 +75,30 @@ export function finishCatalogLoad<T extends CatalogItemLike>(
   if (key !== state.key) return state
   const kinds = incoming.kinds?.length ? incoming.kinds : state.kinds
   const sources = incoming.sources?.length ? incoming.sources : state.sources
-  if (replace || !state.page) {
-    return {
-      ...state,
-      page: incoming,
-      loading: false,
-      error: '',
-      retryOffset: null,
-      retryReplace: true,
-      kinds,
-      sources,
-    }
+  const previous = replace ? null : state.page
+  // The server consumes every row in the response, including duplicate IDs.
+  const previousOffset = previous ? state.nextOffset : 0
+  const nextOffset = Math.max(previousOffset, incoming.offset + incoming.items.length)
+  const items = previous ? [...previous.items] : []
+  const seen = new Set(items.map(item => item.id))
+  for (const item of incoming.items) {
+    if (seen.has(item.id)) continue
+    seen.add(item.id)
+    items.push(item)
   }
-  const seen = new Set(state.page.items.map(item => item.id))
-  const appended = incoming.items.filter(item => !seen.has(item.id))
   return {
     ...state,
     page: {
       ...incoming,
-      items: [...state.page.items, ...appended],
-      offset: state.page.offset,
+      items,
+      offset: previous?.offset ?? incoming.offset,
+      hasMore: incoming.hasMore && incoming.items.length > 0 && nextOffset > previousOffset,
     },
+    nextOffset,
     loading: false,
     error: '',
     retryOffset: null,
-    retryReplace: false,
+    retryReplace: !previous,
     kinds,
     sources,
   }

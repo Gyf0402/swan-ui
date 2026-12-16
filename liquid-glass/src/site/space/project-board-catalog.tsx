@@ -141,7 +141,7 @@ export function CatalogDialog({
       </div>
       <footer className="pb-dialog-footer">
         {canLoadMoreCatalog(catalog)?<GlassButtonGroup size="sm" aria-label={words.searchResources} className="bg-surface text-foreground">
-          <GlassButtonGroupItem disabled={loading} onClick={()=>void load(result!.items.length,false,catalog.filters)}>{loading?words.loading:words.loadMore}</GlassButtonGroupItem>
+          <GlassButtonGroupItem disabled={loading} onClick={()=>void load(catalog.nextOffset,false,catalog.filters)}>{loading?words.loading:words.loadMore}</GlassButtonGroupItem>
           <GlassButtonGroupSeparator/>
           <GlassButtonGroupItem onClick={onClose}>{words.close}</GlassButtonGroupItem>
         </GlassButtonGroup>:<GlassButton size="sm" onClick={onClose}>{words.close}</GlassButton>}
