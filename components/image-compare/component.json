@@ -1,0 +1,20 @@
+{
+  "slug": "image-compare",
+  "name": "ImageCompare",
+  "title": "前后对比滑块",
+  "summary": "拖动分隔线、点按画布或用方向键，在水平与垂直视角下对比前后两层界面或图像。",
+  "category": "media",
+  "tags": [
+    "对比",
+    "滑块",
+    "图片对比",
+    "画布",
+    "无障碍",
+    "compare",
+    "before-after",
+    "slider"
+  ],
+  "author": "Misianne",
+  "license": "MIT",
+  "entry": "index.tsx"
+}
