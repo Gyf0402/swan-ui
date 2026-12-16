@@ -43,9 +43,11 @@ node tools/dev.mjs
 开发时 Vite 按需渲染页面，默认只显示预置统计。要检查静态页面、访问统计或构建后的交互，先停止开发服务，再从仓库根目录运行以下命令。
 
 ```sh
-pnpm --dir liquid-glass build
+pnpm --dir liquid-glass build:demo
 node prototype/demo/admin.mjs
 ```
+
+`build:demo` 仅在本次构建子进程中把公开来源指向 `http://127.0.0.1:4196`，不会修改当前终端环境变量，也不影响普通 `pnpm --dir liquid-glass build` 的默认值（`http://127.0.0.1:4186`）或显式 `SWAN_PUBLIC_ORIGIN`。
 
 打开[构建预览](http://127.0.0.1:4196/)。两个模式使用各自的临时数据库，切换后请重新点击演示登录按钮。构建预览读取已有文件，修改前端后要重新构建并重启预览。两种演示模式都需要在未设置 `NODE_ENV=production` 的终端启动。
 
