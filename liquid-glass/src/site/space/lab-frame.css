@@ -4,6 +4,9 @@
 .wl-toolbar{justify-content:space-between;gap:4px 8px;flex-wrap:wrap;padding:8px 14px;min-height:52px;border-bottom:1px solid var(--border);font-size:13px;line-height:1.45}
 .wl-state{min-width:0;flex:1 1 9ch;gap:8px;font-size:14px;font-weight:585;overflow-wrap:anywhere}
 .wl-state svg{flex:none;color:var(--muted-foreground)}
+.wl-state>span,.wl-toolbar .wl-older{font-variant-numeric:tabular-nums}
+.wl-toolbar .wl-older{display:block;font-size:12px;color:var(--kind-fixed)}
+.wl-viewport iframe[inert]{opacity:.62}
 .wl-state[data-stage=error]{color:var(--kind-removed);font-weight:520;font-size:13px;flex-basis:180px}
 .wl-state[data-stage=loading],.wl-state[data-stage=idle]{color:var(--muted-foreground)}
 .wl-toolbar>div{margin-inline-start:auto}

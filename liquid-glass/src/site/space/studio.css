@@ -115,6 +115,14 @@
 .we-buttons{margin-inline-start:auto}
 .we-buttons button{min-height:38px}
 .we-footer .wl-cache[data-status=cacheFailed]{color:var(--kind-removed)}
+.we-footer .we-resolve{color:var(--kind-removed)}
+.we-workspace .uc-dialog .we-conflict{flex-wrap:wrap;gap:8px}
+.we-conflict button{min-height:38px;height:auto;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.we-stage .wl-diagnostic{margin-block:10px}
+@media(max-width:520px){
+  .we-stage:has(.wl-diagnostic){aspect-ratio:auto}
+  .we-conflict button{width:100%;min-height:42px}
+}
 @media(min-width:480px) and (min-height:640px){
   .we-footer{position:sticky;bottom:0;z-index:2}
   .we-page :where(input,textarea,.swan-choice,button){scroll-margin-bottom:86px}

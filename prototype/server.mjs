@@ -22,6 +22,7 @@ import { openOperations } from './src/operations.mjs'
 import { publication } from './src/publication.mjs'
 import { openTraffic } from './src/traffic.mjs'
 import { openStudio } from './src/studio.mjs'
+import { openGeneration } from './src/generation.mjs'
 import { featureHead, profileHead, sharingHead, withCommunityLinks } from './src/community-share.mjs'
 import { createCovers } from './src/feature-cover.mjs'
 import { serviceStatus } from './src/service-status.mjs'
@@ -126,6 +127,7 @@ const methods = new Map([
   ...memberPaths.map(path=>[path,path==='/api/insights'?'GET':'GET POST']),
   ['/api/popular', 'GET'], ['/api/charts', 'GET'], ['/api/community','GET'],
   ['/api/desk','GET PATCH'], ['/api/studio','GET POST'], ['/api/studio/preview','POST'],
+  ['/api/generation','GET POST'],
   ['/api/me', 'GET'], ['/api/register', 'POST'], ['/api/login', 'POST'],
   ['/api/logout', 'POST'], ['/api/state', 'PATCH']
 ])
@@ -210,7 +212,7 @@ async function parseJSON(req,limit=16384) {
   return data
 }
 
-function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, demo, autoSources, walkthrough, deployment, libraryFile, motionFile) {
+function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, demo, autoSources, walkthrough, deployment, libraryFile, motionFile, accessReader) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(path)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;')
@@ -241,6 +243,11 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
     valid:id=>typeof id==='string' && publishing.visible(id) && (components.includes(id)||library.has(id)),
     names: ids => ({ ...publishing.library.names(ids), ...publishing.motion.names(ids.filter(id => id.startsWith('ms-'))) }),
   }
+  // A comparison harness can supply an alternate projection for two read paths.
+  // The deployed server never selects it from request data or environment flags.
+  const reads = accessReader?.({db,library,platform,check})
+  const generation = openGeneration({db,studio,publishing,check,
+    enabled: !secure && process.env.NODE_ENV !== 'production' && process.env.SWAN_GENERATION === 'mock'})
   const addAccount = db.prepare('INSERT INTO accounts VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(login) DO NOTHING')
   const lookup = db.prepare('SELECT * FROM accounts WHERE login = ?')
   const who = db.prepare('SELECT id, name, state FROM accounts JOIN sessions ON accounts.id = sessions.account WHERE digest = ? AND expires > ?')
@@ -309,7 +316,7 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
     setHealth(value){healthCenter=value},
     closeGates(){scryptGate.shutdown()},
     limitStats(req){metricsGuard.stats(clientAddress(req,proxy))},
-    close() {platform.close();db.close()},
+    close() {generation.close();platform.close();db.close()},
     check() {check(ready.get(),'服务配置不可用',503)},
     async handle(path, req, res) {
       const params = new URL(req.url,'http://localhost').searchParams
@@ -319,6 +326,9 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
         return a&&!ops.disabled(a.id)?a:null
       }
       const peer=clientAddress(req,proxy)
+      if (req.method==='GET' && (path==='/api/me'||path==='/api/creator') && reads?.accepts(path,params)) {
+        return reads.read(path,params,viewer())
+      }
       if (path==='/api/policy') return platform.life.policy()
       if (path==='/api/reset') return platform.life.reset(await parseJSON(req),peer)
       if (path==='/api/creator') return platform.publicCreator(params.get('id'),viewer())
@@ -346,7 +356,7 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
         const result=studio.detail(params.get('item'))
         check(result,'作品不存在或暂未公开',404)
         const work=platform.publicWork(viewer(),result)
-        return params.get('preview')==='1'?studio.publishedPreview(work):work
+        return params.get('preview')==='1'?studio.publishedPreview(work,current=>platform.publicWork(viewer(),current)):work
       }
       if (path === '/api/logout') {
         const current=who.get(hash,Date.now())
@@ -359,6 +369,11 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
         check(account&&!ops.disabled(account.id),'登录已过期，请重新登录',401)
         if (req.method!=='GET') check(req.headers['x-swan-account']===account.id,'当前账号已改变，请刷新工作台',409)
         return account
+      }
+      if (path==='/api/generation') {
+        member()
+        const body=req.method==='GET'?null:await parseJSON(req,16384)
+        return generation.handle(member,body,params,res)
       }
       if(memberPaths.includes(path)||staffPaths.includes(path)){
         const staff=staffPaths.includes(path)
@@ -388,7 +403,7 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
           return {id:actor.id,unread:platform.unread(actor.id),revision:ops.revision()}
         }
         const data=req.method==='GET'?null:await parseJSON(req,path==='/api/studio'?limits.payload:path==='/api/studio/preview'?512000:200000)
-        if (path==='/api/studio/preview') return studio.compile(actor,data)
+        if (path==='/api/studio/preview') return studio.compile(actor,data,{recheck:member})
         if (path==='/api/studio') {
           if (!data) return studio.privateWork(actor,params.get('item'))
           const cover=['save','submit'].includes(data.action)?await cleanCover(data.cover,check):undefined
@@ -513,6 +528,7 @@ export function createSwanServer({
   libraryFile = process.env.SWAN_LIBRARY || (database === ':memory:' ? ':memory:' : join(dirname(database), 'library.db')),
   motionFile = process.env.SWAN_MOTION || (database === ':memory:' ? ':memory:' : join(dirname(database), 'motion.db')),
   roadmap = join(import.meta.dirname, 'roadmap.json'),
+  accessReader,
   dist = join(import.meta.dirname, 'dist'),
   site = join(dist, '../../liquid-glass/.output/public')
 } = {}) {
@@ -533,7 +549,7 @@ export function createSwanServer({
   const rawMotion = openMotion(!publicUrl || published.has('motionsites') ? motionFile : ':memory:')
   const store = openStore(database, opsFile, rawLibrary, rawMotion, !!publicUrl, cookieName,demo,autoSources,walkthrough,
     {origin:publicUrl?.origin||'',web:publicUrl?[...published]:[],ai:publicUrl?[...sourceList(publicSources,'SWAN_AI_PUBLIC_SOURCES')]:[]},
-    libraryFile,motionFile)
+    libraryFile,motionFile,accessReader)
   const { library, motion } = store.publishing
   const {files, redirects} = publishedSite(site)
   const ready = readiness(files,dist,publicUrl,store)
@@ -871,6 +887,7 @@ export function createSwanServer({
       check((!origin || origin === siteOrigin) && (!site || site === 'same-origin' || site === 'none'),
         '请从本站访问工作台', 403)
       const result=await store.handle(path, req, res)
+      if (res.writableEnded || res.destroyed) return
       if(path==='/api/related'){
         for(const key of ['items','recent']){
           result[key]=result[key].map(row=>row.item.site?{...row,item:{...row.item,site:withLocalMedia(row.item.site)}}:row)
@@ -883,6 +900,8 @@ export function createSwanServer({
       if(path==='/api/gallery'||path==='/api/related')return await transfer(req,res,JSON.stringify(result),'application/json; charset=utf-8')
       send(res,result)
     } catch (error) {
+      if (res.writableEnded || res.destroyed) return
+      if (res.headersSent) return res.destroy()
       if (error instanceof RequestError) send(res, {error: error.message}, error.status)
       else if (error.expose && Number.isInteger(error.status)) {
         if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter))

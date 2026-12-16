@@ -6,7 +6,7 @@ import { api, type Fields } from './model'
 import { Dialog } from './preview'
 import { labWords } from './lab-words'
 import { words } from './words'
-import { readProject, singleProject, type Project } from './lab-project'
+import { editorAdapter, type Project } from './lab-project'
 import { FileTab } from './lab-view'
 import { Icon } from './controls'
 
@@ -17,8 +17,7 @@ type Props={
   restore:(item:Revision)=>void;close:()=>void
 }
 function sources(code:string,format:Fields['format']):Project{
-  if(format==='html')return {entry:'index.html',files:[{path:'index.html',content:code}]}
-  return readProject(code)??singleProject(code)
+  return editorAdapter.open(code,format==='html').project
 }
 
 // Group unchanged prefix and suffix instead of computing a quadratic diff on
@@ -88,6 +87,7 @@ export function LabHistory({id,account,locale,code,format,restore,close}:Props){
   return <Dialog title={l.history} onClose={close} wide>
     <div className="wl-history">
       <p>{l.historyNote}</p>
+      <p>{l.privateRestore}</p>
       {!!items?.length&&<div className="wl-revisions">
         <span>{l.previous}</span>
         <SwanSelect value={version} aria-label={l.previous} leading={<Icon name="recent" size={16}/>} onValueChange={value=>select(Number(value))}>

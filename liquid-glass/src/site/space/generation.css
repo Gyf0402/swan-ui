@@ -1,0 +1,52 @@
+.wg-suggestion {
+  margin-block-start:16px;
+  padding:0 clamp(12px,2vw,20px);
+  border:1px solid var(--border);
+  border-radius:18px;
+  background:color-mix(in srgb,var(--surface) 75%,transparent);
+  box-shadow:var(--sn-key);
+  font-size:13px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+  container:wg / inline-size;
+}
+.wg-suggestion summary,.wg-hint,.wg-byline,.wg-status,.wg-status span,.wg-review,.wg-saved {
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;
+}
+.wg-suggestion summary {min-height:48px;cursor:pointer;font-size:14px;font-weight:570;gap:5px 8px;padding-block:8px}
+.wg-suggestion summary svg {color:var(--sn-blue)}
+.wg-suggestion summary small {margin-inline-start:auto}
+.wg-suggestion :where(summary,a,pre,button):focus-visible {outline:2px solid var(--ring);outline-offset:3px}
+.wg-suggestion a,.wg-suggestion>p[role=alert] button {color:var(--sn-blue)}
+.wg-suggestion>p[role=alert],.wg-saved {padding-bottom:12px}
+.wg-body,.wg-diff {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.wg-body {padding:14px 0 18px;border-top:1px solid var(--border)}
+.wg-hint,.wg-byline,.wg-diff p {color:var(--muted-foreground)}
+.wg-hint p {flex:1 1 300px}
+.wg-hint span,.wg-review small {font-variant-numeric:tabular-nums}
+.wg-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) auto;gap:14px;align-items:end}
+.wg-controls label {display:grid;gap:6px;font-weight:530;min-width:0}
+.wg-controls .swan-choice {width:100%;min-width:0;min-height:40px;font-weight:430}
+.wg-byline a {display:inline-flex;align-items:center;gap:4px;min-width:0}
+.wg-byline a:hover {text-decoration:underline}
+.wg-suggestion svg {flex:none}
+.wg-suggestion progress {width:100%;height:6px;accent-color:var(--sn-blue)}
+.wg-status:empty {display:none}
+.wg-status span,.wg-saved {gap:6px}
+.wg-status svg,.wg-saved {color:var(--kind-new)}
+.wg-status[data-error] {color:var(--kind-removed)}
+.wg-file {overflow:hidden;border:1px solid var(--border);border-radius:12px}
+.wg-file h3 {padding:9px 14px;font-size:13px;font-weight:550}
+.wg-file pre {
+  max-height:18rem;overflow:auto;padding:12px 14px;tab-size:2;white-space:pre-wrap;
+  background:color-mix(in srgb,var(--kind-new) 9%,var(--background));
+  color:var(--foreground);font:12px/1.7 ui-monospace,monospace;
+}
+.wg-file pre:focus-visible {outline-offset:-3px}
+.wg-review small {margin-inline-end:auto}
+.wg-review button[data-glass-host],.wg-controls button[data-glass-host] {max-width:100%;height:auto;min-height:40px;white-space:normal}
+@container wg (max-width:660px) {
+  .wg-controls {grid-template-columns:minmax(0,1fr)}
+  .wg-review small {flex-basis:100%}
+  .wg-review button[data-glass-host],.wg-controls button[data-glass-host] {width:100%;min-height:44px;padding-block:8px}
+}

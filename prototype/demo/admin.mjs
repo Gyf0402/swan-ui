@@ -132,7 +132,13 @@ export async function startDemo() {
     throw Error('请先运行 pnpm --dir liquid-glass build，或使用 node tools/dev.mjs 直接开发。')
   }
 
+  // Allow only these two opt-in local modes. Never inherit database paths,
+  // network destinations, credentials, or billing flags into the demo.
+  const mockGeneration = process.env.SWAN_GENERATION === 'mock'
+  const compileWorker = process.env.SWAN_COMPILE_MODE === 'worker'
   for (const name of Object.keys(process.env)) if (name.startsWith('SWAN_')) delete process.env[name]
+  if (mockGeneration) process.env.SWAN_GENERATION = 'mock'
+  if (compileWorker) process.env.SWAN_COMPILE_MODE = 'worker'
   const root = mkdtempSync(join(tmpdir(), 'swan-local-demo-'))
   const database = join(root, 'users.db')
   const opsFile = join(root, 'ops.db')

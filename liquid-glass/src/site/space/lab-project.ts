@@ -71,3 +71,26 @@ export function singleProject(content:string):Project{
     ?'index.html':(/(?:^|\n)\s*(?:export |import )|<[A-Z]\w*\b|\bReact\b/.test(content)?'App.tsx':'main.js')
   return {entry,files:[{path:entry,content}]}
 }
+
+// Keep editor implementations independent of the persisted swanStudio format.
+// Opening a standalone snippet never promotes it to a project until an explicit
+// file operation. Never round-trip the untouched files through a textarea.
+export interface EditorAdapter {
+  open:(code:string,html:boolean)=>{project:Project;packed:boolean}
+  serialize:(project:Project)=>{code:string}|{error:NonNullable<ReturnType<typeof projectIssue>>}
+  replace:(project:Project,path:string,content:string)=>Project
+}
+export const editorAdapter:EditorAdapter={
+  open(code,html){
+    if(html)return {project:{entry:'index.html',files:[{path:'index.html',content:code}]},packed:false}
+    const project=readProject(code)
+    return {project:project??singleProject(code),packed:!!project}
+  },
+  serialize(project){
+    const error=projectIssue(project)
+    return error?{error}:{code:writeProject(project)}
+  },
+  replace(project,path,content){
+    return {...project,files:project.files.map(f=>f.path===path?{...f,content}:f)}
+  },
+}
