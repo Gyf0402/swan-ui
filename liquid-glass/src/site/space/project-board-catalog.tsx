@@ -7,6 +7,14 @@ import { api } from './model'
 import { Dialog } from './preview'
 import { Icon } from './controls'
 import { boardWords } from './project-board-words'
+import {
+  beginCatalogLoad,
+  canLoadMoreCatalog,
+  failCatalogLoad,
+  finishCatalogLoad,
+  initialCatalogState,
+  type CatalogFilters,
+} from './project-board-catalog-state'
 import { BoardPreview, boardSearchOptics, BoardTabs, kindLabel, noticeMessage, StatusPill, type Board, type CatalogItem, type CatalogPage } from './project-board-types'
 
 // Editing a query shouldn't invalidate the current list of previews before submit.
@@ -32,31 +40,29 @@ export function CatalogDialog({
   const [submitted,setSubmitted] = useState('')
   const [kind,setKind] = useState('')
   const [source,setSource] = useState('')
-  const [result,setResult] = useState<CatalogPage|null>(null)
-  const [loading,setLoading] = useState(true)
-  const [error,setError] = useState('')
-  const [retry,setRetry] = useState<(()=>void)|null>(null)
+  const [catalog,setCatalog] = useState(()=>initialCatalogState<CatalogItem>())
   const [adding,setAdding] = useState('')
   const [addError,setAddError] = useState('')
   const request = useRef(0)
   const present = useMemo(()=>new Set(detail.items.map(item=>item.id)),[detail.items])
 
-  async function load(offset:number, replace:boolean, filters={q:submitted,kind,source}) {
+  async function load(offset:number, replace:boolean, filters:CatalogFilters={q:submitted,kind,source}) {
     const sequence = ++request.current
-    setLoading(true);setError('');setRetry(null);setAddError('')
-    const params = new URLSearchParams({catalog:'1',offset:String(offset),limit:'24'})
+    const targetOffset = replace ? 0 : offset
+    setAddError('')
+    setCatalog(prev=>beginCatalogLoad(prev,replace,filters))
+    const params = new URLSearchParams({catalog:'1',offset:String(targetOffset),limit:'24'})
     if (filters.q.trim()) params.set('q',filters.q.trim())
     if (filters.kind) params.set('kind',filters.kind)
     if (filters.source) params.set('source',filters.source)
     try {
       const page = await api<CatalogPage>('/api/boards?'+params.toString(),undefined,account)
       if (sequence!==request.current) return
-      setResult(previous=>replace||!previous ? page : {...page,items:[...previous.items,...page.items],offset:previous.offset})
+      setCatalog(prev=>finishCatalogLoad(prev,page,replace,filters))
     } catch (caught) {
       if (sequence!==request.current) return
-      setError(noticeMessage(locale,caught,words.loadError))
-      setRetry(()=>()=>void load(offset,replace,filters))
-    } finally { if (sequence===request.current) setLoading(false) }
+      setCatalog(prev=>failCatalogLoad(prev,noticeMessage(locale,caught,words.loadError),targetOffset,replace,filters))
+    }
   }
   useEffect(()=>{
     void load(0,true,{q:'',kind:'',source:''})
@@ -83,8 +89,16 @@ export function CatalogDialog({
     if (!ok) setAddError(words.saveError)
     setAdding('')
   }
-  const kindOptions = result?.kinds?.length ? ['all',...result.kinds] : ['all','component','site','inspiration','project']
-  const sourceOptions = ['all',...(result?.sources||['glass','project','community','inspiration','21st','motionsites'])]
+  const result = catalog.page
+  const loading = catalog.loading
+  const error = catalog.error
+  const canRetry = catalog.retryOffset !== null
+  const retry = () => {
+    if (catalog.retryOffset === null) return
+    void load(catalog.retryOffset, catalog.retryReplace, catalog.filters)
+  }
+  const kindOptions = catalog.kinds.length ? ['all',...catalog.kinds] : ['all','component','site','inspiration','project']
+  const sourceOptions = ['all',...(catalog.sources.length ? catalog.sources : ['glass','project','community','inspiration','21st','motionsites'])]
 
   return <Dialog title={words.searchResources} wide onClose={onClose}>
     <div className="pb-catalog">
@@ -97,7 +111,7 @@ export function CatalogDialog({
           {sourceOptions.map(key=><option key={key} value={key}>{key==='all'?words.sourceAll:key}</option>)}
         </SwanSelect>
       </div>
-      {error && <div className="pb-inline-error" role="alert"><span>{error}</span>{retry&&<GlassButton size="sm" onClick={retry}>{words.retry}</GlassButton>}</div>}
+      {error && <div className="pb-inline-error" role="alert"><span>{error}</span>{canRetry&&<GlassButton size="sm" onClick={retry}>{words.retry}</GlassButton>}</div>}
       {addError && <p className="pb-inline-error" role="alert">{addError}</p>}
       <div className="pb-catalog-summary" aria-live="polite">
         <span>{result ? result.total : '—'} {words.results}</span>
@@ -126,8 +140,8 @@ export function CatalogDialog({
         {result&&!result.items.length&&!loading&&<div className="pb-empty-inline"><p>{words.noResults}</p></div>}
       </div>
       <footer className="pb-dialog-footer">
-        {result?.hasMore?<GlassButtonGroup size="sm" aria-label={words.searchResources} className="bg-surface text-foreground">
-          <GlassButtonGroupItem disabled={loading} onClick={()=>void load(result.items.length,false)}>{loading?words.loading:words.loadMore}</GlassButtonGroupItem>
+        {canLoadMoreCatalog(catalog)?<GlassButtonGroup size="sm" aria-label={words.searchResources} className="bg-surface text-foreground">
+          <GlassButtonGroupItem disabled={loading} onClick={()=>void load(result!.items.length,false,catalog.filters)}>{loading?words.loading:words.loadMore}</GlassButtonGroupItem>
           <GlassButtonGroupSeparator/>
           <GlassButtonGroupItem onClick={onClose}>{words.close}</GlassButtonGroupItem>
         </GlassButtonGroup>:<GlassButton size="sm" onClick={onClose}>{words.close}</GlassButton>}
