@@ -21,7 +21,16 @@ const SOURCE_VALUES = Object.freeze([
   'showcase',
   'unknown',
 ])
-const SOURCE_VALUES_WITH_ALL = Object.freeze(['all', ...SOURCE_VALUES.filter(value => value !== 'unknown')])
+const SEARCH_SOURCES = Object.freeze([
+  'all',
+  'glass',
+  'community',
+  'project',
+  '21st',
+  'motionsites',
+  'inspiration',
+])
+const SOURCE_VALUES_WITH_ALL = SEARCH_SOURCES
 const LIBRARY_SCHEMA = 'swan-ui.ai-library'
 const LIBRARY_VERSION = 1
 const LIBRARY_KEY = ['swanUi', 'aiLibrary', 'v1'].join('.')
@@ -60,6 +69,7 @@ module.exports = {
   TARGETS,
   TARGET_NAMES,
   SOURCE_VALUES,
+  SEARCH_SOURCES,
   SOURCE_VALUES_WITH_ALL,
   LIBRARY_SCHEMA,
   LIBRARY_VERSION,

@@ -1,9 +1,10 @@
 import { createAICatalog } from './ai-catalog.mjs'
 import { serveMcp } from './ai-mcp.mjs'
+import { AI_SEARCH_LIMIT, AI_SEARCH_LOCALES, AI_SEARCH_OFFSET, AI_SEARCH_SOURCES } from './ai-search-contract.mjs'
 
 const empty = { index: () => '[]' }
-const locales = ['zh','en','ja','ko','tr']
-const sources = ['all','glass','community','project','21st','motionsites','inspiration']
+const locales = AI_SEARCH_LOCALES
+const sources = AI_SEARCH_SOURCES
 const routes = new Map([
   ['/api/ai/overview','swan_overview'], ['/api/ai/search','swan_search'], ['/api/ai/item','swan_get'],
   ['/api/ai/file','swan_get'],
@@ -56,7 +57,10 @@ export function createAI({ library, motion, site, publicUrl, publicSources = '',
         if (value === undefined && !(key === 'id' && name === 'swan_get')) continue
         check(typeof value === 'string' && (key === 'q' || value.length) && value.length <= max, 'Invalid ' + key)
       }
-      for (const [key, min, max] of [['limit',1,search ? 30 : 40000],['offset',0,search ? 1000000 : 20000000]]) {
+      for (const [key, min, max] of [
+        ['limit', AI_SEARCH_LIMIT.min, search ? AI_SEARCH_LIMIT.max : 40000],
+        ['offset', AI_SEARCH_OFFSET.min, search ? AI_SEARCH_OFFSET.max : 20000000],
+      ]) {
         const value = args[key]
         if (value !== undefined) check(Number.isInteger(value) && value >= min && value <= max, 'Invalid ' + key)
       }
