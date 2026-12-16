@@ -69,8 +69,8 @@ export function localeParam(locale: Locale): string | undefined {
 
 // Workspace routes have no language prefix. A real href also works before
 // hydration, in a new tab, and in browsers with referrers disabled.
-export const dashboardPath = (locale: Locale, section: string) =>
-  '/dashboard?lang=' + locale + '#' + section
+export const dashboardPath = (locale: Locale, section?: string) =>
+  '/dashboard?lang=' + locale + (section ? '#' + section : '')
 
 /** ('/docs/button', 'tr') → '/tr/docs/button'. */
 export function localizedPath(path: string, locale: Locale): string {
