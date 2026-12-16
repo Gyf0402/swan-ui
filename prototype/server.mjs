@@ -29,6 +29,7 @@ import { serviceStatus } from './src/service-status.mjs'
 import { cleanCover, limits, previewPolicy } from './src/studio-content.mjs'
 import { charts, dateRecords, editDesk, readDesk } from './src/desk.mjs'
 import { openPlatform,memberPaths,staffPaths } from './src/platform.mjs'
+import { accountUser } from './src/account-projection.mjs'
 import { authGuard,clientAddress } from './src/request-guard.mjs'
 import { createHealthCenter } from './src/health-center.mjs'
 import {
@@ -416,9 +417,7 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
           setState.run(JSON.stringify(state),actor.id)
           rankings.clear()
         }
-        const role=platform.roles.isStaff(actor.id)?(ops.role(actor.id)==='owner'?'owner':'editor'):ops.role(actor.id)
-        return {user:{id:actor.id,name:actor.name,role,roles:platform.roles.roles(actor.id),
-          permissions:platform.roles.permissions(actor.id),staff:platform.roles.isStaff(actor.id)},
+        return {user:accountUser(actor,platform.roles,{includeUserRole:true}),
           access:platform.access(actor.id),...readDesk(state,publishing,studio.mine(actor.id))}
       }
       const data = req.method === 'GET' ? null : await parseJSON(req,path==='/api/state'?1048576:16384)
@@ -461,13 +460,11 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
         setState.run(JSON.stringify(state), row.id)
         if (['saved','save','unsave','bookmark'].some(k=>Object.hasOwn(data,k))) rankings.clear()
       }
-      const role = platform.roles.isStaff(row.id)?(ops.role(row.id)==='owner'?'owner':'editor'):ops.role(row.id)
       const records = path === '/api/me' ? [...new Set([...state.saved, ...state.recent])] : []
       const unavailable = records.filter(id => !publishing.visible(id))
       const names = records.length ? library.names(records) : {}
       const {_desk,...publicState}=state
-      return {user: {id: row.id, name: row.name, ...(role !== 'user' && {role}),
-        roles:platform.roles.roles(row.id),permissions:platform.roles.permissions(row.id),staff:platform.roles.isStaff(row.id)},
+      return {user:accountUser(row,platform.roles),
         state:publicState,
         ...(Object.keys(names).length && {names}), ...(unavailable.length && {unavailable})}
     },
