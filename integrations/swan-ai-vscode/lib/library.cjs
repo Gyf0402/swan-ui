@@ -933,7 +933,12 @@ function toCanonicalLibrary(library, { now, settings } = {}) {
 }
 
 function exportLibrary(library, options = {}) {
-  return JSON.stringify(toCanonicalLibrary(library, options), null, 2) + '\n'
+  const canonical = toCanonicalLibrary(library, options)
+  const pretty = JSON.stringify(canonical, null, 2) + '\n'
+  if (Buffer.byteLength(pretty, 'utf8') <= MAX_IMPORT_BYTES) return pretty
+  const compact = JSON.stringify(canonical) + '\n'
+  if (Buffer.byteLength(compact, 'utf8') <= MAX_IMPORT_BYTES) return compact
+  throw new LibraryError('too-large', 'Backup exceeds 2 MB')
 }
 
 function parseText(text) {
