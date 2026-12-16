@@ -93,6 +93,7 @@ export function useLocalSearch({ section, search }: { section: SearchSection; se
   const original = hydrated ? legacy || readLocalSearch({ localSearch: own }) || foreign || '' : ''
   const [query, set] = useState(original)
   const token = useRef(own)
+  const pendingHydration = useRef(false)
   useEffect(() => {
     if (!hydrated || navigating) return
     if (!navigating && !own && foreign !== undefined && !token.current?.startsWith(section + '-')) {
@@ -106,7 +107,8 @@ export function useLocalSearch({ section, search }: { section: SearchSection; se
     }
     // The first keystroke can land before hydration finishes. Keep that
     // in-memory token, then write it into history once the router is ready.
-    if (!own && token.current?.startsWith(section + '-')) {
+    if (!own && pendingHydration.current && token.current?.startsWith(section + '-')) {
+      pendingHydration.current = false
       const pending = token.current
       const saved = readLocalSearch({ localSearch: pending })
       if (saved) {
@@ -134,9 +136,14 @@ export function useLocalSearch({ section, search }: { section: SearchSection; se
     const localSearch = token.current
     save(localSearch, value)
     // Replacing the route on every keystroke would interrupt IME composition.
-    if (hydrated && !navigating && (own !== localSearch || search.page !== undefined || search.q !== undefined)) {
-      const next: Record<string,unknown> = {...search, page:undefined, q:undefined}
-      void navigate({ to: '.', replace:true, resetScroll:false, state:{localSearch}, search:next })
+    if (hydrated && !navigating) {
+      pendingHydration.current = false
+      if (own !== localSearch || search.page !== undefined || search.q !== undefined) {
+        const next: Record<string,unknown> = {...search, page:undefined, q:undefined}
+        void navigate({ to: '.', replace:true, resetScroll:false, state:{localSearch}, search:next })
+      }
+    } else {
+      pendingHydration.current = Boolean(value)
     }
   }
 

@@ -347,6 +347,7 @@ function Gallery({ locale, search }: Base & { search: Search }) {
     void navigate({ to: '.', search: next, state, replace })
   }
   function reset() {
+    setQuery('')
     const next: Search = series ? { series: series.id } : {}
     void navigate({ to: '.', search: next, state: {}, replace: true })
   }
