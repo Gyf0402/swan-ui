@@ -376,6 +376,49 @@ test('健康中心 · 内置清单、预览目录和留存标记以文件事实�
   assert.ok(!JSON.stringify(report).includes(folder))
 })
 
+test('健康中心 · 损坏备份清单不会触发 probe_error，且与正常备份共存时结果符合预期', async t => {
+  const folder = await workspace(t, 'swan-health-corrupt-backup-')
+  const dataDir = join(folder, 'data')
+  const backupRoot = join(folder, 'backups')
+  const brokenDir = join(backupRoot, 'batch-broken')
+  const validDir = join(backupRoot, 'batch-valid')
+  await mkdir(dataDir, { recursive: true })
+  await mkdir(brokenDir, { recursive: true })
+  await mkdir(validDir, { recursive: true })
+  await writeFile(join(brokenDir, 'backup-manifest.json'), '{not-valid-json')
+  const now = Date.now()
+  await writeFile(join(validDir, 'backup-manifest.json'), JSON.stringify({
+    format: 'swan-full-v1',
+    batch: '22222222-2222-4222-8222-222222222222',
+    created: new Date(now + 60_000).toISOString(),
+    pairedManifestSha256: 'a'.repeat(64),
+    files: {
+      'swan.db': { present: true, sha256: 'b'.repeat(64) },
+      'ops.db': { present: true, sha256: 'c'.repeat(64) },
+      'library.db': { present: false, path: null, sha256: null },
+      'motion.db': { present: false, path: null, sha256: null },
+    },
+  }))
+  const center = createHealthCenter({
+    dataDir,
+    backupRoot,
+    now: () => now + 120_000,
+    ready: async () => true,
+  })
+  const mixed = await center.report()
+  const mixedBackup = mixed.dependencies.checks.find(check => check.id === 'backup')
+  assert.notEqual(mixedBackup.code, 'probe_error')
+  assert.equal(mixedBackup.code, 'backup_fresh')
+  assert.equal(mixedBackup.full, true)
+
+  // Only corrupt manifest present: degrades to backup_invalid instead of crashing.
+  await writeFile(join(validDir, 'backup-manifest.json'), '{also-broken')
+  const onlyBroken = await center.report()
+  const brokenBackup = onlyBroken.dependencies.checks.find(check => check.id === 'backup')
+  assert.notEqual(brokenBackup.code, 'probe_error')
+  assert.equal(brokenBackup.code, 'backup_invalid')
+})
+
 async function backupFixture(t) {
   const folder = await workspace(t, 'swan-backup-center-')
   const data = await dataFixture(folder)
