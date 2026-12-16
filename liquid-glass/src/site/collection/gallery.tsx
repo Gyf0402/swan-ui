@@ -167,8 +167,14 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const validationReady = advancedVisible && deferred === q.trim() && !snapshot.loading && !snapshot.failed &&
     !creators.loading && !creators.failed && !declared.loading && !declared.failed
   const usableDiscovery = useMemo(
-    () => (validationReady && advancedActive ? availableDiscoveryFilters(discovery, baseGrid.filtered, declared.facts) : discovery),
-    [validationReady, advancedActive, discovery, baseGrid.filtered, declared.facts],
+    () => (validationReady && advancedActive
+      ? availableDiscoveryFilters(
+          discovery,
+          deferred || visualActive ? searchCatalog('', visible, posts, snapshot.entries).library : library,
+          declared.facts,
+        )
+      : discovery),
+    [validationReady, advancedActive, discovery, deferred, visualActive, visible, posts, snapshot.entries, library, declared.facts],
   )
   const discoveryReady = !advancedActive || sameDiscoveryFilters(usableDiscovery, discovery)
   useEffect(() => {
