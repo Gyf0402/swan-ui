@@ -59,8 +59,8 @@ Start by clarifying a label or making a button easier to tap. Use **Improve this
 Everyone, including maintainers, claims an issue before making any change, even a typo or translation fix.
 
 1. **Check for overlap.** Search [open issues](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) and [open PRs](https://github.com/ithtelab/swan-ui/pulls). Try `node tools/community.mjs find "login"` for catalog entries. If work has started, agree on roles in the existing issue.
-2. **Claim the task.** Comment on the existing issue with the part you’ll handle. If none exists, [open one](https://github.com/ithtelab/swan-ui/issues/new/choose) with the scope and acceptance criteria, then comment to claim it. **Start work once a maintainer lists you under Assignees.**
-3. **Submit a PR.** Use `Closes #123` or `Refs #123` in the description with the number of an open issue in this repository assigned to you. Include verification steps and desktop and mobile screenshots for UI changes. See [Contributing](CONTRIBUTING.en.md).
+2. **Claim the task.** Use an existing issue, preferably one marked `ready`. If there’s no matching issue, [open one](https://github.com/ithtelab/swan-ui/issues/new/choose) with the scope and acceptance criteria. Post a comment containing only `/claim` or `认领` for automatic assignment. **Start work as soon as you see your name under Assignees.**
+3. **Submit a PR.** Use `Closes #123` or `Refs #123` in the description with the number of an open issue in this repository assigned to you. Include verification steps and desktop and mobile screenshots for UI changes. Wait for maintainer review. See [Contributing](CONTRIBUTING.en.md).
 
 ## Run locally
 

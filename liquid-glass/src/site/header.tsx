@@ -73,7 +73,8 @@ function ThemeToggle({ locale, compact = false }: { locale: Locale; compact?: bo
       onPointerEnter={warmTheme}
       onFocus={warmTheme}
       onClick={(event) => turnTheme(theme === 'dark' ? 'light' : 'dark', event.currentTarget)}
-      aria-label={UI[locale].theme.label}
+      aria-label={UI[locale].theme.dark}
+      aria-pressed={theme === 'dark'}
     >
       <HugeiconsIcon icon={Sun01Icon} className="dark:hidden" />
       <HugeiconsIcon icon={MoonStarIcon} className="hidden dark:block" />

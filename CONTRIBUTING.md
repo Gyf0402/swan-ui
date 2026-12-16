@@ -6,15 +6,19 @@
 
 ## 先认领，再动工
 
+查看[自动认领和 PR 检查说明](docs/actions.md)，了解抢到同一任务、机器人未回复或 CI 失败时该怎么做。
+
 **每次改动都要先认领本仓库的 Issue。** 改错字、修链接、补译文和调整已有组件也一样。维护者遵守同一流程。
 
 1. **查重。** 搜索[开放的 Issue](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) 和[进行中的 PR](https://github.com/ithtelab/swan-ui/pulls)。有人在做时，先在原任务下协调分工。
-2. **评论认领。** 已有任务就直接在该 Issue 下留言，说明负责范围和第一步。没有就[新建 Issue](https://github.com/ithtelab/swan-ui/issues/new/choose)，写清范围和验收步骤，发布后再评论认领。
-3. **等待指派。** 维护者将认领人加入 Issue 的 **Assignees**。看到自己的账号后再动工或开草稿 PR。发起 Issue、留言或看到 `claimed` 标签都不能代替指派。
+2. **选任务。** 优先选 [`ready` 任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready)。没有对应任务就[新建 Issue](https://github.com/ithtelab/swan-ui/issues/new/choose)，写清范围和验收步骤。自己新建的任务即使没有标签也能认领。
+3. **评论认领。** 在开放的 Issue 下单独评论 `/claim` 或 `认领`。GitHub Actions 会把无人负责的任务自动指派给最先认领的人，并标为 `claimed`。已有指派保持不变。**在 Assignees 里看到自己即可动工或开草稿 PR。** 自动指派失败时，请在原任务下联系维护者。
 
-> **认领示例**　我想负责手机端搜索框的键盘操作。先复现 390 像素宽度下的焦点问题，再补回归测试。
+> **指令格式**　整条评论只写一条指令，首尾可留空白。负责范围、第一步等说明请另发评论。
 
-可从 [`ready` 任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready)开始。维护者指派后将 `ready` 换为 `claimed`。连续 7 天没有进展时，维护者会先询问。确认让出或再过 3 天没有回应后，任务重新开放，保留原讨论和已完成的工作。
+要退出，单独评论 `/unclaim` 或 `释放`。这只会移除你自己的指派，最后一人退出后才恢复 `ready`。
+
+连续 7 天没有进展时，维护者会先询问。确认让出或再过 3 天没有回应后，维护者会移除该指派，保留原讨论和已完成的工作。
 
 ## 新建 Issue 时选用哪个模板
 
