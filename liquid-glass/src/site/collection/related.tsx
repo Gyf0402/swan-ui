@@ -148,16 +148,17 @@ export function Related({id,locale,fallback}:{id:string;locale:Locale;fallback?:
         <button type="button" onClick={()=>{rec.clear();setLastHidden(null)}}>{t.restoreAll}</button>
       </div>}
     </div>
-    {rec.prefs.enabled&&remembered>0&&<div className="sw-rec-status" role="status">
+    {rec.prefs.enabled&&(controlled.hidden>0||(!!lastHidden&&rec.prefs.dismissed.includes(lastHidden.id)))&&<div className="sw-rec-status" role="status">
       <span>{t.hidden.replace('{n}',String(controlled.hidden))}</span>
       {lastHidden&&rec.prefs.dismissed.includes(lastHidden.id)&&<button type="button" onClick={undo}>{t.undo} · {lastHidden.title}</button>}
     </div>}
     {recent&&<p>{t.recent.replace('{days}',String(data.window))}</p>}
     {visible.length?<div ref={grid} className="sw-grid uc-feed">{visible.map(({item,reason,fresh})=>{
       const title=titleFor(item,locale)
+      const dislike=t.dislike.replace('{name}',title)
       const actions=rec.prefs.enabled?<div className="sw-rec-actions">
         <SaveComponent slug={item.id} locale={locale} title={title} recordVisit={false}/>
-        <button type="button" className="sw-rec-dislike" aria-label={t.dislike.replace('{name}',title)} data-swan-hint={t.dislike}
+        <button type="button" className="sw-rec-dislike" aria-label={dislike} data-swan-hint={dislike}
           onClick={()=>dismiss(item,title)}>
           <svg aria-hidden viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
             <path d="M6 4v16M10 5.5h7.2a2 2 0 0 1 1.94 2.5l-1.35 5.7a2 2 0 0 1-1.94 1.3H10V5.5ZM10 15v4.5"/><path d="M10 5.5 8 4H4v16h4l2-1.5"/>
