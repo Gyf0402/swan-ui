@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { LOCALES } from '../../liquid-glass/src/site/i18n.ts'
+import { LOCALES, SWAN_ORIGIN } from '../../liquid-glass/src/site/i18n.ts'
 import { community } from '../../liquid-glass/src/site/collection/community.ts'
-import { byExample, examplePath, originals } from '../../liquid-glass/src/site/collection/showcase/manifest.ts'
+import { byExample, examplePath, exampleUrl, originals } from '../../liquid-glass/src/site/collection/showcase/manifest.ts'
 import { projectHtml, projectReadme, showcaseCopy } from '../../liquid-glass/src/site/collection/showcase/source.ts'
 import { catalog as workspaceCatalog } from '../src/workspace-items.ts'
 import { publication } from '../src/publication.mjs'
@@ -38,6 +38,17 @@ test('原创整页目录完整、唯一，并保留天鹅 UI 的独立署名', (
   }
   assert.equal(byExample('site-missing'), undefined)
   assert.equal(examplePath(''), '/sites?project=')
+})
+
+test('原创案例分享地址使用配置的站点域名、当前语言，且仅带案例编号', () => {
+  for (const { id } of originals) {
+    for (const locale of LOCALES) {
+      const prefix = locale === 'zh' ? '' : '/' + locale
+      assert.equal(exampleUrl(id, locale), SWAN_ORIGIN + prefix + '/sites?project=' + id)
+      const { copyLink, linkCopied, manualLink } = showcaseCopy[locale]
+      for (const label of [copyLink, linkCopied, manualLink]) assert.ok(label.trim())
+    }
+  }
 })
 
 test('三个原创案例在五种语言中均自包含、无外网请求、无持久化或脚本注入', () => {

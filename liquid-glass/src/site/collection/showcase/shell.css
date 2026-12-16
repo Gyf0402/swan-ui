@@ -203,6 +203,32 @@
   margin-top: 4.4cqw;
   overflow: visible;
 }
+.show-manual-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-block: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.show-link-url {
+  flex: 1 1 340px;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  resize: vertical;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  font: 13px/1.5 var(--font-mono);
+}
+.show-link-url:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 .show-viewport {
   background: var(--stage);
 }
