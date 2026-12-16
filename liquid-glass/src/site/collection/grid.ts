@@ -7,6 +7,25 @@ import type { CreatorEntry } from '../space/model'
 
 export const groups = ['all','glass','community','creator','21st'] as const
 export type Filter = typeof groups[number]
+
+// Use whole-source inventories, never counts from a filtered search. An omitted
+// inventory is unknown (still loading, failed or not requested) and stays usable.
+export function unavailableSources(inventory: {
+  totals?: Partial<Record<Filter, number>>
+  archiveSize?: number
+  works?: readonly { kind: string }[]
+  builtins?: readonly { kind: string }[]
+}): Filter[] {
+  const { totals, archiveSize, works, builtins } = inventory
+  return groups.filter(key => {
+    if (key === 'all') return false
+    if (totals) return totals[key] === 0
+    if (key === '21st') return archiveSize === 0
+    if (key === 'creator') return works?.some(work => work.kind === 'component') === false
+    return builtins?.some(item => item.kind === key) === false
+  })
+}
+
 export type Result = Entry | SnapshotEntry | CreatorEntry
 export type Sort = 'popular' | 'latest' | 'featured'
 export const pageSize = 24

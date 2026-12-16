@@ -1,5 +1,5 @@
 /* A small queue summary alongside the existing overview charts. */
-.oc-strip,.oc-strip a,.oc-strip>div,.oc-leading,.oc-leading small,.oc-controls,.oc-ctas,.oc-job,
+.oc-strip,.oc-strip a,.oc-strip>div,.oc-leading,.oc-leading small,.oc-controls,.oc-job,
 .oc-jump,.oc-panel header,.oc-metrics span,.oc-check-link,.oc-verify,.oc-empty {
   display:flex;
   align-items:center;
@@ -39,7 +39,7 @@
 }
 .oc-leading {gap:18px;flex-wrap:wrap}
 .oc-leading small {gap:10px;font-weight:560;font-size:13px;flex-wrap:wrap}
-.oc-leading time,.oc-panel header span,.oc-controls>span,.oc-split aside>p {
+.oc-leading time,.oc-panel header>span,.oc-panel header h3 span,.oc-controls>span,.oc-split aside>p {
   color:var(--ops-muted);
   font-size:12px;
   font-weight:440;
@@ -56,8 +56,9 @@
 .oc-leading p,.oc-panel p,.oc-panel footer,.oc-verify>span {font-size:13px;color:var(--ops-muted);line-height:1.6}
 .oc-leading p b {font-size:inherit}
 .oc-ctas,.oc-retry {margin-left:auto;flex:none}
-.oc-ctas {gap:8px}
-.oc-leading .ops-primary,.oc-verify .ops-primary {
+.oc-ctas button {padding-inline:0}
+.oc-ctas a,.oc-verify .ops-toolbar button:last-child {color:var(--ops-accent)}
+.oc-leading .ops-primary {
   color:var(--ops-surface);
   background:var(--ops-ink);
   height:36px;

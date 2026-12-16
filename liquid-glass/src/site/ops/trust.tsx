@@ -1,10 +1,12 @@
 import { SwanSelect } from '@/site/controls/choice'
+import { GlassTabs } from '@/components/liquid-glass'
 import { useState } from 'react'
-import { Action, fields, Photo, type Portrait } from '../space/portal'
+import { fields, Photo, type Portrait } from '../space/portal'
 import { Dialog } from '../space/preview'
-import { None, Pill, ViewLink, dateTime, useDesk, type Management } from './management'
+import { FormActions, None, Pill, ViewLink, dateTime, useDesk, type Management } from './management'
 
 const badgeNames={pending:'待审核',approved:'已认证',rejected:'未通过',revoked:'已撤销'}
+const badgeFilters=Object.entries({all:'全部',...badgeNames}).map(([value,label])=>({value,label}))
 type Application={updated:number;status:keyof typeof badgeNames;profile:Portrait;proof:string;note:string;reason:string;self:boolean}
 type BadgeAction='approve'|'reject'|'revoke'
 const decisions={approve:'通过认证',reject:'退回申请',revoke:'撤销认证'}
@@ -17,8 +19,7 @@ export function Badges(props:Management){
   const list=data?.items.filter(a=>filter==='all'||a.status===filter)||[]
   return <>
     <div className="pm-head"><div><h2>设计师认证</h2><p>核对本人主页与作品归属。证明材料只对审核人员可见。</p></div>
-      <div className="pm-segments">{Object.entries({all:'全部',...badgeNames}).map(([key,name])=>
-        <button key={key} aria-pressed={filter===key} onClick={()=>scope(key)}>{name}</button>)}</div>
+      <GlassTabs className="pm-filter" size="sm" aria-label="认证状态" options={badgeFilters} value={filter} onValueChange={scope}/>
     </div>
     {!data?wait:list.length?<div className="pm-panel pm-badges">{list.map(a=>{
       const p=a.profile
@@ -30,13 +31,13 @@ export function Badges(props:Management){
         <Pill tone={a.status==='pending'?'open':a.status==='approved'?'ok':'quiet'}>{badgeNames[a.status]}</Pill>
         <div className="pm-actions">{a.self?<small>需他人复核</small>:a.status==='pending'?<>
           <button onClick={()=>choose(a,'reject')}>退回</button>
-          <Action click={()=>choose(a,'approve')}>通过认证</Action></>:a.status==='approved'?<button onClick={()=>choose(a,'revoke')}>撤销认证</button>:null}</div>
+          <button type="button" className="pm-link" onClick={()=>choose(a,'approve')}>通过认证</button></>:a.status==='approved'?<button onClick={()=>choose(a,'revoke')}>撤销认证</button>:null}</div>
       </section>})}</div>:<None>这个状态下没有申请</None>}
     {current&&<Dialog title={decisions[current.action]} onClose={()=>{if(!busy)choose()}}>
       <form className="sp-form" onSubmit={e=>void submit({...fields(e),action:current.action,handle:current.a.profile.handle,updated:current.a.updated},'认证结果已送达消息中心',()=>choose())}>
         <b>{current.a.profile.nickname}</b>
         <label>审核意见<textarea name="reason" maxLength={340} required={current.action!=='approve'} placeholder="告知设计师审核结果或需要补充的材料"/></label>
-        {issue}<footer><Action plain disabled={busy} click={()=>choose()}>取消</Action><Action disabled={busy}>{decisions[current.action]}</Action></footer>
+        {issue}<FormActions busy={busy} cancel={()=>choose()} confirm={decisions[current.action]}/>
       </form></Dialog>}
   </>
 }
@@ -57,8 +58,8 @@ export function Claims(props:Management){
       <ViewLink href="/copyright">公开处理说明</ViewLink>
     </div>
     <div className="pm-toolbar">
-      <div className="pm-segments"><button aria-pressed={filter==='open'} onClick={()=>choose('open')}>待处理 {data?.items.filter(c=>!c.closed).length}</button>
-        <button aria-pressed={filter==='closed'} onClick={()=>choose('closed')}>已处理</button></div>
+      <GlassTabs className="pm-filter" size="sm" aria-label="处理状态" value={filter} onValueChange={choose}
+        options={[{value:'open',label:<>待处理 {data?.items.filter(c=>!c.closed).length}</>},{value:'closed',label:'已处理'}]}/>
       <SwanSelect value={kind} onValueChange={value=>scope(value)} aria-label="请求类型"><option value="all">全部类型</option>
         {Object.entries(types).map(([k,v])=><option key={k} value={k}>{v}</option>)}</SwanSelect>
     </div>
@@ -82,7 +83,7 @@ export function Claims(props:Management){
               <option value="answer">答复并结案</option><option value="reject">不予通过</option>
             </SwanSelect></label>
             <label>处理意见<textarea rows={4} maxLength={640} name="reason" required/></label>
-            {issue}<footer><Action plain click={()=>chooseItem()} disabled={busy}>取消</Action><Action disabled={busy}>确认并通知</Action></footer>
+            {issue}<FormActions busy={busy} cancel={()=>chooseItem()} confirm="确认并通知"/>
           </form>}
       </div>
     </Dialog>}

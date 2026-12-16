@@ -5,6 +5,20 @@ import type { Plugin } from 'vite'
 // their original code and provenance. An upstream change must be reviewed before
 // reapplying this small scheduling change to a different engine.
 const reviewedBlob = 'c2ce33a4d0cd8c2f3ffbc2048888c16dba810118'
+const popupBlob = '2e627ac32579aabae20d28cf2fd8b2b205e3b33a'
+
+// If WebP is unavailable (including the file viewer), the inert preview
+// scales a whole demo. The popup canvas is inside that scaled element.
+// Its local box must not include the parent's zoom a second time.
+export function posterPopup(source: string): string | null {
+  const original = source.replace(/\r\n/g, '\n')
+  const hash = createHash('sha1').update('blob ' + Buffer.byteLength(original) + '\0').update(original).digest('hex')
+  if (hash !== popupBlob) return null
+  return original
+    .replace('  let host: HTMLElement | null = null', '  let host: HTMLElement | null = null\n  let poster = false')
+    .replace('    host = el\n', "    host = el\n    poster = !!el.closest('.sw-poster[inert] .sw-sample')\n")
+    .replace('const a = sc === 1 && stretch.x === 1 && stretch.y === 1 ? r', 'const a = !poster && sc === 1 && stretch.x === 1 && stretch.y === 1 ? r')
+}
 
 export function asyncEngine(source: string): string | null {
   const original = source.replace(/\r\n/g, '\n')
@@ -79,6 +93,20 @@ export function asyncEngine(source: string): string | null {
   // button forces another synchronous GPU readback of the previous frame.
   return (original.slice(0, from) + start + original.slice(first, sampler) +
     original.slice(samplerEnd, frost) + original.slice(frostEnd))
+    // Avoid DOM lookups for distant lenses. A portal or dialog is an
+    // independent surface, including when its controls overlap another layer.
+    .replace('if (b === a || a.host.contains(b.host) || b.host.contains(a.host)) continue', 'if (b === a) continue')
+    .replace('    for (const a of pool) {', `    const plane = (host: Element) => host.closest('dialog,[role="dialog"],[data-glass-popup],[data-swan-popup-root],.sw-poster[inert]')
+    for (const a of pool) {`)
+    .replace('if (k > 0.05) found.push', 'if (k > 0.05 && !a.host.contains(b.host) && !b.host.contains(a.host) && plane(a.host) === plane(b.host)) found.push')
+    // Inert gallery fallbacks have no pointer interactions. Their detail
+    // pages and the capture tool retain the full animation path.
+    .replace('  const views = new Set<GlassView>()', '  const views = new Set<GlassView>()\n  const stills = new WeakSet<GlassView>()')
+    .replace('      views.add(v)', `      views.add(v)
+      if (v.canvas?.closest?.('.sw-poster[inert]') && !('__SWAN_CAPTURE_POSTERS__' in window)) stills.add(v)
+      else stills.delete(v)`)
+    .replace('const stepped = v.step(dt, still)', 'const stepped = v.step(dt, still || stills.has(v))')
+    .replace('again || relight || fading', 'again || (relight && !stills.has(v)) || fading')
     .replace('  const layer = () => {', '  const layer = (read = false) => {')
     .replace("return { canvas, ctx: canvas.getContext('2d') }", "return { canvas, ctx: canvas.getContext('2d', read ? {willReadFrequently: true} : undefined) }")
     .replace('  const around = layer()', '  const around = layer(true)')
@@ -97,7 +125,17 @@ export function asyncGlass(): Plugin {
   return {
     name: 'swan-async-glass', enforce: 'pre',
     transform(source, id) {
-      if (this.environment.name !== 'client' || !id.replaceAll('\\','/').endsWith('/src/components/liquid-glass/engine.ts')) return
+      if (this.environment.name !== 'client') return
+      const path = id.replaceAll('\\','/')
+      if (path.endsWith('/src/components/liquid-glass/glass-popup.tsx')) {
+        const code = posterPopup(source)
+        if (!code) {
+          this.warn('Liquid Glass UI 的弹层已更改。请复核离线预览的缩放。')
+          return
+        }
+        return { code, map: null }
+      }
+      if (!path.endsWith('/src/components/liquid-glass/engine.ts')) return
       const code=asyncEngine(source)
       if (!code) {
         this.warn('Liquid Glass UI 的引擎已更改。本站将使用原始初始化流程，请复核 scripts/async-glass.ts。')

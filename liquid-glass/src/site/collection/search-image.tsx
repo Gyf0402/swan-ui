@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { GlassButtonGroupItem } from '@/components/liquid-glass'
 import { usePublication } from '../publication'
 import type { Locale } from '../i18n'
 import { searchLabels } from './search-labels'
@@ -170,6 +171,7 @@ export function VisualFinder({locale, finder}:{locale:Locale; finder:ReturnType<
   const input = useRef<HTMLInputElement>(null)
   const hint = useId()
   const [dragging, setDragging] = useState(false)
+  const picture = finder.active ? finder.picture : undefined
   const count = finder.scores?.size
   const text = finder.decoding ? copy.visualDecode :
     finder.pending ? copy.visualPreparing :
@@ -199,26 +201,28 @@ export function VisualFinder({locale, finder}:{locale:Locale; finder:ReturnType<
         event.target.value = ''
         if (file) void finder.pick(file)
       }}/>
-    {!finder.active || !finder.picture ? <button type="button" className="sw-visual-pick press"
-      aria-describedby={hint} onClick={()=>input.current?.click()}>
+    <GlassButtonGroupItem className={picture ? 'sw-visual-change' : 'sw-visual-pick'}
+      aria-label={copy.visualPick} aria-describedby={picture ? hint+'-status' : hint}
+      aria-busy={finder.decoding || finder.pending} title={picture?.name ?? copy.visualPick}
+      onClick={()=>input.current?.click()}>
+      {picture ? <img src={picture.url} alt="" width={24} height={24}/> :
       <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="10" r="1.6"/>
         <path d="m4 17 4.4-4.2a2 2 0 0 1 2.7 0L16 17m-2-2 1.8-1.7a2 2 0 0 1 2.7 0L20 15"/>
-      </svg>
-      <span>{finder.decoding ? copy.visualDecode : copy.visualPick}</span>
-    </button> : <div className="sw-visual-chip" aria-busy={finder.decoding || finder.pending}
-      title={finder.picture.name}>
-      <img src={finder.picture.url} alt="" width={28} height={28}/>
-      <button type="button" className="sw-visual-change" title={copy.visualPick} onClick={()=>input.current?.click()}>
-        <span role="status" aria-live="polite">{text}</span>
-      </button>
-      <button type="button" className="sw-visual-clear" aria-label={copy.visualClear} title={copy.visualClear}
-        onClick={finder.clear}>
-        <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-    </div>}
+      </svg>}
+      <span id={hint+'-status'} className="sw-visual-label" role="status" aria-live="polite">
+        {picture ? text : finder.decoding ? copy.visualDecode : copy.visualPick}
+      </span>
+    </GlassButtonGroupItem>
+    {picture && <GlassButtonGroupItem className="sw-visual-clear" aria-label={copy.visualClear} title={copy.visualClear}
+      onClick={event=>{
+        event.currentTarget.closest('.sw-visual')?.querySelector<HTMLElement>('.sw-visual-change')?.focus()
+        finder.clear()
+      }}>
+      <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </GlassButtonGroupItem>}
     <span id={hint} className="sw-visual-hint">{copy.visualHint}</span>
   </div>
 }

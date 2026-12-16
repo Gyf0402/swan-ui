@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { GlassButton } from '@/components/liquid-glass'
 import type { Locale } from '../i18n'
 import { Icon } from './controls'
 import { labWords } from './lab-words'
@@ -48,10 +49,10 @@ export function PassiveCover({html,locale,propose,disabled,capture}:Props){
     return ()=>window.clearTimeout(timer)
   },[html,propose,disabled])
   return <div className="wl-passive">
-    <button type="button" className="wl-capture" aria-label={t.capture} data-swan-hint={t.capture}
-      disabled={disabled||snapping} onClick={()=>void take()}>
+    <GlassButton size="sm" material="tinted" pull={false} className="wl-capture bg-surface text-foreground" aria-label={t.capture} data-swan-hint={t.capture}
+      disabled={disabled||snapping} onClick={()=>take()}>
       <Icon name="works" size={15}/><span>{t.capture}</span>
-    </button>
+    </GlassButton>
     {failed&&<small role="status">{t.captureFailed}</small>}
   </div>
 }

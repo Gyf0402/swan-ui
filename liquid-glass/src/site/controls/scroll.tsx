@@ -18,7 +18,7 @@ export function SwanScroll() {
     let grip: number | undefined
     let pointer: number | undefined
     const show = () => {
-      track.dataset.moving = ''
+      if (!track.hasAttribute('data-moving')) track.dataset.moving = ''
       window.clearTimeout(timer)
       timer = window.setTimeout(() => delete track.dataset.moving, 920)
     }
@@ -31,7 +31,7 @@ export function SwanScroll() {
       travel = length - size
       const ratio = max ? Math.max(0, Math.min(1, page.scrollTop / max)) : 0
       track.toggleAttribute('data-empty', !max || !travel)
-      thumb.style.height = size + 'px'
+      if (thumb.style.height !== size + 'px') thumb.style.height = size + 'px'
       thumb.style.transform = 'translate3d(0,' + (ratio * travel).toFixed(2) + 'px,0)'
       if(pointer!==undefined)thumb.dataset.position=Math.round(ratio*100)+'%'
     }

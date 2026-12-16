@@ -1,5 +1,6 @@
 import { useState, type ReactNode, type FormEvent } from 'react'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
+import { GlassInput, type GlassInputProps } from '@/components/liquid-glass/glass-input'
 import type { Locale } from '../i18n'
 import { ApiIssue, type Desk, type Work } from './model'
 import { words } from './words'
@@ -36,11 +37,35 @@ export function useTask(locale:Locale){
   return {busy,run,clear:()=>show(undefined),message:status?<p role={status.error?'alert':'status'} className={'sp-feedback'+(status.error?' sp-bad':'')}>{status.text}</p>:null}
 }
 export function Action({children,disabled=false,click,plain=false}:{children:ReactNode;disabled?:boolean;click?:()=>void;plain?:boolean}) {
-  return <GlassButton size="sm" type={click?'button':'submit'} disabled={disabled} onClick={click}
-    {...(!plain&&{className:'uc-primary',material:'tinted' as const})}>{children}</GlassButton>
+  return <GlassButton size="sm" type={click?'button':'submit'} disabled={disabled} onClick={click} tempo="quick"
+    material="tinted" className={plain?'bg-surface text-foreground border border-border':'uc-primary'}>{children}</GlassButton>
+}
+const fieldOptics={shadow:.45,shadowOffset:.58,shadowSoftness:1.9}
+export function PortalInput({className='',...props}:GlassInputProps) {
+  return <GlassInput className={`sp-field w-full min-w-0 bg-surface text-foreground border border-border-strong ${className}`}
+    material="tinted" optics={fieldOptics} clearable={false} {...props}/>
+}
+
+type DialogActionsProps={
+  label:string; disabled:boolean
+  secondary:string; onSecondary:()=>void
+  primary?:string; onPrimary?:()=>void; primaryDisabled?:boolean; danger?:boolean
+}
+export function DialogActions({label,disabled,secondary,onSecondary,primary,onPrimary,primaryDisabled,danger}:DialogActionsProps) {
+  if(!primary)return <GlassButton size="sm" material="tinted" className="sc-control bg-surface text-foreground"
+    disabled={disabled} onClick={onSecondary}>{secondary}</GlassButton>
+  const locked=disabled||primaryDisabled
+  return <GlassButtonGroup aria-label={label} disabled={disabled} tempo="quick" className="sp-group bg-surface text-foreground">
+    <GlassButtonGroupItem className="sc-control" onClick={onSecondary}>{secondary}</GlassButtonGroupItem>
+    <GlassButtonGroupSeparator/>
+    {/* The toolbar defaults to type=button. Keep the native submitter for Enter and validation. */}
+    <GlassButtonGroupItem asChild className="sc-control sp-confirm" disabled={locked}>
+      <button type={onPrimary?'button':'submit'} onClick={onPrimary} disabled={locked} data-danger={danger||undefined}>{primary}</button>
+    </GlassButtonGroupItem>
+  </GlassButtonGroup>
 }
 export function State({locale,failed,retry}:{locale:Locale;failed?:boolean;retry?:()=>void}) {
-  return <div className="uc-pending" role="status">{failed?<button onClick={retry}>{words(locale).retry}</button>:words(locale).loading}</div>
+  return <div className="uc-pending" role="status">{failed?<GlassButton size="sm" onClick={retry}>{words(locale).retry}</GlassButton>:words(locale).loading}</div>
 }
 export function Badge({locale}:{locale:Locale}){
   return <span className="sp-verified" data-swan-hint={copyFor(locale).badge} role="img" aria-label={copyFor(locale).badge}><Icon name="check" size={13}/></span>

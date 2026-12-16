@@ -1,6 +1,6 @@
 import { useHydrated } from '@tanstack/react-router'
 import { Suspense, lazy, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { GlassButton } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroupItem } from '@/components/liquid-glass'
 import { LOCALE_KEY, SWAN_ORIGIN, localizedPath, type Locale } from './i18n'
 const SignIn=lazy(()=>import('./sign-in').then(({SignIn})=>({default:SignIn})))
 import { usePublication } from './publication'
@@ -104,7 +104,8 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
 export function AccountButton({ locale }: { locale: Locale }) {
   const { profile, enter } = useContext(Context)!
   const title = labels[locale][profile ? 1 : 0]
-  return <GlassButton size="sm" onClick={()=>enter()} aria-label={title} className="px-2! min-[375px]:px-3! sm:px-4!">{title}</GlassButton>
+  return <GlassButton size="sm" material="tinted" tempo="quick" onClick={()=>enter()} aria-label={title}
+    className="bg-surface text-foreground px-2! min-[375px]:px-3! sm:px-4!">{title}</GlassButton>
 }
 
 export function OperationsLink({ locale, className }: { locale: Locale; className: string }) {
@@ -115,11 +116,12 @@ export function OperationsLink({ locale, className }: { locale: Locale; classNam
   </a>
 }
 
-export function SaveComponent({ slug, locale, title, recordVisit = true }: {
+export function SaveComponent({ slug, locale, title, recordVisit = true, grouped = false }: {
   slug: string
   locale: Locale
   title?: string
   recordVisit?: boolean
+  grouped?: boolean
 }) {
   const { profile, enter, change } = useContext(Context)!
   const hydrated = useHydrated()
@@ -138,10 +140,15 @@ export function SaveComponent({ slug, locale, title, recordVisit = true }: {
   if (hidden) return null
   const hint = labels[locale][saved ? 3 : 2]
   const action = saved ? { zh: '取消收藏', en: 'Unsave', ko: '저장 취소', ja: '保存を解除', tr: 'Kaydedilenlerden kaldır' }[locale] : hint
+  // In a toolbar the item shares its lens. On a card it remains a plain icon button.
+  const Bookmark = grouped || !recordVisit ? GlassButtonGroupItem : GlassButton
   return <>
-    {failed && <span role="alert" className="text-caption">{labels[locale][4]}</span>}
-    <GlassButton size="sm" data-swan-hint={hint} aria-label={title ? `${action} · ${title}` : hint}
-      aria-pressed={saved} disabled={!hydrated||pending} className="size-8 p-0!"
+    {failed && <span role="alert" className={grouped
+      ? 'absolute right-0 top-full mt-1 w-max max-w-[min(80vw,16rem)] rounded-xl bg-surface px-3 py-2 text-caption text-wrap text-kind-removed shadow-sm'
+      : 'text-caption'}>{labels[locale][4]}</span>}
+    <Bookmark data-swan-hint={hint} aria-label={title ? `${action} · ${title}` : hint}
+      aria-pressed={saved} aria-busy={pending} disabled={!hydrated||pending}
+      className={grouped?'w-8 p-0!':'size-8! p-0! hover:bg-muted'}
       onClick={async () => {
         setFailed(false)
         const save=async (signed:Profile)=>{
@@ -154,6 +161,6 @@ export function SaveComponent({ slug, locale, title, recordVisit = true }: {
       <svg aria-hidden="true" viewBox="0 0 24 24" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
         <path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.6L5 21Z" />
       </svg>
-    </GlassButton>
+    </Bookmark>
   </>
 }

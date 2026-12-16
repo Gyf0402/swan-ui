@@ -4,14 +4,16 @@ import { arranged, useDiscovery } from '../space/discovery'
 import { SwanSelect } from '@/site/controls/choice'
 import { useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { buildGrid, groups, pageSize, type Filter, type Result } from './grid'
+import { GlassButton, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
+import { buildGrid, groups, pageSize, unavailableSources, type Filter, type Result } from './grid'
 import { useBrowse } from './browse'
 import { column } from '../chrome'
 import { usePublication } from '../publication'
 import { localizedPath, localeParam, type Locale } from '../i18n'
 import { collection } from './catalog'
 import { EntryCards } from './cards'
+import { CatalogPager, FacetTabs, useCompactFilters } from './catalog-controls'
+import { siteWords } from './site-words'
 import { GlassCredit } from './glass-credit'
 import { labels, type Section } from './labels'
 import { categories, type Category } from './classify'
@@ -20,16 +22,17 @@ import { words as communityWords } from '../space/words'
 import { asEntry } from '../space/model'
 import { SearchField } from './search-field'
 import { VisualFinder, useVisualFinder } from './search-image'
-import { useLocalSearch } from './search-local'
+import { adoptLocalSearch, useLocalSearch } from './search-local'
 import { searchLabels } from './search-labels'
 import { useSearchWorks, usePopularity } from './search-source'
 import { indexCreators, searchCatalog } from './search-catalog'
 import { DiscoveryFilterControls } from './search-advanced'
-import { filterLabels } from './search-filter-labels'
+import { filterLabels, formatRelaxSuggestion } from './search-filter-labels'
 import { useDeclaredFacts } from './search-facts'
 import {
   activeDiscoveryFilters, encodeDiscoveryFilters, factOptions, filterDiscovery,
-  parseDiscoveryFilters, sameDiscoveryFilters, availableDiscoveryFilters, type DiscoveryFacet, type FactCounts,
+  parseDiscoveryFilters, sameDiscoveryFilters, availableDiscoveryFilters, suggestFilterRelaxation,
+  type DiscoveryFacet, type FactCounts, type RelaxTarget,
 } from './search-filters'
 import { useDiscoveryDensity } from './search-preferences'
 import './collection.css'
@@ -49,6 +52,8 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const communityText = communityWords(locale)
   const visible = useMemo(()=>collection.filter(entry => !hidden.has(entry.id)),[hidden])
   const isLibrary = section === 'components'
+  const compact = useCompactFilters()
+  const sourceLabel = siteWords(locale).sources
   const hydrated = useHydrated()
   const groupName = (key:Filter) => key === '21st' ? '21st' : key==='creator'?communityText.creator:t[key]
   const locatedSearch = useLocation({ select: l => l.search }) as Record<string, unknown>
@@ -57,7 +62,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   // after hydration so selected menus never disagree with the server HTML.
   const search = hydrated ? locatedSearch : emptySearch
   const navigate = useNavigate()
-  const {query:q, setQuery, state} = useLocalSearch({section,search})
+  const {query:q, setQuery, state, ready:searchReady} = useLocalSearch({section,search})
   const visual = useVisualFinder(isLibrary && hydrated)
   const visualActive = visual.active
   // The filter controls and result counts share the same location snapshot.
@@ -70,9 +75,10 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const cat = categoryKeys.find(key=>key===search.category)
   const number = Number(search.page)
   const requested = Number.isSafeInteger(number) && number>0 ? number : 1
-  const searching = !!q.trim() || visualActive
-  const preview = selected==='21st' && Number(search.preview)===1
-  const remote = useBrowse(isLibrary && hydrated && !searching && !advancedVisible,{group:selected,category:cat,sort,page:requested,preview})
+  const migratingQuery = typeof search.q === 'string' && !!search.q.trim()
+  const searching = !!q.trim() || visualActive || migratingQuery
+  const requestedPreview = selected==='21st' && Number(search.preview)===1
+  const remote = useBrowse(isLibrary && hydrated && !searching && !advancedVisible,{group:selected,category:cat,sort,page:requested,preview:requestedPreview})
   const direct = remote.data
   const wantsLocal = hydrated && (searching || advancedVisible || !isLibrary || remote.failed)
   const creators = useSearchWorks(wantsLocal && !(isLibrary && visualActive))
@@ -83,27 +89,28 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const popularity = usePopularity(wantsLocal && sort==='popular' && isLibrary)
   const ranking = popularity.data ?? emptyRanking
   const editorial = useMemo(()=>arranged(picks.data).map(row=>row.id),[picks.data])
-  const hasCreators = posts.some(p=>p.entry.work.kind==='component')
-  // A query with no matches and a failed or pending index are never evidence
-  // that a catalogue source has disappeared.
-  const staleSource = hydrated && isLibrary && selected!=='all' && !searching && (direct ? direct.sources[selected]===0 :
-    !wantsLocal ? false : selected==='21st' ? !snapshot.loading && !snapshot.failed && !snapshot.entries.length :
-    selected==='creator' ? !!creators.data&&!hasCreators : !visible.some(e=>e.kind===selected))
+  const unavailable = useMemo(() => !isLibrary || visualActive ? [] : unavailableSources({
+    totals: direct?.sources,
+    archiveSize: wantsLocal && !snapshot.loading && !snapshot.failed ? snapshot.entries.length : undefined,
+    works: creators.data,
+    builtins: wantsLocal ? visible : undefined,
+  }), [isLibrary, visualActive, direct?.sources, wantsLocal, snapshot.loading, snapshot.failed, snapshot.entries.length, creators.data, visible])
+  const staleSource = unavailable.includes(selected)
+  // Do not flash an obsolete preview toggle and filter row while adopting a
+  // saved search. On small screens those two controls can shift every card.
+  const checkingSource = isLibrary && searching && !visualActive &&
+    ((selected === '21st' && snapshot.loading) || (selected === 'creator' && creators.loading))
+  const preview = !staleSource && requestedPreview
   const group=staleSource?'all':selected
   const category=staleSource?undefined:cat
   const platform = search.platform === 'web' || search.platform === 'mobile' ? search.platform : 'allScenes'
-  useEffect(() => {
-    if (!staleSource) return
-    const nextSearch: Record<string, unknown> = { ...search, group: undefined, category: undefined, page: undefined, preview:undefined }
-    void navigate({ to: '.', search: nextSearch, replace: true, resetScroll: false })
-  }, [staleSource, search, navigate])
   function update(next: Record<string, string | number | undefined>, resetScroll = true) {
     const nextSearch: Record<string, unknown> = { ...search, q:undefined, page:undefined, ...next }
     void navigate({ to: '.', search: nextSearch, state, replace: true, resetScroll })
   }
   const ownDiscovery = encodeDiscoveryFilters(discovery)
   useEffect(() => {
-    if (!hydrated) return
+    if (!searchReady) return
     const discoveryDirty = isLibrary && (['stack','effect','license'] as const).some(key => {
       const raw = search[key]
       if (raw === undefined) return false
@@ -113,13 +120,14 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     const foreignDiscovery = !isLibrary && (search.stack!==undefined||search.effect!==undefined||search.license!==undefined)
     const platformDirty = isLibrary ? search.platform!==undefined :
       search.platform!==undefined&&search.platform!=='web'&&search.platform!=='mobile'
-    if (!discoveryDirty && !foreignDiscovery && !platformDirty) return
-    const next: Record<string, unknown> = { ...search }
+    if (!staleSource && !discoveryDirty && !foreignDiscovery && !platformDirty) return
+    const next: Record<string, unknown> = { ...search, q:undefined }
+    if (staleSource) Object.assign(next, {group:undefined, category:undefined, page:undefined, preview:undefined})
     if (isLibrary && discoveryDirty) Object.assign(next, ownDiscovery)
     if (foreignDiscovery) { next.stack=undefined; next.effect=undefined; next.license=undefined }
     if (platformDirty) next.platform=undefined
-    void navigate({ to: '.', search: next, replace: true, resetScroll: false })
-  }, [hydrated, isLibrary, search.stack, search.effect, search.license, search.platform])
+    void navigate({ to: '.', search: next, state, replace: true, resetScroll: false })
+  }, [searchReady, staleSource, isLibrary, search, state.localSearch, navigate])
   // Picture search only indexes components with locally rendered covers. When
   // it starts from another source filter, return to the combined catalogue so
   // the matching covers are not hidden behind an incompatible tab.
@@ -145,8 +153,14 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
 
   // Keep the search work separate from pagination, the source menus and picks.
   const deferred=useDeferredValue(q.trim())
-  const catalog=useMemo(()=>searchCatalog(deferred,visible,posts,snapshot.entries),
-    [deferred,visible,posts,snapshot.entries])
+  // Only a complete, unfiltered inventory can invalidate a bookmarked facet.
+  // Keep this independent of keystrokes, source/category and picture matches.
+  const canValidate = advancedActive && !visualActive && !snapshot.loading && !snapshot.failed &&
+    creators.data !== undefined && !declared.loading && !declared.failed
+  const inventory=useMemo(()=>canValidate ? searchCatalog('',visible,posts,snapshot.entries) : undefined,
+    [canValidate,visible,posts,snapshot.entries])
+  const catalog=useMemo(()=>!deferred && inventory ? inventory : searchCatalog(deferred,visible,posts,snapshot.entries),
+    [deferred,inventory,visible,posts,snapshot.entries])
   const visualScores=visual.scores
   const {library,scenes,ideas,scores}=useMemo(()=>{
     if (!visualActive) return catalog
@@ -163,13 +177,17 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     ?filterDiscovery(baseGrid.filtered,discovery,declared.facts)
     :{rows:baseGrid.filtered,counts:emptyCounts},
     [isLibrary,advancedVisible,baseGrid.filtered,discovery,declared.loading,declared.failed,declared.facts])
-  const validationReady = advancedVisible && deferred === q.trim() && !snapshot.loading && !snapshot.failed &&
-    !creators.loading && !creators.failed && !declared.loading && !declared.failed
+  const validationReady = searchReady && !staleSource && deferred === q.trim() && !!inventory
+  const usableDiscovery = useMemo(
+    () => (inventory && snapshot.entries.every(row=>declared.facts.has(row.id))
+      ? availableDiscoveryFilters(discovery, inventory.library, declared.facts) : discovery),
+    [inventory, discovery, snapshot.entries, declared.facts],
+  )
+  const discoveryReady = !advancedActive || sameDiscoveryFilters(usableDiscovery, discovery)
   useEffect(() => {
-    if (!validationReady) return
-    const usable = availableDiscoveryFilters(discovery, baseGrid.filtered, declared.facts)
-    if (!sameDiscoveryFilters(usable, discovery)) update(encodeDiscoveryFilters(usable), false)
-  }, [validationReady, discovery, baseGrid.filtered, declared.facts])
+    if (!validationReady || discoveryReady) return
+    update(encodeDiscoveryFilters(usableDiscovery), false)
+  }, [validationReady, discoveryReady, usableDiscovery])
   const grid=useMemo(()=>({...baseGrid,filtered:factView.rows,quiet:baseGrid.quiet&&factView.rows.length>0}),[baseGrid,factView])
   const options=useMemo(()=>factOptions(factView.counts,discovery),[factView.counts,discovery])
   const flows=useMemo(()=>{
@@ -185,12 +203,12 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   // as remote indexes settle changed the sidebar height and produced a late
   // layout shift for users who had chosen the compact four-column density.
   const available = categoryKeys
-  const sourceGroups = groups
+  const sourceGroups = groups.filter(key => !unavailable.includes(key))
   const filtered:Result[]=isLibrary?grid.filtered:flows
-  const total=direct?.total??filtered.length
+  const total=direct?.total??remote.previous?.total??filtered.length
   const totalPages=Math.max(1,Math.ceil(total/pageSize))
   const page=direct?.page??Math.min(totalPages,staleSource?1:requested)
-  const cards=direct?.cards??filtered.slice((page-1)*pageSize,page*pageSize)
+  const cards=useMemo(()=>direct?.cards??filtered.slice((page-1)*pageSize,page*pageSize),[direct,filtered,page])
   const needsArchive=isLibrary && (group==='all'||group==='21st'||visualActive)
   const needsPosts=isLibrary ? (!visualActive && (group==='all'||group==='creator')) : platform==='allScenes'
   const pending=(needsArchive&&snapshot.loading)||(needsPosts&&creators.loading)||(advancedVisible&&declared.loading)||deferred!==q.trim()||visual.pending
@@ -199,6 +217,26 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const loading=!!((isLibrary && (!hydrated||remote.loading||staleSource)) || (pending&&!cards.length))
   const partial=!!((loading&&!remote.previous)||pending||failed||partialFacts)
   const filteredView = isLibrary ? !!category||group!=='all'||preview||advancedActive : platform!=='allScenes'
+  const relaxComplete = isLibrary && hydrated && wantsLocal && !!deferred && deferred === q.trim() &&
+    !visualActive && !visual.pending && !visual.failed &&
+    !loading && !pending && !failed && !partial && !partialFacts &&
+    !snapshot.loading && !snapshot.failed &&
+    !creators.loading && !creators.failed && creators.data !== undefined &&
+    !declared.loading && !declared.failed &&
+    discoveryReady
+  const relax = useMemo(() => {
+    if (!relaxComplete || cards.length > 0) return null
+    return suggestFilterRelaxation({
+      query: deferred,
+      entries: library,
+      group,
+      category,
+      preview,
+      discovery,
+      facts: declared.facts,
+      complete: relaxComplete,
+    })
+  }, [relaxComplete, cards.length, deferred, library, group, category, preview, discovery, declared.facts])
   useSearchMeasure(q,total,hydrated && !visualActive && !pending && !failed && !loading)
   const sourceCount=(key:Filter)=>(loading&&!remote.previous ||
     (key==='all'||key==='21st')&&(snapshot.loading||snapshot.failed) ||
@@ -206,7 +244,18 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const go = (next:number) => {
     if(next!==page)update({page:next === 1 ? undefined : next})
   }
-  const extra = deferred && !visualActive ? (isLibrary ? flows : grid.filtered) : []
+  const extra = deferred && !visualActive ? (isLibrary ? flows : grid.filtered) : null
+  const related = useMemo(() => extra?.slice(0,12), [extra])
+  function viewAll() {
+    // Copy only on a deliberate click. Editing the destination must leave the
+    // source history entry intact, and the phrase must never enter the route.
+    const transfer = adoptLocalSearch(isLibrary ? 'inspiration' : 'components', state)
+    if (!transfer) return
+    void navigate({
+      to:isLibrary?'/{-$locale}/inspiration':'/{-$locale}/components', params:{locale:localeParam(locale)},
+      search:{}, state:{localSearch:transfer.localSearch},
+    })
+  }
   const source = (value:string) => update({ group: value === 'all' ? undefined : value, category: undefined, preview: undefined })
   const toggleFact = (facet: DiscoveryFacet, raw: string) => {
     const values = discovery[facet] as string[]
@@ -214,6 +263,23 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     update({ [facet]: next.length ? next.join(',') : undefined }, false)
   }
   const chipLabel = (value:string) => filterText[value as keyof typeof filterText] || value
+  const relaxName = (target: RelaxTarget) => {
+    if (target === 'effect') return discovery.effect.length === 1 ? chipLabel(discovery.effect[0]) : filterText.effect
+    if (target === 'license') return discovery.license.length === 1 ? chipLabel(discovery.license[0]) : filterText.license
+    if (target === 'stack') return discovery.stack.length === 1 ? chipLabel(discovery.stack[0]) : filterText.stack
+    if (target === 'preview') return copy.previewName
+    if (target === 'category') return category ? categories[category][locale] : t.categories
+    return groupName(group)
+  }
+  const applyRelax = (target: RelaxTarget) => {
+    if (target === 'effect') update({ effect: undefined })
+    else if (target === 'license') update({ license: undefined })
+    else if (target === 'stack') update({ stack: undefined })
+    else if (target === 'preview') update({ preview: undefined })
+    else if (target === 'category') update({ category: undefined })
+    else update({ group: undefined })
+  }
+  const relaxText = relax ? formatRelaxSuggestion(locale, relaxName(relax.target), relax.count) : null
   const chips: {key:string;label:string;remove:()=>void}[] = []
   if (!isLibrary && platform !== 'allScenes') chips.push({key:'platform',label:t[platform],remove:()=>update({platform:undefined},false)})
   if (isLibrary && group !== 'all') chips.push({key:'group',label:groupName(group),remove:()=>update({group:undefined,category:undefined,preview:undefined},false)})
@@ -230,42 +296,22 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
     {failed:popularity.failed, message:copy.rankingFailed, retry:popularity.retry},
     {failed:visual.failed, message:copy.visualFailed, retry:visual.retry},
   ]
-  const nav = <nav className="sw-pages" aria-label={t[section]}>
-    <GlassButton size="sm" disabled={page <= 1} onClick={() => go(page-1)}>{t.previous}</GlassButton>
-    {totalPages>20 ? <form className="sw-jump" key={page} onSubmit={event=>{
-      event.preventDefault()
-      const field=event.currentTarget.elements.namedItem('page') as HTMLInputElement
-      const value=Number(field.value)
-      if(Number.isSafeInteger(value)&&value>0)go(Math.min(value,totalPages))
-      field.value=String(page)
-    }}>
-      <input defaultValue={page} name="page" aria-label={t[section]} inputMode="numeric" autoComplete="off"
-        maxLength={String(totalPages).length} enterKeyHint="go" onFocus={e=>e.target.select()}
-        onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.value=String(page);e.currentTarget.blur()}}}
-        onBlur={e=>{if(!e.relatedTarget&&e.target.value!==String(page))e.target.form?.requestSubmit()
-          else e.target.value=String(page)}}/>
-      <span>/ {totalPages}</span>
-    </form> : <SwanSelect value={page} aria-label={t[section]} onValueChange={value=> go(Number(value))}>
-      {Array.from({length:totalPages},(_,i) => <option key={i} value={i+1}>{i+1} / {totalPages}</option>)}
-    </SwanSelect>}
-    <GlassButton size="sm" disabled={page >= totalPages} onClick={() => go(page+1)}>{t.next}</GlassButton>
-  </nav>
   return (
     <main className={column + ' sw-gallery'} data-view={section} data-density={isLibrary?density:undefined}>
-      {isLibrary && <aside className="sw-filters" aria-label={t.filter} aria-busy={partial || undefined}>
+      {isLibrary && compact !== true && <aside className="sw-filters" aria-label={t.filter} aria-busy={partial || undefined}>
         <div className="sw-filter-panel">
-          {sourceGroups.map(key => (
-            <button key={key} type="button" onClick={() => source(key)} aria-pressed={key === group}>
-              <span>{groupName(key)}</span><span>{sourceCount(key)}</span>
-            </button>
-          ))}
+          <FacetTabs label={sourceLabel} value={group} onValueChange={source}
+            options={sourceGroups.map(value => ({ value, label: groupName(value), count: sourceCount(value) }))} />
+          {unavailable.map(key => <div key={key} className="sw-facet-label sw-missing-source" aria-disabled="true">
+            <span>{groupName(key)}</span><span>0</span>
+          </div>)}
           <p>{t.categories}</p>
-          <button type="button" onClick={() => update({ category: undefined })} aria-pressed={!category}>
-            <span>{t.allCategories}</span><span>{partial?"–":preview?Object.values(counts).reduce((n,v)=>n+(v??0),0):sources[group]}</span>
-          </button>
-          {available.map(key => <button key={key} type="button" onClick={() => update({ category: category === key ? undefined : key })} aria-pressed={category === key}>
-            <span>{categories[key][locale]}</span><span>{partial?"–":counts[key] ?? 0}</span>
-          </button>)}
+          <FacetTabs label={t.categories} value={category ?? 'all'}
+            onValueChange={value => update({ category: value === 'all' || category === value ? undefined : value })}
+            options={[
+              { value: 'all', label: t.allCategories, count: partial ? '–' : preview ? Object.values(counts).reduce((n,v)=>n+(v??0),0) : sources[group] },
+              ...available.map(value => ({ value, label: categories[value][locale], count: partial ? '–' : counts[value] ?? 0 })),
+            ]} />
         </div>
       </aside>}
       <div className="sw-body">
@@ -282,22 +328,23 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
             : <GlassTabs aria-label={t.filter} size="sm" value={platform}
               options={(['allScenes', 'web', 'mobile'] as const).map(value => ({ value, label: t[value] }))}
               onValueChange={value => update({ platform: value === 'allScenes' ? undefined : value })} />}
-          {isLibrary && <VisualFinder locale={locale} finder={visual}/>}
           {isLibrary && <DiscoveryFilterControls locale={locale} open={advancedOpen} onOpenChange={setAdvancedOpen}
+            visual={<VisualFinder locale={locale} finder={visual}/>}
             filters={discovery} options={options} activeCount={discoveryCount}
             loading={declared.loading || (advancedVisible && ((needsArchive && snapshot.loading) || (needsPosts && creators.loading)))}
             failed={declared.failed} retry={declared.reload}
             density={density} onDensity={setDensity} onToggle={toggleFact}
             onClear={()=>update({stack:undefined,effect:undefined,license:undefined},false)}/>}
-          {isLibrary&&group==='21st'&&<button type="button" className="sw-ready-only" aria-pressed={preview}
+          {isLibrary&&!checkingSource&&group==='21st'&&<GlassButton size="sm" tempo="quick" material="tinted"
+            className={'sw-ready-only ' + (preview ? 'bg-foreground text-background' : 'bg-surface text-foreground')} aria-pressed={preview}
             onClick={()=>update({preview:preview?undefined:1})}>
             <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               {preview?<path d="M4 12 9.5 17.5 20 6.5"/>:<><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/></>}
             </svg>
-            {copy.previewName}<span>{partial?'…':previews}</span>
-          </button>}
-          {isLibrary && <div className="sw-mobile-filters">
-            <SwanSelect className="sw-picker" aria-label={t.filter} value={group} onValueChange={value=> source(value)}>
+            {copy.previewName}<span className="sw-preview-count">{partial?'…':previews}</span>
+          </GlassButton>}
+          {isLibrary && compact !== false && <div className="sw-mobile-filters">
+            <SwanSelect className="sw-picker" aria-label={sourceLabel} value={group} onValueChange={value=> source(value)}>
               {sourceGroups.map(k => <option key={k} value={k}>{groupName(k)}</option>)}
             </SwanSelect>
             <SwanSelect className="sw-picker" aria-label={t.categories} value={category ?? ''} onValueChange={value=> update({category:value || undefined})}>
@@ -311,15 +358,15 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
               ? (cards.length ? copy.incomplete + ' ' + total : failed ? copy.incomplete : '…') : total}
           </span>
         </div>
-        {chips.length > 0 && <div className="sw-active-filters" aria-label={filterText.active}>
+        {!checkingSource && chips.length > 0 && <div className="sw-active-filters" aria-label={filterText.active}>
           <span>{filterText.active}</span>
           <div className="sw-active-chips">
-            {chips.map(chip => <button key={chip.key} type="button" onClick={chip.remove}
+            {chips.map(chip => <GlassButtonGroupItem key={chip.key} onClick={chip.remove}
               aria-label={filterText.remove.replace('{name}',chip.label)}>
               <span>{chip.label}</span><svg aria-hidden viewBox="0 0 12 12" width="10" height="10"><path d="m2.5 2.5 7 7m0-7-7 7" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round"/></svg>
-            </button>)}
+            </GlassButtonGroupItem>)}
           </div>
-          <button type="button" className="sw-clear-filters" onClick={()=>clearFilters()}>{filterText.clear}</button>
+          <GlassButton size="sm" material="tinted" className="sw-clear-filters bg-surface text-foreground" onClick={()=>clearFilters()}>{filterText.clear}</GlassButton>
         </div>}
         {visualActive && <p className="sw-note sw-visual-note">{copy.visualNote}</p>}
         {visual.error && <p className="sw-note sw-visual-note" role="alert">{copy[visual.error]}</p>}
@@ -328,7 +375,7 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
           {creators.loading && <span>{copy.loadingWorks}</span>}
         </p>}
         {failures.filter(row=>row.failed).map(row=><p key={row.message} className="sw-note sw-search-status" role="alert">
-          {row.message}<button type="button" className="press" onClick={row.retry} aria-label={t.retry+' · '+row.message}>{t.retry}</button>
+          {row.message}<GlassButton size="sm" onClick={row.retry} aria-label={t.retry+' · '+row.message}>{t.retry}</GlassButton>
         </p>)}
         {isLibrary && !loading && quiet && !popularity.loading && !popularity.failed && <p className="sw-note">{t.quiet}</p>}
         {loading ? <div className="sw-grid sw-loading" role="status" aria-label={visualActive?copy.visualPreparing:searching?copy.waiting:t.indexLoading} aria-busy>
@@ -338,16 +385,24 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
           </div>)}
         </div> : cards.length ? <EntryCards entries={cards} locale={locale} from={section} /> :
           failed ? null :
-          <div className="sw-none" role="status">{visualActive ? copy.visualEmpty : t.empty}<GlassButton size="sm" onClick={reset}>
-            {visualActive ? copy.visualClear : searching && filteredView ? copy.resetFilters : t.reset}
-          </GlassButton><FeedbackLink locale={locale}/></div>}
-        {!loading && totalPages > 1 && nav}
-        {extra.length > 0 && <section className="sw-related">
+          <div className="sw-none" role="status">
+            <p>{visualActive ? copy.visualEmpty : t.empty}</p>
+            <div className="sw-none-actions">
+              {relax && relaxText && <GlassButton size="sm" className="sw-relax-action" onClick={() => applyRelax(relax.target)}>
+                {relaxText}
+              </GlassButton>}
+              <GlassButton size="sm" onClick={reset}>
+                {visualActive ? copy.visualClear : searching && filteredView ? copy.resetFilters : t.reset}
+              </GlassButton>
+            </div>
+            <FeedbackLink locale={locale}/>
+          </div>}
+        {(!loading || remote.previous) && totalPages > 1 && <CatalogPager locale={locale} label={t[section]} page={page} pages={totalPages} go={go} />}
+        {extra && related && related.length > 0 && <section className="sw-related">
           <h2>{isLibrary ? t.ideas : t.related}</h2>
-          <EntryCards entries={extra.slice(0,12)} locale={locale} />
-          {extra.length > 12 && <GlassButton size="sm" onClick={() => navigate({
-            to:isLibrary?'/{-$locale}/inspiration':'/{-$locale}/components', params:{locale:localeParam(locale)}, state,
-          })}>{isLibrary ? copy.allIdeas : t.all} ({extra.length})</GlassButton>}
+          <EntryCards entries={related} locale={locale} />
+          {extra.length > 12 && <GlassButton size="sm" disabled={!searchReady||deferred!==q.trim()}
+            onClick={viewAll}>{isLibrary ? copy.allIdeas : t.all} ({extra.length})</GlassButton>}
         </section>}
       </div>
     </main>

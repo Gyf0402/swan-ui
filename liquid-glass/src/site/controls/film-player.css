@@ -79,6 +79,11 @@
 .swan-film .film-tools .swan-choice { padding: 0 10px; background: #ffffff19; box-shadow: none }
 .swan-film .film-tools .swan-choice .swan-chevron { display: none }
 .swan-film .film-tools button:hover { background: #ffffff24 }
+.swan-film .film-tools [role=toolbar] button { width:28px; height:28px; min-width:28px; padding:0 }
+.swan-film .film-tools [role=toolbar] button svg { width:16px; height:16px }
+@container (max-width: 560px) {
+  .swan-film .film-screen:has(.film-pip:only-of-type) { display:none }
+}
 .film-sub {
   position: absolute;
   left: 4%;

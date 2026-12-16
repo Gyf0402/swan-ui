@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { GlassButton } from '@/components/liquid-glass'
 import { useViewport } from './preview-stage'
 import type { Site } from './site-catalog'
 import type { Locale } from '../i18n'
@@ -114,11 +115,11 @@ function Preview({ item, locale, fit = true, tile = false }: Props) {
       {problem && (!tile || !showImage) ? (
         <div className="ms-status" data-over-cover={showImage || undefined} role="status">
           {t.previewFailed}
-          {!tile && <button type="button" onClick={() => {
+          {!tile && <GlassButton size="sm" onClick={() => {
             setProblem(false)
             setIndex(0)
             retry(n => n + 1)
-          }}>{labels(locale).retry}</button>}
+          }}>{labels(locale).retry}</GlassButton>}
         </div>
       ) : !showImage && !ready && <div className="ms-status" aria-label={t.loading} aria-busy="true"><i /></div>}
     </div>

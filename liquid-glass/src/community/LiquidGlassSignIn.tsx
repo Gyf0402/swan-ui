@@ -94,6 +94,7 @@ export function LiquidGlassSignIn({ locale = "zh", product = "Vitrine", onSubmit
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [phase, setPhase] = useState<"idle" | "busy" | "done">("idle");
+  const submitting = useRef(false);
   const [error, setError] = useState<{ field: "email" | "pw" | "form"; text: string } | null>(null);
   const [squish, setSquish] = useState(0);
 
@@ -121,11 +122,21 @@ export function LiquidGlassSignIn({ locale = "zh", product = "Vitrine", onSubmit
     el.style.width = `${s.w}px`;
     el.style.transform = `translateX(${s.x}px) scale(${(1 + Math.min(0.22, v / 2600)).toFixed(3)}, ${(1 - Math.min(0.12, v / 4200)).toFixed(3)})`;
   };
+  const stopSpring = () => {
+    const s = spring.current;
+    if (s.raf) cancelAnimationFrame(s.raf);
+    s.raf = 0;
+  };
   const aim = (i: number, jump = false) => {
     const b = opts.current[i], s = spring.current;
     if (!b) return;
     s.tx = b.offsetLeft; s.tw = b.offsetWidth;
-    if (jump || reduced()) { s.x = s.tx; s.w = s.tw; s.vx = 0; paint(); return; }
+    if (jump || reduced()) {
+      stopSpring();
+      s.x = s.tx; s.w = s.tw; s.vx = 0;
+      paint();
+      return;
+    }
     if (s.raf) return;
     let last = performance.now();
     const tick = (now: number) => {
@@ -147,9 +158,14 @@ export function LiquidGlassSignIn({ locale = "zh", product = "Vitrine", onSubmit
     m();
     const ro = new ResizeObserver(m);
     ro.observe(t);
-    return () => ro.disconnect();
-  }, [phase]);
-  useEffect(() => () => { cancelAnimationFrame(spring.current.raf); spring.current.raf = 0; }, []);
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    preference.addEventListener("change", m);
+    return () => {
+      ro.disconnect();
+      preference.removeEventListener("change", m);
+      stopSpring();
+    };
+  }, [phase, motion]);
 
   const pick = (m: Mode) => {
     setMode(m);
@@ -165,18 +181,23 @@ export function LiquidGlassSignIn({ locale = "zh", product = "Vitrine", onSubmit
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError({ field: "email", text: t.invalid });
+    if (phase !== "idle" || submitting.current) return;
+    const trimmed = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return setError({ field: "email", text: t.invalid });
     if (mode === "password" && pw.length < 8) return setError({ field: "pw", text: t.short });
+    submitting.current = true;
     setError(null);
     setPhase("busy");
     try {
-      await onSubmit({ mode, email, password: mode === "password" ? pw : undefined });
+      await onSubmit({ mode, email: trimmed, password: mode === "password" ? pw : undefined });
       setPw("");
       setSquish((s) => s + 1);
       setPhase("done");
     } catch (err) {
       setPhase("idle");
       setError({ field: "form", text: err instanceof Error ? err.message : t.error });
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -252,13 +273,13 @@ export function LiquidGlassSignIn({ locale = "zh", product = "Vitrine", onSubmit
             <form className="lgs__form" onSubmit={submit} noValidate>
               <label className="lgs__field">
                 <span className="lgs__label">{t.email}</span>
-                <input className="lgs__input" type="email" autoComplete={onSubmit === demoSubmit ? "off" : "email"} inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={error?.field === "email" || undefined} aria-describedby={err("email")} placeholder="demo@example.com" />
+                <input className="lgs__input" type="email" autoComplete={onSubmit === demoSubmit ? "off" : "email"} inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={error?.field === "email" || undefined} aria-describedby={err("email")} placeholder="demo@example.com" disabled={phase === "busy"} />
               </label>
               <div className="lgs__more" data-open={mode === "password" || undefined}>
                 <div>
                   <label className="lgs__field">
                     <span className="lgs__label">{t.password}</span>
-                    <input className="lgs__input" type="password" placeholder="••••••••" autoComplete={onSubmit === demoSubmit ? "off" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={error?.field === "pw" || undefined} aria-describedby={err("pw")} tabIndex={mode === "password" ? 0 : -1} disabled={mode !== "password"} />
+                    <input className="lgs__input" type="password" placeholder="••••••••" autoComplete={onSubmit === demoSubmit ? "off" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={error?.field === "pw" || undefined} aria-describedby={err("pw")} tabIndex={mode === "password" ? 0 : -1} disabled={mode !== "password" || phase === "busy"} />
                   </label>
                 </div>
               </div>

@@ -1,4 +1,5 @@
 import { SwanSelect } from '@/site/controls/choice'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { useState, useEffect, useRef } from 'react'
 import { PageTurn } from './page-turn'
 import { Batch } from './batch'
@@ -7,7 +8,7 @@ import { imageData } from '../space/image'
 import { Icon } from '../space/controls'
 import { Action, fields } from '../space/portal'
 import { Dialog } from '../space/preview'
-import { None, Pill, ViewLink, dateTime, useDesk, type Management } from './management'
+import { DeskSearch, FormActions, None, Pill, Toggle, ViewLink, dateTime, useDesk, type Management } from './management'
 import './curation.css'
 
 type Channel={id:string;name:string;url:string;active:number;auto:number;feed:string;checked:number;lastError:string;total:number}
@@ -27,16 +28,8 @@ type Board={channels:Channel[];items:Candidate[];page:number;total:number;picks:
 type Modal={type:'candidate'}|{type:'channel';entry?:Channel}|{type:'submit';entry:Candidate}|{type:'pick';entry:Pick}
 const actions={channel:'维护设计来源',candidate:'加入候选池',submit:'整理并送审',pick:'编辑推荐语'}
 const names={new:'待筛选',submitted:'已送审',dismissed:'已忽略'}
+const candidateStates=(Object.keys(names) as (keyof typeof names)[]).map(value=>({value,label:names[value]}))
 type Tab='curate'|'picks'|'channels'
-
-function SearchBox({text,set,placeholder}:{text:string;set:(value:string)=>void;placeholder:string}){
-  const field=useRef<HTMLInputElement>(null)
-  return <div className="pm-search">
-    <Icon name="search"/>
-    <input ref={field} type="search" aria-label={placeholder} value={text} onChange={e=>set(e.target.value)} placeholder={placeholder}/>
-    {text&&<button type="button" aria-label="清除搜索" onClick={()=>{set('');field.current?.focus()}}><Icon name="close" size={13}/></button>}
-  </div>
-}
 
 export function SourceMark({channel}:{channel?:Channel}){
   return <span className="pm-logo" data-source={channel?.feed} aria-hidden>
@@ -50,22 +43,28 @@ export function Curate(props:Management&{tab:Tab}){
   const controls=useRef<HTMLDivElement>(null)
   const turn=(next:number)=>{
     jump(next)
+    controls.current?.focus({preventScroll:true})
     controls.current?.scrollIntoView({block:'start',behavior:'instant'})
   }
   const [channel,choose]=useState('')
   const [state,filter]=useState<keyof typeof names>('new')
   const [page,jump]=useState(1)
-  const [input,search]=useState('')
+  const [searchKey,resetSearch]=useState(0)
   const [q,set]=useState('')
   const [modal,open]=useState<Modal>()
   const [batch,importing]=useState(false)
   const [cover,picture]=useState('')
   const [artError,hint]=useState('')
   const [converting,reading]=useState(false)
-  useEffect(()=>{const timer=setTimeout(()=>{set(input);jump(1)},280);return ()=>clearTimeout(timer)},[input])
+  const search=(value:string)=>{set(value);jump(1)}
   const params='?'+new URLSearchParams({channel,state,page:String(page),q})
-  const {data,wait,busy,issue,clear,submit,retry}=useDesk<Board>(props,'curate',params)
-  const sources=data?.channels||[]
+  const {data,failed,wait,busy,issue,clear,submit,retry}=useDesk<Board>(props,'curate',params)
+  // A new query temporarily clears useData. Keep filters and governance mounted
+  // so arrow-key focus and the current governance view survive the request.
+  const [previous,remember]=useState(data)
+  if(data&&previous!==data)remember(data)
+  const board=failed?undefined:data??previous
+  const sources=board?.channels||[]
   const get=(id:string)=>sources.find(c=>c.id===id)
   const show=(next?:Modal)=>{clear();picture('');hint('');open(next)}
   const hide=()=>{if(!busy&&!converting)show()}
@@ -78,28 +77,36 @@ export function Curate(props:Management&{tab:Tab}){
   const synced=sources.filter(s=>s.active&&s.auto).length
   const marked=new Set(data?.picks.map(p=>p.work))
   const results=data?.results.filter(w=>!marked.has(w.id))
-  const total=data?.total||0
+  const total=board?.total||0
   const last=Math.max(1,Math.ceil(total/20))
   useEffect(()=>{if(data&&page>last)jump(last)},[page,last,data])
   return <>
-    <div className="pm-head"><div><h2>{title} <small>{tab==='curate'?total:tab==='channels'?sources.length:data?.picks.length}</small></h2>
+    <div className="pm-head"><div><h2>{title} <small>{tab==='curate'?total:tab==='channels'?sources.length:board?.picks.length}</small></h2>
       <p>{tab==='curate'?'从原站核对作品、作者和许可，再送交投稿审核。':tab==='channels'?'内置来源支持每日增量更新，自定义来源可手动添加原站链接。':'选取已上架的设计，在社区写下你的推荐理由。'}</p></div>
-      {tab==='curate'?<div className="pm-actions"><Action plain click={()=>importing(true)}>批量添加</Action>
-        <Action click={()=>show({type:'candidate'})}><Icon name="new"/> 添加候选</Action></div>:tab==='channels'?
+      {tab==='curate'?<GlassButtonGroup className="ops-toolbar bg-surface text-foreground" size="sm" tempo="quick" aria-label="添加到候选池" disabled={busy}>
+        <GlassButtonGroupItem onClick={()=>importing(true)}>批量添加</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem className="pm-confirm" onClick={()=>show({type:'candidate'})}><Icon name="new"/>添加候选</GlassButtonGroupItem>
+      </GlassButtonGroup>:tab==='channels'?
         <Action click={()=>show({type:'channel'})}><Icon name="new"/> 添加来源</Action>:<ViewLink href="/community?tab=picks">查看精选页</ViewLink>}
     </div>
     {!modal&&issue}
     {batch&&<Batch ops={props} close={()=>importing(false)} done={()=>{
-      importing(false);choose('');search('');set('');filter('new');jump(1);props.changed();retry()
+      importing(false);choose('');search('');resetSearch(key=>key+1);filter('new');props.changed();retry()
     }}/>}
     {tab==='curate'&&<>
-      <div className="pm-source-list">{sources.slice(0,3).map(c=><button key={c.id} aria-pressed={channel===c.id} onClick={()=>{choose(channel===c.id?'':c.id);jump(1)}}><SourceMark channel={c}/>
-        <span><b>{c.name}</b><small>{!c.active?'已暂停':c.auto?'每日收录':'手动更新'}</small></span><strong>{c.total}</strong></button>)}</div>
-      <div className="pm-toolbar" ref={controls}>
-        <div className="pm-segments">{(Object.keys(names) as (keyof typeof names)[]).map(x=><button key={x} aria-pressed={x===state} onClick={()=>{filter(x);jump(1)}}>{names[x]}</button>)}</div>
+      {!!sources.length&&<GlassButtonGroup className="pm-source-list bg-surface text-foreground rounded-[18px]" size="sm" tempo="quick" aria-label="快捷筛选设计来源">
+        {sources.slice(0,3).map(c=><GlassButtonGroupItem key={c.id} aria-pressed={channel===c.id} onClick={()=>{choose(channel===c.id?'':c.id);jump(1)}}>
+          <SourceMark channel={c}/>
+          <span><b>{c.name}</b><small>{!c.active?'已暂停':c.auto?'每日收录':'手动更新'}</small></span>
+          <strong>{c.total}</strong>
+        </GlassButtonGroupItem>)}
+      </GlassButtonGroup>}
+      <div className="pm-toolbar" ref={controls} role="group" aria-label="候选池筛选" tabIndex={-1}>
+        <GlassTabs className="pm-filter" size="sm" aria-label="候选状态" value={state} options={candidateStates} onValueChange={value=>{filter(value);jump(1)}}/>
         <SwanSelect aria-label="按来源筛选" value={channel} onValueChange={value=>{choose(value);jump(1)}}><option value="">全部来源</option>
           {sources.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</SwanSelect>
-        <SearchBox text={input} set={search} placeholder="搜索标题或原站链接"/>
+        <DeskSearch key={searchKey} search={search} label="搜索标题或原站链接"/>
       </div>
       {!data?wait:!data.items.length?<None>这个筛选下没有候选</None>:<div className="pm-panel pm-list">
         <table aria-label="候选池">
@@ -129,17 +136,16 @@ export function Curate(props:Management&{tab:Tab}){
           <button onClick={()=>show({type:'channel',entry:item})}>设置</button></div>
       </section>)}</div>
       <p className="pm-caption">同步只读公开目录标题和链接，跳过已存在的链接。不会下载源码，也不会直接公开候选。</p></>)}
-    {tab==='picks'&&data&&<GovernanceDesk data={data} busy={busy} issue={issue}
-      submit={(body,label,done)=>submit(body,label,done)}/>}
+    {tab==='picks'&&board&&<GovernanceDesk data={board} busy={busy||!data} issue={issue} submit={submit}/>}
     {tab==='picks'&&<div className="pm-split">
-      <div className="pm-panel"><h3>已精选 · {data?.picks.length||0} / 36</h3>
-        {data?data.picks.map((p,i)=><section key={p.work}>
+      <div className="pm-panel"><h3>已精选 · {board?.picks.length||0} / 36</h3>
+        {board?board.picks.map((p,i)=><section key={p.work}>
           <span className="pm-index">{String(i+1).padStart(2,'0')}</span>
           <div><b>{p.title}</b><p>{p.online?p.note||'尚未填写推荐语':'资源已隐藏'}</p></div>
-          <div className="pm-actions"><button className="pm-link" disabled={!p.online} onClick={()=>show({type:'pick',entry:p})}>编辑</button><button disabled={busy} onClick={()=>void submit({action:'unpick',id:p.work},'已从精选移除')}>移除</button></div></section>):wait}
-        {data&&!data.picks.length&&<None>挑选第一件作品</None>}</div>
+          <div className="pm-actions"><button className="pm-link" disabled={!p.online||busy||!data} onClick={()=>show({type:'pick',entry:p})}>编辑</button><button disabled={busy||!data} onClick={()=>void submit({action:'unpick',id:p.work},'已从精选移除')}>移除</button></div></section>):wait}
+        {board&&!board.picks.length&&<None>挑选第一件作品</None>}</div>
       <div className="pm-panel"><h3>寻找作品</h3>
-        <SearchBox text={input} set={search} placeholder="标题、作者或资源编号"/>
+        <DeskSearch search={search} label="标题、作者或资源编号"/>
         {results?.map(w=><section key={w.id}><div><ViewLink href={w.path}>{w.title}</ViewLink><p>{w.author||w.source}</p></div>
           <button className="pm-link" onClick={()=>show({type:'pick',entry:{work:w.id,title:w.title,online:true,note:''}})}>加入精选</button></section>)}
         {!data?wait:!results?.length&&<None>试试其他关键词</None>}</div>
@@ -180,8 +186,7 @@ export function Curate(props:Management&{tab:Tab}){
           <CategorySelect initial="other"/>
           <label>选题备注<textarea maxLength={400} name="note"/></label>
         </>}
-        {issue}<footer><Action plain disabled={busy||converting} click={hide}>取消</Action>
-          <Action disabled={busy||converting||!!(item&&!cover)}>{item?'送审':'保存'}</Action></footer>
+        {issue}<FormActions busy={busy||converting} cancel={hide} disabled={!!(item&&!cover)} confirm={item?'送审':'保存'}/>
       </form>
     </Dialog>}
   </>
@@ -190,8 +195,8 @@ function CategorySelect({initial}:{initial:Category}){
   return <label>分类<SwanSelect name="category" defaultValue={initial}>{Object.entries(categories).map(([id,v])=><option key={id} value={id}>{v.zh}</option>)}</SwanSelect></label>
 }
 function ToggleFields({source}:{source?:Channel}){
-  return <><label className="sp-consent"><input type="checkbox" defaultChecked={!!(source?.active??1)} name="active"/>启用来源</label>
-    {!!source?.feed&&<label className="sp-consent"><input type="checkbox" defaultChecked={!!source.auto} name="auto"/>每天同步公开目录</label>}</>
+  return <><Toggle name="active" label="启用来源" checked={!!(source?.active??1)}/>
+    {!!source?.feed&&<Toggle name="auto" label="每天同步公开目录" checked={!!source.auto}/>}</>
 }
 
 type GovTab='comments'|'collections'|'challenges'
@@ -224,15 +229,12 @@ function GovernanceDesk({data,busy,issue,submit}:GovProps){
       <div>挑战投稿待审<strong>{pendingEntries}</strong></div>
       <div>正在征集<strong>{openChallenges}</strong></div>
     </div>
-    <div className="gov-tabs" role="tablist" aria-label="社区治理分类">
-      <button role="tab" aria-selected={tab==='comments'} onClick={()=>setTab('comments')} className={tab==='comments'?'active':''}>
-        <Icon name="feedback" size={16}/>评论与举报{reportCount>0&&<small>{reportCount}</small>}</button>
-      <button role="tab" aria-selected={tab==='collections'} onClick={()=>setTab('collections')} className={tab==='collections'?'active':''}>
-        <Icon name="albums" size={16}/>公开合集{pendingCollections>0&&<small>{pendingCollections}</small>}</button>
-      <button role="tab" aria-selected={tab==='challenges'} onClick={()=>setTab('challenges')} className={tab==='challenges'?'active':''}>
-        <Icon name="star" size={16}/>设计挑战{pendingEntries>0&&<small>{pendingEntries}</small>}</button>
-    </div>
-    {tab==='comments'&&<div role="tabpanel" className="gov-content">
+    <GlassTabs<GovTab> className="gov-tabs" aria-label="社区治理分类" value={tab} onValueChange={setTab} options={[
+      {value:'comments',icon:<Icon name="feedback"/>,label:<>评论与举报{reportCount>0&&<small>{reportCount}</small>}</>},
+      {value:'collections',icon:<Icon name="albums"/>,label:<>公开合集{pendingCollections>0&&<small>{pendingCollections}</small>}</>},
+      {value:'challenges',icon:<Icon name="star"/>,label:<>设计挑战{pendingEntries>0&&<small>{pendingEntries}</small>}</>},
+    ]}/>
+    {tab==='comments'&&<div role="region" aria-label="评论与举报" className="gov-content">
       <div className="pm-panel gov-panel">
         <div className="gov-panel-head"><div><h3>评论举报</h3><p>核实后隐藏评论，或驳回不成立的举报。</p></div><Pill tone={data.commentReports.length?'warn':'quiet'}>{data.commentReports.length} 条待处理</Pill></div>
         {!data.commentReports.length?<None>没有待处理的评论举报</None>:data.commentReports.map(row=><article className="gov-report" key={row.id}>
@@ -273,7 +275,7 @@ function GovernanceDesk({data,busy,issue,submit}:GovProps){
         </article>)}
       </div>
     </div>}
-    {tab==='collections'&&<div role="tabpanel" className="pm-panel gov-panel">
+    {tab==='collections'&&<div role="region" aria-label="公开合集" className="pm-panel gov-panel">
       <div className="gov-panel-head"><div><h3>公开作品集与主题合集</h3><p>个人作品集可直接公开，主题合集需审核。隐藏、下架的作品不会出现在公开页面。</p></div><Pill tone={pendingCollections?'warn':'quiet'}>{pendingCollections} 个待审</Pill></div>
       {!data.collections.length?<None>还没有公开合集</None>:data.collections.map(row=><article className="gov-entry" key={row.id}>
         <div className="gov-entry-main"><div><Pill tone={row.kind==='topic'?'open':'quiet'}>{row.kind==='topic'?'主题合集':'个人作品集'}</Pill><h4>{row.title}</h4>
@@ -287,10 +289,11 @@ function GovernanceDesk({data,busy,issue,submit}:GovProps){
         </div>
       </article>)}
     </div>}
-    {tab==='challenges'&&<div role="tabpanel" className="gov-content">
+    {tab==='challenges'&&<div role="region" aria-label="设计挑战" className="gov-content">
       <div className="pm-panel gov-panel">
         <div className="gov-panel-head"><div><h3>征集与每周挑战</h3><p>设定主题和截止时间，投稿仅能在开放期提交，截止后进入评审与公布。</p></div>
-          <button className="gov-create" disabled={busy} onClick={()=>setEditing('new')}><Icon name="new" size={15}/>新建挑战</button></div>
+          <GlassButton className="uc-primary gov-create" material="tinted" tempo="quick" size="sm" disabled={busy}
+            icon={<Icon name="new" size={15}/>} iconPosition="start" onClick={()=>setEditing('new')}>新建挑战</GlassButton></div>
         {!data.challenges.length?<None>还没有设计挑战</None>:data.challenges.map(row=><article className="gov-entry" key={row.id}>
           <div className="gov-entry-main"><div><div className="gov-inline"><Pill tone={row.state==='open'?'ok':row.state==='review'?'open':'quiet'}>{challengeStates[row.state]}</Pill>{!!row.featured&&<Pill tone="warn">首页推荐</Pill>}</div>
             <h4>{row.title}</h4><p>{row.brief||'未填写征集说明'}</p>
@@ -324,8 +327,7 @@ function GovernanceDesk({data,busy,issue,submit}:GovProps){
       }}>
         {ask.detail&&<blockquote className="gov-modal-quote"><bdi>{ask.detail}</bdi></blockquote>}
         <label>{ask.reason?'处理说明（退回与下架时必填）':'处理说明（选填）'}<textarea name="reason" rows={3} required={ask.reason} maxLength={300} placeholder="写清依据，方便后续复核与通知作者"/></label>
-        {issue}<footer><Action plain disabled={busy} click={()=>setAsk(null)}>取消</Action>
-          <Action disabled={busy}>{ask.confirm}</Action></footer>
+        {issue}<FormActions busy={busy} cancel={()=>setAsk(null)} confirm={ask.confirm}/>
       </form>
     </Dialog>}
     {editing&&<Dialog wide title={editing==='new'?'新建设计挑战':'编辑设计挑战'} onClose={()=>{if(!busy)setEditing(null)}}>
@@ -353,7 +355,7 @@ function ChallengeForm({initial,issue,busy,save,done}:{initial?:ChallengeRow;iss
       <label>开始时间<input name="starts" type="datetime-local" required defaultValue={localInput(initial?.starts||now+3600000)}/></label>
       <label>截止时间<input name="ends" type="datetime-local" required defaultValue={localInput(initial?.ends||now+7*86400000)}/></label></div>
     <label>规则与许可说明<textarea name="rules" rows={3} maxLength={900} defaultValue={initial?.rules} placeholder="投稿需为本人公开作品，并说明二创署名、许可范围等要求"/></label>
-    <label className="sp-consent"><input name="featured" type="checkbox" defaultChecked={!!initial?.featured}/>在社区挑战榜优先展示</label>
-    {issue}<footer><Action plain disabled={busy} click={done}>取消</Action><Action disabled={busy}>{initial?'保存修改':'保存草稿'}</Action></footer>
+    <Toggle name="featured" label="在社区挑战榜优先展示" checked={!!initial?.featured}/>
+    {issue}<FormActions busy={busy} cancel={done} confirm={initial?'保存修改':'保存草稿'}/>
   </form>
 }

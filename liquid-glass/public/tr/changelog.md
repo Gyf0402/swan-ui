@@ -8,6 +8,7 @@ Tarihe göre Swan UI geliştirme notları ve Liquid Glass UI sürüm geçmişi.
 
 **İyileştirildi**
 
+- İlgili işlemler artık ortak Liquid Glass denetimlerini kullanıyor. Tema daha çabuk değişiyor. Cam kartlar, canlı örneği açana kadar temaya uygun önizleme görselleri gösteriyor.
 - Sonuçları teknoloji, hareket ve lisansa göre filtreleyin. Kart yoğunluğunu ve ilgili çalışmaların sırasını değiştirin ya da gizlediklerinizi geri getirin.
 - Proje panoları, yapay zekâ stüdyosu ve düzenleyici artık kaynak listelerini önizlemelerle birlikte gösterir. Hesap, topluluk koleksiyonları ve yönetim ekranlarında gezinme ve işlemler yenilendi.
 - Düzenleyiciyi tam ekran açın. Profil ve kapak resimlerini yükleyip kırpın, geri bildirimleri takip edin ve satışları, kesintileri ve deneme ödemelerini ayrı ayrı görün.

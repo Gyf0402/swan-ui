@@ -1,17 +1,18 @@
 import { SwanSelect } from '@/site/controls/choice'
-import { useEffect, useState } from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { localizedPath, type Locale } from '../i18n'
 import { copyFor } from './lex'
 import { words } from './words'
 import { api, useData, notifyPublication } from './model'
 import { Dialog } from './preview'
 import { Icon } from './controls'
-import { Action, Row, State, fields, useTask, shortDate, type Area, type Policy } from './portal'
-import { BackupKey, recoveryWords, SecurityButton, type Backup } from './recovery'
+import { Action, DialogActions, PortalInput, Row, State, fields, useTask, shortDate, type Area, type Policy } from './portal'
+import { BackupKey, recoveryWords, type Backup } from './recovery'
 import './legal.css'
 
 type Closure={graceHours:number;owner:boolean;canClose:boolean;blockers:{orders:number;payouts:number;reviews:number;cases:number;reports:number;balance:number;earnings:number;debt:number}}
-type PendingClose={dueAt:number;graceHours:number;cancelToken:string;name?:string}
+type PendingClose={dueAt:number;graceHours:number;cancelToken:string;name?:string;account?:string}
 type Security={address:string;verified:number|null;policy:Policy;sessions:number;recovery:Backup;closure?:Closure;demoResetCode?:string}
 type CodeResult={demoCode?:string;already?:boolean}
 type CloseResult={ok:boolean;signedOut?:boolean;pending?:PendingClose}
@@ -59,6 +60,13 @@ const readPending=():PendingClose|undefined=>{
 }
 const savePending=(value:PendingClose|undefined)=>{try{if(value)sessionStorage.setItem(PENDING_KEY,JSON.stringify(value));else sessionStorage.removeItem(PENDING_KEY)}catch{/* Keep the token in component state. */}}
 
+function RecoverChoices({label,children}:{label:string;children:ReactNode}){
+  return <div className="swan-recover-choices" role="group" aria-label={label}>{children}</div>
+}
+function RecoverBack({disabled,onClick,children}:{disabled?:boolean;onClick:()=>void;children:ReactNode}){
+  return <button type="button" className="swan-recover-back" disabled={disabled} onClick={onClick}>{children}</button>
+}
+
 export function Recover({locale,back}:{locale:Locale;back:()=>void}){
   const t=copyFor(locale),w=words(locale),c=recoveryWords(locale)
   const x=safetyCopy[locale] as SafetyText
@@ -74,7 +82,21 @@ export function Recover({locale,back}:{locale:Locale;back:()=>void}){
   const [cancelMail,openCancel]=useState(false)
   const [cancelSent,sendCancel]=useState<CodeResult>()
   const [cancelAddress,changeCancelEmail]=useState('')
+  const firstField=useRef<HTMLInputElement>(null)
   useEffect(()=>{setPending(readPending())},[])
+  useEffect(()=>{
+    if(done||!data)return
+    const field=firstField.current
+    if(!field)return
+    field.focus({preventScroll:true})
+    const box=field.closest?.('.swan-sign-in-body')
+    const target=field.closest?.('[data-glass-host]')??field
+    if(box&&typeof box.getBoundingClientRect==='function'&&typeof target.getBoundingClientRect==='function'){
+      const r=target.getBoundingClientRect(),b=box.getBoundingClientRect(),pad=12
+      if(r.top<b.top+pad)box.scrollTop-=(b.top+pad-r.top)
+      else if(r.bottom>b.bottom-pad)box.scrollTop+=(r.bottom-(b.bottom-pad))
+    }
+  },[offline,cancelMail,done,data,sent])
   function change(useOffline:boolean){
     clear();set(undefined);error(false);switchTo(useOffline)
   }
@@ -95,18 +117,19 @@ export function Recover({locale,back}:{locale:Locale;back:()=>void}){
     })
   }}>
     <p className="sp-direct">{x.mailUndoNote}</p>
-    <label>{x.name}<input name="name" type="text" defaultValue={pending?.name||''} autoComplete="username" required disabled={busy} maxLength={32}/></label>
-    <label>{x.email}<input value={cancelAddress} required disabled={busy} type="email" autoComplete="email" maxLength={254} onChange={event=>{changeCancelEmail(event.target.value);if(!cancelSent)sendCancel(undefined)}}/></label>
+    <label>{x.name}<PortalInput ref={firstField} size="lg" name="name" type="text" defaultValue={pending?.name||''} autoComplete="username" required disabled={busy} maxLength={32}/></label>
+    <label>{x.email}<PortalInput size="lg" value={cancelAddress} required disabled={busy} type="email" autoComplete="email" maxLength={254} onChange={event=>{changeCancelEmail(event.target.value);if(!cancelSent)sendCancel(undefined)}}/></label>
     {cancelSent&&<>
       <p role="status">{cancelSent.demoCode?t.testing+' · '+cancelSent.demoCode:t.mailSent}</p>
-      <label>{t.code}<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>
+      <label>{t.code}<PortalInput size="lg" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>
     </>}
     {message}
     <Action disabled={busy}>{cancelSent?x.doCancel:x.sendCancelCode}</Action>
-    <div className="sp-options">
-      <button type="button" disabled={busy} className="sp-link" onClick={()=>{clear();sendCancel(undefined);openCancel(false)}}>{x.backToReset}</button>
-      <button type="button" disabled={busy} className="sp-link" onClick={back}>{w.back}</button>
-    </div>
+    <RecoverChoices label={x.cancelIntro}>
+      <GlassButton size="lg" material="tinted" tempo="quick" disabled={busy} className="w-full bg-surface text-foreground"
+        onClick={()=>{clear();sendCancel(undefined);openCancel(false)}}>{x.backToReset}</GlassButton>
+      <RecoverBack disabled={busy} onClick={back}>{w.back}</RecoverBack>
+    </RecoverChoices>
   </form>
   if(!done&&offline)return <form key="offline" className="sp-form sp-recover" onSubmit={event=>{
     const {name,code,password,again}=fields(event)
@@ -115,16 +138,17 @@ export function Recover({locale,back}:{locale:Locale;back:()=>void}){
     void run(async()=>{await api('/api/reset',{action:'recover',name,code,password});finish(true)})
   }}>
     <p className="sp-direct">{c.approval} {data?.contact}</p>
-    <label>{c.name}<input name="name" type="text" autoComplete="username" required maxLength={32}/></label>
-    <label>{c.key}<input name="code" type="password" autoComplete="off" minLength={24} maxLength={72} spellCheck={false} required/></label>
-    <label>{t.next}<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>
-    <label>{c.repeat}<input name="again" type="password" autoComplete="new-password" minLength={8} maxLength={128} required aria-invalid={mismatch||undefined} onInput={()=>error(false)}/></label>
+    <label>{c.name}<PortalInput ref={firstField} size="lg" name="name" type="text" autoComplete="username" required maxLength={32}/></label>
+    <label>{c.key}<PortalInput size="lg" name="code" type="password" autoComplete="off" minLength={24} maxLength={72} spellCheck={false} required/></label>
+    <label>{t.next}<PortalInput size="lg" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>
+    <label>{c.repeat}<PortalInput size="lg" name="again" type="password" autoComplete="new-password" minLength={8} maxLength={128} required aria-invalid={mismatch||undefined} onInput={()=>error(false)}/></label>
     {mismatch?<p role="alert" className="sp-bad">{c.mismatch}</p>:message}
     <Action disabled={busy}>{t.reset}</Action>
-    <div className="sp-options">
-      {data?.email&&<button type="button" disabled={busy} className="sp-link" onClick={()=>change(false)}>{c.mail}</button>}
-      <button type="button" disabled={busy} className="sp-link" onClick={back}>{w.back}</button>
-    </div>
+    {data?.email?<RecoverChoices label={t.reset}>
+      <GlassButton size="lg" material="tinted" tempo="quick" disabled={busy} className="w-full bg-surface text-foreground"
+        onClick={()=>change(false)}>{c.mail}</GlassButton>
+      <RecoverBack disabled={busy} onClick={back}>{w.back}</RecoverBack>
+    </RecoverChoices>:<RecoverBack disabled={busy} onClick={back}>{w.back}</RecoverBack>}
   </form>
   return <form className="sp-form sp-recover" onSubmit={event=>{
     const values=fields(event)
@@ -135,25 +159,32 @@ export function Recover({locale,back}:{locale:Locale;back:()=>void}){
   }}>
     {pending&&!done&&<div className="sp-closure"><strong>{x.scheduled}</strong>
       <p>{x.scheduledNote} · {formatMoment(pending.dueAt,locale)}</p>
-      <div className="sp-closure-actions">
-        <button type="button" disabled={busy} className="sp-link" onClick={undoWithToken}>{x.undoNow}</button>
-        {data?.email&&<button type="button" disabled={busy} className="sp-link" onClick={()=>{clear();sendCancel(undefined);openCancel(true)}}>{x.mailUndo}</button>}
-      </div>
+      {data?.email?<GlassButtonGroup orientation="vertical" aria-label={x.cancelIntro} disabled={busy} className="sp-group bg-surface text-foreground">
+        <GlassButtonGroupItem onClick={undoWithToken}>{x.undoNow}</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem onClick={()=>{clear();sendCancel(undefined);openCancel(true)}}>{x.mailUndo}</GlassButtonGroupItem>
+      </GlassButtonGroup>:<Action plain disabled={busy} click={undoWithToken}>{x.undoNow}</Action>}
     </div>}
     {done?<p role="status">{restored?x.restored:t.saved+' · '+w.login}</p>:data&&!data.email?<p>{t.off}</p>:<>
-      <label>{t.address}<input value={address} required disabled={busy} type="email" autoComplete="email" maxLength={254} onChange={e=>{email(e.target.value);if(!sent?.already)set(undefined)}}/></label>
+      <label>{t.address}<PortalInput ref={firstField} size="lg" value={address} required disabled={busy} type="email" autoComplete="email" maxLength={254} onChange={e=>{email(e.target.value);if(!sent?.already)set(undefined)}}/></label>
       {sent&&<>
         {!sent.already&&<p role="status">{sent.demoCode?t.testing+' · '+sent.demoCode:t.mailSent}</p>}
-        <label>{t.code}<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>
-        <label>{t.next}<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>
+        <label>{t.code}<PortalInput size="lg" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>
+        <label>{t.next}<PortalInput size="lg" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>
       </>}{message}
       <Action disabled={busy}>{sent?t.reset:t.getCode}</Action>
-      <button className="sp-link" type="button" disabled={busy} onClick={()=>{clear();set(sent?undefined:{already:true})}}>{sent?t.getCode:c.received}</button>
     </>}
-    <div className="sp-options">
-      {!done&&<button type="button" disabled={busy} className="sp-link" onClick={()=>change(true)}>{c.offline}</button>}
-      <button type="button" disabled={busy} className="sp-link" onClick={back}>{w.back}</button>
-    </div>
+    {done?<RecoverBack disabled={busy} onClick={back}>{w.back}</RecoverBack>:
+      <RecoverChoices label={t.reset}>
+        <div className="swan-recover-row">
+          {(!data||data.email)&&
+            <GlassButton size="lg" material="tinted" tempo="quick" disabled={busy} className="w-full bg-surface text-foreground"
+              onClick={()=>{clear();set(sent?undefined:{already:true})}}>{sent?t.getCode:c.received}</GlassButton>}
+          <GlassButton size="lg" material="tinted" tempo="quick" disabled={busy} className="w-full bg-surface text-foreground"
+            onClick={()=>change(true)}>{c.offline}</GlassButton>
+        </div>
+        <RecoverBack disabled={busy} onClick={back}>{w.back}</RecoverBack>
+      </RecoverChoices>}
   </form>
 }
 
@@ -167,10 +198,11 @@ export function AccountSafety({locale,desk,refresh}:Area){
   const {run,busy,message,clear}=useTask(locale)
   const [sent,show]=useState<CodeResult>()
   const [address,setEmail]=useState('')
-  const [scheduled,setScheduled]=useState<PendingClose>()
-  const [restored,markRestored]=useState(false)
+  const [pending,setScheduled]=useState<PendingClose>()
+  const [restoredFor,markRestored]=useState<string>()
   const [copied,markCopied]=useState(false)
-  useEffect(()=>{setScheduled(readPending())},[])
+  const scheduled=mode==='close'&&pending?.account===desk.user.id?pending:undefined
+  const restored=mode==='close'&&restoredFor===desk.user.id
   useEffect(()=>{
     if(!data?.policy.demo||!data.verified||mode||desk.user.role==='owner')return
     const reload=()=>{if(document.visibilityState==='visible')tick(n=>n+1)}
@@ -179,7 +211,12 @@ export function AccountSafety({locale,desk,refresh}:Area){
     return ()=>{window.clearInterval(timer);window.removeEventListener('focus',reload)}
   },[data?.policy.demo,data?.verified,mode,desk.user.role])
   if(!data)return <State locale={locale} {...status}/>
-  const pick=(next?:Mode)=>{open(next);clear();show(undefined);setEmail('');markCopied(false);markRestored(false)}
+  function pick(next?:Mode){
+    // Unscoped records from older versions are still usable by signed-out Recover.
+    const record=next==='close'?readPending():undefined
+    setScheduled(record?.account===desk.user.id?record:undefined)
+    open(next);clear();show(undefined);setEmail('');markCopied(false);markRestored(undefined)
+  }
   const codeMode=mode==='email'||(mode==='close'&&data.address)
   const closeState=data.closure?.blockers
   const blockers=closeState?[
@@ -199,7 +236,7 @@ export function AccountSafety({locale,desk,refresh}:Area){
     if(!scheduled||busy)return
     void run(async()=>{
       await api('/api/reset',{action:'cancelClose',token:scheduled.cancelToken})
-      savePending(undefined);setScheduled(undefined);markRestored(true)
+      savePending(undefined);setScheduled(undefined);markRestored(desk.user.id)
     },x.restored)
   }
   function copyToken(){
@@ -213,7 +250,7 @@ export function AccountSafety({locale,desk,refresh}:Area){
         <Row title={t.change} info={t.forgot+' '+t.email}>{controls('change')}</Row>
         <Row title={t.privacy} info={data.policy.operator||'Swan UI'}><a className="sp-link" href={localizedPath('/privacy',locale)}>{t.legal}<Icon name="forward" size={14}/></a></Row>
         <Row title={t.export} info="JSON">{controls('export')}</Row>
-        {desk.user.role!=='owner'&&<Row title={t.close} info={scheduled?x.scheduled:cannotClose?x.blockedRow:x.readyRow}>{controls('close')}</Row>}
+      {desk.user.role!=='owner'&&<Row title={t.close} info={cannotClose?x.blockedRow:x.readyRow}>{controls('close')}</Row>}
       </div>
       {desk.user.role!=='owner'&&data.recovery&&<BackupKey locale={locale} account={desk.user.id}
         detail={data.recovery} reload={status.retry} inbox={data.demoResetCode}/>}
@@ -221,18 +258,18 @@ export function AccountSafety({locale,desk,refresh}:Area){
     {mode&&<Dialog title={restored?x.cancelIntro:scheduled?x.scheduled:t[mode]} onClose={dialogClose}>
       {restored?<div className="sp-closure sp-pending" role="status">
         <strong>{x.restored}</strong>
-        <div className="sp-closure-actions">
-          <button type="button" className="sp-link" onClick={returnLogin}>{x.returnLogin}</button>
-        </div>
+        <GlassButton size="sm" onClick={returnLogin}>{x.returnLogin}</GlassButton>
       </div>:scheduled?<div className="sp-closure sp-pending">
         <strong>{x.scheduledNote}</strong>
         <p>{formatMoment(scheduled.dueAt,locale)} · {scheduled.graceHours} h</p>
         <label>{x.token}<code className="sp-token">{scheduled.cancelToken}</code></label>
-        <div className="sp-closure-actions">
-          <button type="button" className="sp-link" onClick={copyToken}>{copied?x.copied:copyTokenLabel[locale]}</button>
-          <button type="button" disabled={busy} className="sp-link" onClick={undoClose}>{x.undoNow}</button>
-          <button type="button" className="sp-link" onClick={returnLogin}>{x.returnLogin}</button>
-        </div>
+        <GlassButtonGroup orientation="vertical" aria-label={x.scheduled} tempo="quick" className="sp-closure-actions sp-group bg-surface text-foreground">
+          <GlassButtonGroupItem onClick={copyToken}>{copied?x.copied:copyTokenLabel[locale]}</GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem disabled={busy} onClick={undoClose}>{x.undoNow}</GlassButtonGroupItem>
+          <GlassButtonGroupSeparator/>
+          <GlassButtonGroupItem onClick={returnLogin}>{x.returnLogin}</GlassButtonGroupItem>
+        </GlassButtonGroup>
         {message}
       </div>:<form className="sp-form sp-account-form" onSubmit={event=>{
         const values=fields(event)
@@ -250,7 +287,7 @@ export function AccountSafety({locale,desk,refresh}:Area){
             const result=await api<CloseResult>('/api/account',{...values,address,understood:values.understood==='on',action:mode==='email'?'bind':mode==='change'?'password':'close'},desk.user.id)
             if(mode==='close'){
               if(result.pending){
-                const pending={...result.pending,name:desk.user.name}
+                const pending={...result.pending,name:desk.user.name,account:desk.user.id}
                 savePending(pending);setScheduled(pending)
               }
               return
@@ -273,17 +310,17 @@ export function AccountSafety({locale,desk,refresh}:Area){
           <p>{x.cooling}</p>
           <p>{x.coolingBound}</p>
         </div>)}
-        {mode==='email'&&<label>{t.address}<input required type="email" autoComplete="email" value={address} onChange={e=>{setEmail(e.target.value);show(undefined)}}/></label>}
-        {!blocked&&<label>{t.current}<input required type="password" name="password" autoComplete="current-password" maxLength={128}/></label>}
-        {mode==='change'&&<label>{t.next}<input required type="password" name="next" autoComplete="new-password" minLength={8} maxLength={128}/></label>}
+        {mode==='email'&&<label>{t.address}<PortalInput required type="email" autoComplete="email" value={address} onChange={e=>{setEmail(e.target.value);show(undefined)}}/></label>}
+        {!blocked&&<label>{t.current}<PortalInput required type="password" name="password" autoComplete="current-password" maxLength={128}/></label>}
+        {mode==='change'&&<label>{t.next}<PortalInput required type="password" name="next" autoComplete="new-password" minLength={8} maxLength={128}/></label>}
         {!blocked&&sent&&<><p role="status">{sent.demoCode?t.testing+' · '+sent.demoCode:t.mailSent}</p>
-          <label>{t.code}<input name="code" autoComplete="one-time-code" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" required/></label></>}
+          <label>{t.code}<PortalInput name="code" autoComplete="one-time-code" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" required/></label></>}
         {!blocked&&mode==='close'&&(!codeMode||sent)&&<>
-          <label>{t.confirm} · {desk.user.name}<input name="confirm" required autoComplete="off"/></label>
+          <label>{t.confirm} · {desk.user.name}<PortalInput name="confirm" required autoComplete="off"/></label>
           <label className="sp-consent"><input type="checkbox" name="understood" required/>{t.danger}</label></>}
         {message}
-        <footer><SecurityButton disabled={busy} click={()=>pick()}>{blocked?w.back:w.cancel}</SecurityButton>
-          {!blocked&&<SecurityButton primary disabled={busy}>{codeMode&&!sent?t.getCode:t[mode]}</SecurityButton>}</footer>
+        <footer><DialogActions label={t[mode]} disabled={busy} secondary={blocked?w.back:w.cancel} onSecondary={()=>pick()}
+          primary={blocked?undefined:codeMode&&!sent?t.getCode:t[mode]} danger={mode==='close'&&(!codeMode||!!sent)}/></footer>
       </form>}
     </Dialog>}
   </>
@@ -311,14 +348,14 @@ export function Disputes({locale,desk,workId,privacyCase}:Area&{workId?:string;p
       const body=fields(event)
       update({...body,kind,action:'submit',confirm:body.confirm==='on'},()=>form.reset())
     }}>
-      <div className="uc-kinds sn-segments" role="group" aria-label={t.rights}>{(['copyright','appeal','privacy'] as const).map(k=><button key={k} type="button"
-        aria-pressed={kind===k} onClick={()=>choose(k)}>{k==='privacy'?t.privacyCase:t[k]}</button>)}</div>
+      <GlassTabs className="sp-request-kind" aria-label={t.rights} value={kind} onValueChange={choose}
+        options={(['copyright','appeal','privacy'] as const).map(value=>({value,label:value==='privacy'?t.privacyCase:t[value]}))}/>
       <a className="sp-link" target="_blank" rel="noopener" href={localizedPath(kind==='privacy'?'/privacy':'/copyright',locale)}>{t.legal}<Icon name="out" size={14}/></a>
-      <label>{t.subject}<input name="subject" maxLength={145} required/></label>
+      <label>{t.subject}<PortalInput name="subject" maxLength={145} required/></label>
       {kind==='appeal'&&<label>{t.target}<SwanSelect name="work" required defaultValue=""><option value="">{hidden.length?t.target:w.empty}</option>
         {hidden.map(a=><option value={a.id} key={a.id}>{a.title}</option>)}</SwanSelect></label>}
-      {kind==='copyright'&&<label>{t.target}<input name="work" key={workId} defaultValue={workId} placeholder="sw-… / ID" maxLength={130}/></label>}
-      {kind!=='privacy'&&<label>{t.proof}<input name="evidence" type="url" required={kind==='copyright'} maxLength={650} placeholder="https://"/></label>}
+      {kind==='copyright'&&<label>{t.target}<PortalInput name="work" key={workId} defaultValue={workId} placeholder="sw-… / ID" maxLength={130}/></label>}
+      {kind!=='privacy'&&<label>{t.proof}<PortalInput name="evidence" type="url" required={kind==='copyright'} maxLength={650} placeholder="https://"/></label>}
       <label>{t.note}<textarea name="detail" rows={5} maxLength={1700} required/></label>
       <label className="sp-consent"><input name="confirm" type="checkbox" required/>{t.attest}</label>
       {message}<div className="sp-submit"><Action disabled={busy}>{t.send}</Action></div>

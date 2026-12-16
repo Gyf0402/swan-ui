@@ -40,13 +40,15 @@
 .cpg-form { gap: 18px }
 .cpg-form label:not(.sn-button),
 .cpg-link-row label { gap: 6px; font-weight: 520 }
-.cpg-fields > .sn-button { justify-self: start }
+.cpg-fields > button { justify-self: start }
 .cpg-editor .sn-field { width: 100%; font-weight: 420 }
+.cpg-editor .sp-field { min-width: 0; border: 1px solid var(--border-strong); background: var(--surface); color: var(--foreground) }
+.cpg-editor .sp-field:focus-within { outline: 2px solid var(--ring); outline-offset: 2px }
 .cpg-editor textarea { resize: vertical; max-height: 280px }
 .cpg-pair { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 .cpg-editor :is(.cpg-form, .cpg-head) h3 { font-size: 18px; font-weight: 630; letter-spacing: -.025em }
 .cpg-form > header p,
-.cpg-editor :is(.cpg-help, .cpg-empty-line, .cpg-switch-copy small, .cpg-limit),
+.cpg-editor :is(.cpg-help, .cpg-empty-line, .cpg-switch label span + span, .cpg-limit),
 .cpf-root :is(.cpf-notice, .cpf-empty-feed p, .cpf-empty-wrap > p) {
   font-size: 13px;
   font-weight: 410;
@@ -70,32 +72,39 @@
 .cpg-card > section + .cpg-block,
 .cpg-field,
 .cpg-footer { border-top: 1px solid var(--rail) }
-.cpg-editor :is(.cpg-block-title h4, .cpg-field-head strong, .cpg-switch strong) { font-weight: 590 }
+.cpg-editor :is(.cpg-block-title h4, .cpg-field-head strong, .cpg-switch label span:first-child) { font-weight: 590 }
 .cpg-field-head, .cpg-block-title h4 { display: flex; gap: 4px 9px; flex-wrap: wrap; align-items: baseline }
 .cpg-field-head small, .cpg-block-title small {
   font-weight: 420;
   font-size: 12px;
   color: var(--muted-foreground);
 }
-.cpg-layout-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
+.cpg-layout-grid { min-width: 0; align-items: stretch }
+.cpg-layout-grid [role=radio] {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 11px 4px 9px;
+  white-space: normal;
+  border-radius: 12px;
+  line-height: 1.3;
+}
+.cpg-layout-grid [role=radio] > span { min-width: 0 }
 .cpg-layout-option {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: start;
   gap: 7px;
   min-width: 0;
-  padding: 11px 6px 9px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  color: var(--muted-foreground);
   font-weight: 520;
   font-size: 13px;
 }
-.cpg-layout-option[aria-pressed=true] { border-color: var(--foreground); color: var(--foreground) }
 .cpg-layout-art {
   display: grid;
   gap: 3px;
   width: 45px;
+  max-width: 100%;
   height: 28px;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: 12px 1fr;
@@ -121,7 +130,7 @@
 }
 .cpg-tag svg { color: var(--muted-foreground) }
 .cpg-add-row { display: flex; align-items: center; flex-wrap: wrap; gap: 9px }
-.cpg-add-row input { flex: 1 1 155px }
+.cpg-add-row .sp-field { flex: 1 1 155px }
 .cpg-link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: end }
 .cpg-link-row label > span { color: var(--muted-foreground); font-size: 12px }
 .cpg-work-picker {
@@ -196,12 +205,9 @@
 .cpg-order-actions { position: relative; display: flex }
 .cpg-order-actions button:first-child svg { transform: rotate(90deg) }
 .cpg-order-actions button:last-child svg { transform: rotate(-90deg) }
-.cpg-switch { display: flex; justify-content: space-between; align-items: center; gap: 16px; text-align: start }
-.cpg-switch-copy { display: grid; gap: 4px }
-.cpg-switch-track { flex: none; display: flex; align-items: center; background: var(--muted-foreground); border-radius: 20px; padding: 3px; width: 40px }
-.cpg-switch-track i { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--surface) }
-.cpg-switch[aria-checked=true] .cpg-switch-track { background: var(--foreground) }
-.cpg-switch[aria-checked=true] .cpg-switch-track i { transform: translateX(16px) }
+.cpg-switch > div { display: flex; justify-content: space-between }
+.cpg-switch label { gap: 4px }
+.cpg-switch label span:first-child { color: var(--foreground); font-size: 14px }
 .cpg-footer { justify-content: space-between; padding: 18px var(--cpg-pad) }
 .cpg-status:empty { display: none }
 .cpg-status + button { margin-inline-start: auto }
@@ -215,13 +221,14 @@
 @container creator-settings (max-width: 480px) {
   .cpg-overview .sp-swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px }
   .cpg-pair { grid-template-columns: minmax(0, 1fr) }
-  .cpg-layout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .cpg-layout-grid [role=radio] { padding-inline: 2px }
+  .cpg-layout-option { font-size: 12px }
+  .cpg-layout-art { width: 36px }
   .cpg-link-row { grid-template-columns: minmax(0, 1fr) auto; gap: 7px }
   .cpg-link-row label:nth-child(2) { grid-row: 2; grid-column: 1 / -1 }
   .cpg-work-thumb { width: 44px }
   .cpg-work-option, .cpg-work-pick { gap: 6px; font-size: 13px }
   .cpg-order-actions .sn-button.sn-icon { width: 30px }
-  .cpg-switch { gap: 12px }
 }
 
 /* The banner and its preview share the same crop and text overlay. */
@@ -296,8 +303,12 @@
 }
 .cpp-identity .sp-auth-actions b { font-weight: 610; color: inherit }
 .cpf-public-actions { display: grid; justify-items: end; gap: 6px }
-.cpf-public-actions .sn-button {
+.cpf-public-actions [data-glass-host] {
   min-height: 39px;
+  height: auto;
+  white-space: normal;
+  line-height: 1.3;
+  padding-block: 6px;
   padding-inline: 18px;
   background: rgb(var(--hero-shade) / .32);
   border: 1px solid color-mix(in srgb, var(--hero-ink) 45%, transparent);
@@ -305,7 +316,7 @@
   backdrop-filter: blur(16px);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hero-ink) 15%, transparent);
 }
-.cpf-public-actions .sn-button.sn-primary { background: var(--hero-ink); color: rgb(var(--hero-shade)) }
+.cpf-public-actions [aria-pressed=false] { background: var(--hero-ink); color: rgb(var(--hero-shade)) }
 .cpf-public-actions .sp-feedback { color: var(--hero-ink); max-width: 22ch }
 .cpp-identity :is(button, a):focus-visible { outline: 2px solid var(--hero-ink); outline-offset: 3px }
 .cpp-summary {
@@ -444,17 +455,10 @@
 }
 .cpf-public-collections strong { font-size: 16px; font-weight: 600 }
 .cpf-public-collections strong svg { color: var(--muted-foreground) }
-.cpp-profile .sp-album-tabs { gap: 20px; border-bottom: 1px solid var(--rail) }
-.cpp-profile .sp-album-tabs button {
-  min-height: 38px;
-  padding: 0 0 11px;
-  background: transparent;
-  color: var(--muted-foreground);
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-}
-.cpp-profile .sp-album-tabs button:focus-visible { outline-offset: -2px }
-.cpp-profile .sp-album-tabs button[aria-pressed=true] { color: var(--foreground); border-color: currentColor }
+.cpp-profile .cpp-album-picker { width: min(100%, 360px); min-width: 0 }
+.cpp-albums [role=radio] { background: transparent; border-radius: 999px; padding: 0 12px }
+.cpp-albums small { margin-inline-start: 6px; font-size: 12px; font-weight: 460 }
+.cpp-albums bdi { display: inline-block; max-width: min(14em, 45cqi); vertical-align: bottom; overflow: hidden; text-overflow: ellipsis }
 .cpp-profile .sp-album-info { margin-top: -16px }
 .cpp-profile .sp-album-info:empty { display: none }
 
@@ -469,7 +473,7 @@
   .cpp-avatar { grid-column: 1; grid-row: 1 }
   .cpp-person { grid-column: 1 / -1; grid-row: 2 }
   .cpf-public-actions { grid-column: 2; grid-row: 1; max-width: 144px }
-  .cpf-public-actions .sn-button { padding-inline: 13px }
+  .cpf-public-actions [data-glass-host] { padding-inline: 13px }
   .cpp-identity .sp-auth-actions { gap: 4px 11px; font-size: 13px }
   .cpp-summary { column-gap: 16px }
   .cpp-bio { font-size: 14px }
@@ -519,35 +523,32 @@
 @media (hover: hover) {
   .cpg-work-pick:hover .cpg-work-order span { display: none }
   .cpg-work-pick:hover .cpg-work-order svg { display: block }
-  .cpg-tag:hover, .cpg-layout-option:hover { background: var(--muted); color: var(--foreground) }
+  .cpg-tag:hover { background: var(--muted); color: var(--foreground) }
   .cpg-tag:hover svg { color: var(--foreground) }
-  .cpf-public-actions .sn-button:not(:disabled):hover {
+  .cpf-public-actions [data-glass-host]:not(:disabled):hover {
     background: var(--hero-ink);
     color: rgb(var(--hero-shade));
     border-color: var(--hero-ink);
   }
-  .cpf-public-actions .sn-button.sn-primary:not(:disabled):hover {
+  .cpf-public-actions [data-glass-host][aria-pressed=false]:not(:disabled):hover {
     background: color-mix(in srgb, var(--hero-ink) 90%, var(--brand));
     color: rgb(var(--hero-shade));
   }
   .cpp-links a:hover { text-decoration-color: currentColor }
   .cpg-work-pick:enabled:hover, .cpp-work-row:hover,
   .cpf-public-collections a:hover strong, .cpf-person-link:hover { color: var(--sn-blue) }
-  .cpp-profile .sp-album-tabs button:hover { color: var(--foreground) }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cpg-tag, .cpg-layout-option, .cpg-work-pick, .cpg-switch-track, .cpp-work-row, .cpp-links a, .cpp-links svg,
-  .cpp-profile .sp-album-tabs button, .cpf-public-collections strong, .cpf-person-link {
+  .cpg-tag, .cpg-work-pick, .cpp-work-row, .cpp-links a, .cpp-links svg,
+  .cpf-public-collections strong, .cpf-person-link {
     transition: color .18s, background-color .18s, border-color .18s, transform .18s var(--sn-ease);
   }
-  .cpg-tag:active, .cpg-layout-option:active { transform: scale(.975) }
-  .cpg-switch-track i { transition: transform .19s var(--sn-ease) }
+  .cpg-tag:active { transform: scale(.975) }
 }
 @media (forced-colors: active) {
   .cpp-hero { --hero-ink: CanvasText }
   .cpp-identity, .cpp-hero[data-cover=theme] .cpp-identity { background: Canvas; color: CanvasText }
   .cpp-cover { display: none }
-  .cpg-layout-option[aria-pressed=true], .cpg-work-pick[aria-pressed=true] .cpg-work-order { outline: 2px solid Highlight }
-  .cpg-switch-track { border: 1px solid ButtonText }
-  .cpg-switch-track i { background: ButtonText }
+  .cpg-layout-grid [aria-checked=true], .cpg-work-pick[aria-pressed=true] .cpg-work-order { outline: 2px solid Highlight }
+  .cpg-switch [role=switch] { border: 1px solid ButtonText }
 }

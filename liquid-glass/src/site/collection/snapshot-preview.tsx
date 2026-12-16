@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import type {Locale} from '../i18n'
 import {UI} from '../ui'
 import {labels} from './labels'
@@ -164,6 +165,7 @@ export function SnapshotPreview({item,locale,tile=false,fit=true,openCode,sample
     return ()=>{window.clearTimeout(timeout);window.removeEventListener('message',receive)}
   },[run,item.id,attempt,sample])
   const showError=!hasCover&&(!canRender||failed||!!known)
+  const retry=()=>{setStatus('loading');again(n=>n+1)}
   const reason=known==='blank'?'empty':known||status
   return <div ref={host} className="sw-render" data-tile={tile||undefined}
     data-state={showError?'failed':status==='ready'||(tile||!canRender)&&hasCover&&image==='ready'?'ready':'loading'} data-category={item.category}>
@@ -172,8 +174,11 @@ export function SnapshotPreview({item,locale,tile=false,fit=true,openCode,sample
     {showError?<div className="sw-render-note">
       <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
       <span>{canRender&&reason!=='loading'&&reason!=='ready'?texts[messages[reason]]:texts[2]}</span>
-      {!tile&&canRender&&<div><button type="button" onClick={()=>{setStatus('loading');again(n=>n+1)}}>{labels(locale).retry}</button>
-        {openCode&&<button type="button" onClick={openCode}>{texts[1]}</button>}</div>}
+      {!tile&&canRender&&(openCode?<GlassButtonGroup size="sm" tempo="quick" aria-label={UI[locale].code.preview} className="bg-surface text-foreground">
+        <GlassButtonGroupItem onClick={retry}>{labels(locale).retry}</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator />
+        <GlassButtonGroupItem onClick={openCode}>{texts[1]}</GlassButtonGroupItem>
+      </GlassButtonGroup>:<GlassButton size="sm" onClick={retry}>{labels(locale).retry}</GlassButton>)}
     </div>:<>
       {!hasCover&&status==='loading'&&<div className="sw-render-note" role="status"><i aria-hidden/>{!tile&&texts[0]}</div>}
       {run&&<iframe key={attempt} ref={frame} sandbox="allow-scripts" referrerPolicy="no-referrer"

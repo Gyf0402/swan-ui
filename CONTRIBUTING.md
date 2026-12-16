@@ -4,17 +4,33 @@
 
 首页、库与搜索、社区、工作台、后台、API、文案、翻译、案例和开发工具都欢迎贡献。你可以从一次实际使用中的不便开始。
 
-## 先找到一个具体问题
+## 先认领，再动工
 
-- **小修直接提交。** 错字、坏链接、翻译修正、简单布局修复，在对应文件修改并说明如何复查即可。站点页脚的「改进本页」可以帮你定位文件。
-- **新功能和跨页改动先提案。** 填写[站点与内容提案](https://github.com/ithtelab/swan-ui/issues/new?template=site.yml)，带上页面、目标用户、复现路径、预期变化和范围。影响 API、数据库、付费权限或审核流程时，先说明兼容和回退办法。
-- **发现故障。** 使用[问题模板](https://github.com/ithtelab/swan-ui/issues/new?template=bug.yml)。含个人信息的反馈走站内私密渠道。不要在公开 Issue 中贴账号、日志原件或密钥。
-- **新组件先立项。** 阅读[组件设计与验收](docs/design.md)，填写[组件提案](https://github.com/ithtelab/swan-ui/issues/new?template=component.yml)，在 PR 中关联本仓库开放的 Issue。修改现有组件不需要重新立项。
-- **网站内容也可独立贡献。** 参照[内容指南](docs/content.md)直接编辑页面源码、文档与译文。只推荐外部作品时，提交一条公开来源记录，附作者、本人的说明和原始网址。
+查看[自动认领和 PR 检查说明](docs/actions.md)，了解抢到同一任务、机器人未回复或 CI 失败时该怎么做。
 
-## 查重、认领与协作
+**每次改动都要先认领本仓库的 Issue。** 改错字、修链接、补译文和调整已有组件也一样。维护者遵守同一流程。
 
-先查[开放任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen)及[正在审阅的 PR](https://github.com/ithtelab/swan-ui/pulls)，再用公开目录检索工具。Node.js 24.16 或同系列更新版本 即可运行查找和元数据检查，不需要账号。
+1. **查重。** 搜索[开放的 Issue](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen) 和[进行中的 PR](https://github.com/ithtelab/swan-ui/pulls)。有人在做时，先在原任务下协调分工。
+2. **选任务。** 优先选 [`ready` 任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready)。没有对应任务就[新建 Issue](https://github.com/ithtelab/swan-ui/issues/new/choose)，写清范围和验收步骤。自己新建的任务即使没有标签也能认领。
+3. **评论认领。** 在开放的 Issue 下单独评论 `/claim` 或 `认领`。GitHub Actions 会把无人负责的任务自动指派给最先认领的人，并标为 `claimed`。已有指派保持不变。**在 Assignees 里看到自己即可动工或开草稿 PR。** 自动指派失败时，请在原任务下联系维护者。
+
+> **指令格式**　整条评论只写一条指令，首尾可留空白。负责范围、第一步等说明请另发评论。
+
+要退出，单独评论 `/unclaim` 或 `释放`。这只会移除你自己的指派，最后一人退出后才恢复 `ready`。
+
+连续 7 天没有进展时，维护者会先询问。确认让出或再过 3 天没有回应后，维护者会移除该指派，保留原讨论和已完成的工作。
+
+## 新建 Issue 时选用哪个模板
+
+- [站点与内容](https://github.com/ithtelab/swan-ui/issues/new?template=site.yml)　适用于小修、功能、文档、翻译和工具。写明页面、目标用户和预期变化。页脚「改进本页」可定位源码。涉及 API、数据库、付费权限或审核流程时，说明兼容和回退办法。
+- [问题报告](https://github.com/ithtelab/swan-ui/issues/new?template=bug.yml)　列出复现步骤、实际与预期结果。含个人信息的反馈走站内私密渠道。不要公开账号、日志原件或密钥。
+- [新组件提案](https://github.com/ithtelab/swan-ui/issues/new?template=component.yml)　阅读[组件设计与验收](docs/design.md)，说明现有实现的不足，填写与目录名一致的 `slug`。
+
+推荐外部作品请按[内容指南](docs/content.md)提交一条公开来源记录，附作者、自写说明和原始网址。
+
+## 检索已有实现
+
+用 Node.js 24.16 或更新的 24.x 版本即可检索公开目录、检查元数据，无需账号。
 
 ```sh
 node tools/community.mjs find "登录"
@@ -31,8 +47,6 @@ node tools/community.mjs check
 | 已有人在做 | 到原 Issue 说明能否分担移动布局、翻译、用例或复测 |
 | 交互模型或用户目标确实不同 | 列出最接近的实现、缺口和独立验收条件，提出新方案 |
 
-**认领方式** 在带 `ready` 的任务下留言，写明负责范围和第一步。维护者回复确认后，将 `ready` 换为 `claimed` 并指派认领人。无法指派的外部贡献者以公开确认评论为准。可以先开 Draft PR。连续 7 天没有进展时，维护者先询问，确认让出或再过 3 天没有回应后重新开放，保留原讨论和已完成的工作。
-
 ## 开发与提交
 
 1. [Fork 仓库](https://github.com/ithtelab/swan-ui/fork)，克隆自己的 Fork。按[本地开发说明](docs/develop.md)安装锁定依赖并启动模拟站点。前端在 `liquid-glass` 用 pnpm，后端在 `prototype` 用 npm。
@@ -41,7 +55,9 @@ node tools/community.mjs check
 4. 交互改动用 320、390、768、1440 像素宽度复核。检查浅色、暗色、键盘、触屏、减少动态效果、加载失败和空结果。用合成数据附上前后截图。纯文字修改可只附路径和改前改后对照。
 5. 用 `git add` 选择本次文件。运行下方适用的检查，写清哪些未测。通过 Fork 向 `ithtelab/swan-ui:main` 提交 PR，由维护者审核后合并。提交说明以简体中文为主，也欢迎用英文说明，维护者会在合并时整理为中文。
 
-在 [PR 描述](.github/pull_request_template.md)中用 `Closes #123` 关联要完成的任务，保留讨论则写 `Refs #123`。把示例编号换成实际编号。新增组件须关联本仓库开放的 Issue。提案中的 `slug` 应与组件目录名一致。协作检查最多核对前 12 个不同的关联编号。一次新增多个组件时，建议分开提 PR，或为每个组件关联写明 `slug` 的提案。
+**每个 PR 都必须在[描述](.github/pull_request_template.md)中关联本仓库仍开放且指派给 PR 作者的 Issue。** 用 `Closes #123` 在合并时关闭任务，或用 `Refs #123` 保持开放。请换成实际编号。协作检查最多核对前 12 个不同的关联编号。
+
+每个新增组件都要关联对应的开放提案，提案中的 `slug` 应与组件目录名一致。一次新增多个组件时，建议分开提 PR，或逐一关联提案。
 
 ### 在仓库根目录检查改动
 
@@ -74,7 +90,7 @@ node tools/community.mjs preview step-scrubber
 ## 合并前由谁确认
 
 - **自动检查**。[工作流](.github/workflows/contributions.yml)核对文件、组件与来源元数据、编译、类型、上游一致性、构建及测试。[公开目录工具](tools/community.mjs)会拒绝归一化后相同的标识、名称或标题、相同的规范化来源网址，以及处理换行和首尾空白后完全相同的组件入口代码。相似条目只提示人工复核。工具不访问投稿网址，也不读取线上私有数据。
-- **跨 PR 冲突**。[协作检查](tools/pull-request.mjs)最多对照其他开放 PR 中最早创建的 12 个。若两个 PR 都新增同一 `components/<slug>/` 目录或同一路径的 `content/sources/*.json`，后开的 PR 检查失败，先开的收到提醒。普通文件交叉修改只提醒。请联系对方协调分工，保留一份新增记录。仍需人工核对同义需求、未比对的分支以及不同地址指向同一项目的情况。
+- **跨 PR 冲突**。[协作检查](tools/pull-request.mjs)分页核对所有开放 PR，包含草稿。发现相同任务会提示对照改动，读取不完整或超时时需要人工补查。若两个 PR 都新增同一 `components/<slug>/` 目录或同一路径的 `content/sources/*.json`，后开的 PR 检查失败，先开的收到提醒。普通文件交叉修改只提醒。请联系对方协调分工，保留一份新增记录。仍需人工核对同义需求、未比对的分支以及不同地址指向同一项目的情况。
 - **谁审 PR**　[ithtelab](https://github.com/ithtelab) 是[全站维护者](.github/CODEOWNERS)。维护者使用 Codex 复查改动、核对来源与许可、运行测试、处理冲突并整合 PR。审核意见和合并操作由维护者账号发出。更新代码请推送到原 PR，维护者会复核新版本。
 - **合并条件**　伙伴提交的 PR 需要维护者批准，检查全部通过、讨论解决后再合并。维护者自己的 PR 同样要通过检查。涉及授权范围、真实资金、用户数据处理或正式上线的变更，由站点负责人单独确认。合并不会自动部署。
 - **授权边界** 投稿请阅读[仓库许可](LICENSE)和[第三方声明](THIRD_PARTY_NOTICES.md)。贡献者保留著作权。原创组件按 MIT 投稿，已有许可的目录沿用对应许可。其他改动授权天鹅 UI 在本项目及公开仓库中使用、修改、托管和分发。第三方内容要有明确来源及可分发依据。

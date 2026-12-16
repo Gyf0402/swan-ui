@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { LOCALES, SWAN_ORIGIN, brand, localizedPath, type Locale } from '../../i18n'
+import { LOCALES, brand, type Locale } from '../../i18n'
 import { AgentCopy } from '../../ai-prompt'
 import { SaveComponent } from '../../account'
+import { Icon } from '../../space/controls'
 import { FeedbackLink } from '../../space/feedback-link'
 import { PreviewStage, useViewport } from '../preview-stage'
 import { Related } from '../related'
-import { byExample, type Example } from './manifest'
+import { byExample, exampleUrl, type Example } from './manifest'
 import { projectHtml, showcaseCopy } from './source'
 import './shell.css'
 
@@ -25,13 +26,9 @@ type ManagedMeta = {
 
 function useProjectMeta(project: Example, locale: Locale) {
   const title = project.title[locale] + ' · ' + brand(locale)
-  const path = localizedPath('/sites', locale) + '?project=' + project.id
+  const url = exampleUrl(project.id, locale)
   const description = project.summary[locale]
   useEffect(() => {
-    // Match the static route's canonical/share origin in staging and when a
-    // public deployment is built behind a proxy. The browser's local origin
-    // can differ from the configured public origin used for alternate links.
-    const url = SWAN_ORIGIN + path
     const previousTitle = document.title
     const targets: ManagedMeta[] = [
       { tag: 'meta', key: 'name', value: 'description', attr: 'content', next: description, created: false },
@@ -43,7 +40,7 @@ function useProjectMeta(project: Example, locale: Locale) {
       { tag: 'link', key: 'rel', value: 'canonical', attr: 'href', next: url, created: false },
       ...LOCALES.map(language => ({
         tag: 'link' as const, key: 'hreflang' as const, value: language, attr: 'href' as const,
-        next: SWAN_ORIGIN + localizedPath('/sites', language) + '?project=' + project.id, created: false,
+        next: exampleUrl(project.id, language), created: false,
       })),
       { tag: 'link', key: 'hreflang', value: 'x-default', attr: 'href', next: url, created: false },
     ]
@@ -78,7 +75,7 @@ function useProjectMeta(project: Example, locale: Locale) {
         else target.node.setAttribute(target.attr, target.previous)
       }
     }
-  }, [description, path, project.id, project.title, title])
+  }, [description, url, project.id, project.title, title])
 }
 
 function ProjectMeta({ project, locale }: { project: Example; locale: Locale }) {
@@ -212,6 +209,10 @@ export function ProjectDetail({ id, locale }: Props) {
   const copy = showcaseCopy[locale]
   const [view, setView] = useState<'preview' | 'source'>('preview')
   const [notice, setNotice] = useState('')
+  const [manualLink, setManualLink] = useState(false)
+  const linkButton = useRef<HTMLButtonElement>(null)
+  const linkField = useRef<HTMLTextAreaElement>(null)
+  const linkCopied = notice === copy.linkCopied
   const html = useMemo(() => projectHtml(id, locale), [id, locale])
   useEffect(() => {
     if (!notice) return
@@ -224,6 +225,20 @@ export function ProjectDetail({ id, locale }: Props) {
     { value: 'preview' as const, label: copy.preview },
     { value: 'source' as const, label: copy.source },
   ]
+  const url = exampleUrl(project.id, locale)
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setManualLink(false)
+      setNotice(copy.linkCopied)
+    } catch {
+      setNotice('')
+      // autoFocus handles the first mount. A retry reuses the same field.
+      setManualLink(true)
+      linkField.current?.focus()
+      linkField.current?.select()
+    }
+  }
   async function copyHtml() {
     try {
       await copyText(html)
@@ -255,10 +270,33 @@ export function ProjectDetail({ id, locale }: Props) {
         <h1 dir="auto" className="font-display">{title}</h1>
         <div className="sw-actions">
           <AgentCopy locale={locale} id={id} title={title} />
-          <FeedbackLink locale={locale} id={id} />
-          <SaveComponent slug={id} locale={locale} recordVisit />
+          <div className="sw-actions">
+            <GlassButton ref={linkButton} size="sm" className="show-copy-link px-2.5!" onClick={copyLink} aria-label={copy.copyLink}>
+              <Icon name={linkCopied ? 'check' : 'pin'} size={15} />
+              <span className="grid">
+                <span aria-hidden className="invisible col-start-1 row-start-1">{copy.copyLink}</span>
+                <span className="col-start-1 row-start-1">{linkCopied ? copy.linkCopied : copy.copyLink}</span>
+              </span>
+            </GlassButton>
+            <FeedbackLink locale={locale} id={id} />
+            <SaveComponent slug={id} locale={locale} recordVisit />
+          </div>
         </div>
       </div>
+      {manualLink && <label className="show-manual-link">
+        {copy.manualLink}
+        <textarea
+          ref={linkField} className="show-link-url" dir="ltr" rows={2} value={url} readOnly autoFocus
+          onFocus={event => event.currentTarget.select()}
+          onClick={event => event.currentTarget.select()}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              setManualLink(false)
+              linkButton.current?.focus()
+            }
+          }}
+        />
+      </label>}
       <p className="sw-author">{[copy.original, project.category[locale], copy.license].join(' · ')}</p>
       <p className="sw-desc">{project.summary[locale]}</p>
     </header>

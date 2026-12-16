@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { SwanSelect } from '@/site/controls/choice'
 import { Icon } from '../space/controls'
 import { Action, fields, money } from '../space/portal'
 import { Dialog } from '../space/preview'
-import { dateTime, Toggle } from './management'
+import { dateTime, FormActions, Toggle } from './management'
 
 export type OrderState = 'pending' | 'paid' | 'cancelled' | 'refunded' | 'refunding'
 export type Plan = { days: number; enabled: boolean; title: string }
@@ -117,7 +118,7 @@ export function CampaignDialog({ data, busy, issue, submit, close }: FormProps) 
       </div>
       <p className="pc-note">先计算活动折扣，再按活动价核对优惠码门槛。仅供演示，不会收款。</p>
       {issue}
-      <footer><Action plain disabled={busy} click={close}>取消</Action><Action disabled={busy}>保存活动</Action></footer>
+      <FormActions busy={busy} cancel={close} confirm="保存活动"/>
     </form>
   </Dialog>
 }
@@ -154,7 +155,7 @@ export function CouponDialog({ data, busy, issue, submit, close, coupon }: FormP
       <Toggle name="active" label="启用优惠码" checked={coupon?.active??true}/>
       <p className="pc-note">未付订单取消或过期后释放预留次数。已付订单即使退款也保留核销记录。</p>
       {issue}
-      <footer><Action plain disabled={busy} click={close}>取消</Action><Action disabled={busy}>{coupon?'保存修改':'创建优惠码'}</Action></footer>
+      <FormActions busy={busy} cancel={close} confirm={coupon?'保存修改':'创建优惠码'}/>
     </form>
   </Dialog>
 }
@@ -227,10 +228,11 @@ export function ReconciliationPanel({ data }: { data: Sales }) {
         </div>
         <p>检查了 {report.checked} 笔订单 · {dateTime(report.generated)} · 人民币元</p>
       </div>
-      <div className="sn-actions">
-        <button type="button" className="sn-button" onClick={exportOrders}><ExportIcon/>导出订单 CSV</button>
-        <button type="button" className="sn-button sn-quiet" onClick={exportAnomalies}><ExportIcon/>导出异常 CSV</button>
-      </div>
+      <GlassButtonGroup className="ops-toolbar bg-surface text-foreground pc-export" size="sm" tempo="quick" aria-label="导出对账数据">
+        <GlassButtonGroupItem onClick={exportOrders}><ExportIcon/>导出订单 CSV</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem onClick={exportAnomalies}><ExportIcon/>导出异常 CSV</GlassButtonGroupItem>
+      </GlassButtonGroup>
     </div>
     <div className="pc-statement">
       <div>

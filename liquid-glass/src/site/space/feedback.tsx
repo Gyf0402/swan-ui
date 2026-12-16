@@ -1,14 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowUp02Icon, CheckmarkCircle02Icon, CopyIcon, RefreshIcon } from '@hugeicons/core-free-icons'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassButtonGroupText, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { SwanSelect } from '../controls/choice'
 import { localizedPath, type Locale } from '../i18n'
 import type { Management } from '../ops/management'
 import { Icon } from './controls'
 import { api, ApiIssue, useData } from './model'
-import { Action, fields, shortDate, State, useTask, type Area } from './portal'
+import { Action, fields, PortalInput, shortDate, State, useTask, type Area } from './portal'
 import { Avatar, Dialog } from './preview'
 import { copyFor } from './lex'
 import { words } from './words'
@@ -72,10 +72,10 @@ function NewRequest({desk,locale,hash}:Area&{hash:string}){
       </label>
       {related&&(ref.data?.resource?<div className="fb-ref">
         <Icon name="works"/><bdi>{ref.data.resource.title}</bdi>
-        <button type="button" className="sn-button sn-icon sn-quiet" aria-label={w.cancel} onClick={()=>attach(false)}><Icon name="close"/></button>
+        <GlassButton size="sm" className="size-8 p-0!" aria-label={w.cancel} onClick={()=>attach(false)}><Icon name="close"/></GlassButton>
       </div>:ref.data||ref.failed?<p>{t.missing}</p>:<State locale={locale}/>)}
-      <label>{suggest?t.title:t.subject}<input required name="title" maxLength={72} dir="auto" autoComplete="off"/></label>
-      {suggest&&<label>{t.source}<input type="url" name="url" maxLength={650} placeholder="https://" required autoComplete="off"/></label>}
+      <label>{suggest?t.title:t.subject}<PortalInput required name="title" maxLength={72} dir="auto" autoComplete="off"/></label>
+      {suggest&&<label>{t.source}<PortalInput type="url" name="url" maxLength={650} placeholder="https://" required autoComplete="off"/></label>}
       <label><span className="fb-label">{suggest?t.note:t.message}<small aria-hidden>{length} / 1200</small></span>
         <textarea name="message" required rows={5} maxLength={1200} placeholder={suggest?t.why:kind==='idea'?t.ideaHint:t.steps} dir="auto" onChange={event=>setLength(event.currentTarget.value.length)}/></label>
       <p className="fb-safe"><Icon name="lock" size={15}/>{t.safe}</p>{message}
@@ -215,16 +215,17 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
         <SwanSelect aria-label="反馈筛选" value={start} onValueChange={v=>location.hash='manage/feedback/'+v}>
           {Object.entries(scopes).map(([key,name])=><option key={key} value={key}>{name}</option>)}
         </SwanSelect>
-        <button type="button" className="sn-button sn-icon" onClick={retry} aria-label="刷新反馈" data-swan-hint="刷新反馈">
+        <GlassButton size="sm" className="size-8 p-0!" onClick={retry} aria-label="刷新反馈" data-swan-hint="刷新反馈">
           <HugeiconsIcon icon={RefreshIcon} size={16} aria-hidden/>
-        </button>
+        </GlassButton>
       </div>
     </div>:<div className="fb-head fb-member">
       <p><Icon name="lock" size={15}/><span>{t.private}</span></p>
-      <div>
-        <GlassButton asChild size="sm"><a href="#suggest"><Icon name="pin" size={15}/>{c.suggest}</a></GlassButton>
-        <GlassButton asChild className="uc-primary" material="tinted" size="sm"><a href="#feedback-new"><Icon name="new" size={15}/>{t.new}</a></GlassButton>
-      </div>
+      <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={title}>
+        <GlassButtonGroupItem asChild><a href="#suggest"><Icon name="pin" size={15}/>{c.suggest}</a></GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem asChild><a className="text-brand" href="#feedback-new"><Icon name="new" size={15}/>{t.new}</a></GlassButtonGroupItem>
+      </GlassButtonGroup>
     </div>}
     <section className="fb-layout" aria-label={title}>
       <div className="fb-sidebar">
@@ -262,9 +263,11 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
             })}
         </div>
         {rows&&pages>1&&<div className="fb-pager">
-          <button className="sn-button sn-icon sn-quiet" disabled={rows.page<2} aria-label={t.previous} onClick={()=>{go(rows.page-1);select()}}><Icon name="back"/></button>
-          {rows.page} / {pages}
-          <button className="sn-button sn-icon sn-quiet" disabled={rows.page>=pages} aria-label={t.next} onClick={()=>{go(rows.page+1);select()}}><Icon name="forward"/></button>
+          <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={title}>
+            <GlassButtonGroupItem disabled={rows.page<2} aria-label={t.previous} onClick={()=>{go(rows.page-1);select()}}><Icon name="back"/></GlassButtonGroupItem>
+            <GlassButtonGroupText aria-live="polite">{rows.page} / {pages}</GlassButtonGroupText>
+            <GlassButtonGroupItem disabled={rows.page>=pages} aria-label={t.next} onClick={()=>{go(rows.page+1);select()}}><Icon name="forward"/></GlassButtonGroupItem>
+          </GlassButtonGroup>
         </div>}
       </div>
       <div className="fb-pane" ref={target} tabIndex={-1}>
@@ -276,15 +279,15 @@ function FeedbackDesk({locale,account,member,staff,start,initial,drafts}:DeskPro
             <span><Icon name={query?'search':staff?'check':'feedback'} size={25}/></span>
             <h3>{filtered?staff&&!query?'当前列表已清空':t.none:t.empty}</h3>
             <p>{filtered?t.tryAgain:staff?'收到新反馈后，对话会出现在这里。':t.welcome}</p>
-            {filtered?<button className="fb-text" onClick={reset}>{staff?'查看全部':w.reset}</button>:
-              !staff&&<a className="fb-text" href="#feedback-new">{t.new} <Icon name="forward" size={13}/></a>}
+            {filtered?<GlassButton size="sm" onClick={reset}>{staff?'查看全部':w.reset}</GlassButton>:
+              !staff&&<GlassButton size="sm" asChild><a href="#feedback-new">{t.new} <Icon name="forward" size={13}/></a></GlassButton>}
           </div>}
       </div>
     </section>
   </div>
 }
 
-function Reference({locale,row}:{locale:Locale;row:Request}){
+function Reference({locale,row,grouped}:{locale:Locale;row:Request;grouped:boolean}){
   const t=feedbackWords(locale),w=words(locale)
   const [label,show]=useState('')
   useEffect(()=>{
@@ -296,11 +299,12 @@ function Reference({locale,row}:{locale:Locale;row:Request}){
     try{await navigator.clipboard.writeText(reference(row));show(w.copied)}
     catch{show(w.failed)}
   }
-  return <button type="button" className="fb-reference" aria-label={t.copyNumber+' #'+reference(row)}
-    data-swan-hint={t.copyNumber} onClick={()=>void copy()}>
+  const props={className:'fb-reference','aria-label':t.copyNumber+' #'+reference(row),'data-swan-hint':t.copyNumber,onClick:copy}
+  const content=<>
     #{reference(row)}<HugeiconsIcon icon={CopyIcon} size={13} aria-hidden/>
-    {label&&<span role="status">{label}</span>}
-  </button>
+    <span role="status">{label}</span>
+  </>
+  return grouped?<GlassButtonGroupItem {...props}>{content}</GlassButtonGroupItem>:<GlassButton size="sm" {...props}>{content}</GlassButton>
 }
 
 function StaffContext({row}:{row:Discussion}){
@@ -316,7 +320,7 @@ function StaffContext({row}:{row:Discussion}){
 }
 
 type PaneProps=DeskProps&{row:Discussion;after:()=>void;reload:()=>void}
-function MessageLog({staff,locale,row,member}:Pick<PaneProps,'staff'|'locale'|'row'|'member'>){
+const MessageLog=memo(function MessageLog({staff,locale,row,member}:Pick<PaneProps,'staff'|'locale'|'row'|'member'>){
   const t=feedbackWords(locale)
   const log=useRef<HTMLDivElement>(null)
   const date=new Intl.DateTimeFormat(locale,{month:'long',day:'numeric',year:'numeric'})
@@ -360,7 +364,7 @@ function MessageLog({staff,locale,row,member}:Pick<PaneProps,'staff'|'locale'|'r
       </div>
     })}
   </div>
-}
+})
 
 const prompts=[
   ['使用环境','方便告诉我们你使用的设备型号、系统和浏览器版本吗？'],
@@ -404,18 +408,25 @@ function Conversation({staff,member,locale,row,account,after,reload,drafts}:Pane
     }finally{setBusy(false)}
   }
   const reply=()=>{if(note.trim())void apply(staff?'reply':'follow')}
+  const canManage=staff&&!row.self&&!ended
+  const claim=canManage&&!row.handler&&row.status!=='replied'
+  const release=canManage&&row.handler&&(row.mine||staff.owner)
+  const close=!staff&&!ended
   return <>
     <div className="fb-detail">
       <div className="fb-meta">
         <Status row={row} t={t}/>
         <span><Icon name={icons[row.kind]} size={14}/>{t[row.kind]}</span>
-        <Reference row={row} locale={locale}/>
-        {staff?!row.self&&!ended&&(!row.handler&&row.status!=='replied'?
-          <GlassButton size="sm" disabled={busy} onClick={()=>void apply('claim')}>接手处理</GlassButton>:
-          row.handler&&<span>{row.mine?'我':row.handler} 处理 {(row.mine||staff.owner)&&<button className="fb-text" disabled={busy} onClick={()=>void apply('release')}>退回</button>}</span>):
-          !ended&&<button type="button" className="fb-text fb-end" disabled={busy||!!note.trim()} onClick={()=>ask(true)}>
+        {canManage&&row.handler&&<span>{row.mine?'我':row.handler} 处理</span>}
+        {claim||release||close?<GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={row.title}>
+          <Reference row={row} locale={locale} grouped/>
+          <GlassButtonGroupSeparator/>
+          {claim&&<GlassButtonGroupItem disabled={busy} onClick={()=>apply('claim')}>接手处理</GlassButtonGroupItem>}
+          {release&&<GlassButtonGroupItem disabled={busy} onClick={()=>apply('release')}>退回</GlassButtonGroupItem>}
+          {close&&<GlassButtonGroupItem disabled={busy||!!note.trim()} onClick={()=>ask(true)}>
             <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} aria-hidden/>{t.close}
-          </button>}
+          </GlassButtonGroupItem>}
+        </GlassButtonGroup>:<Reference row={row} locale={locale} grouped={false}/>}
       </div>
       <h3 dir="auto">{row.title}</h3>
       {row.resource&&<a className="fb-text" href={localizedPath(row.resource.path,locale)} target="_blank" rel="noreferrer">
@@ -430,8 +441,10 @@ function Conversation({staff,member,locale,row,account,after,reload,drafts}:Pane
       {canAccept?<div className="fb-info">仅名称和链接进入候选池。<a className="fb-text" href="#manage/channels" target="_blank" rel="noopener">先登记新域名 ↗</a></div>:
         staff?<div className="fb-prompts">
           <span><Icon name="feedback" size={15}/>快捷回复</span>
-          {prompts.map(([label,value])=><button key={label} type="button" data-swan-hint={value} disabled={busy||!!note.trim()}
-            onClick={()=>{write(value);input.current?.focus()}}>{label}</button>)}
+          <GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" disabled={busy||!!note.trim()} aria-label="快捷回复">
+            {prompts.map(([label,value])=><GlassButtonGroupItem key={label} data-swan-hint={value}
+              onClick={()=>{write(value);input.current?.focus()}}>{label}</GlassButtonGroupItem>)}
+          </GlassButtonGroup>
         </div>:
         ended&&<div className="fb-info">{t.resumeUntil} {shortDate(until,locale)}</div>}
       <div className="fb-editor">
@@ -446,10 +459,13 @@ function Conversation({staff,member,locale,row,account,after,reload,drafts}:Pane
         <div className="fb-send-tools">
           <small className="fb-length" data-full={note.length===1200}>{note.length} / 1200</small>
           <kbd>{/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} + Enter</kbd>
-          {staff&&<>{canAccept&&<Action disabled={busy||!note.trim()} plain click={()=>void apply('accept')}>采纳并回复</Action>}
-            <Action disabled={busy||!note.trim()} plain click={()=>void apply('resolve')}>回复并结束</Action></>}
-          <GlassButton size="sm" material="tinted" className="uc-primary" icon={<HugeiconsIcon icon={ArrowUp02Icon} aria-hidden size={15}/>}
-            disabled={busy||!note.trim()} onClick={reply}>{staff?'发送回复':ended?t.reopen:t.more}</GlassButton>
+          {staff?<GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" disabled={busy||!note.trim()} aria-label="回复操作">
+            {canAccept&&<GlassButtonGroupItem onClick={()=>apply('accept')}>采纳并回复</GlassButtonGroupItem>}
+            <GlassButtonGroupItem onClick={()=>apply('resolve')}>回复并结束</GlassButtonGroupItem>
+            <GlassButtonGroupSeparator/>
+            <GlassButtonGroupItem className="text-brand" onClick={reply}>发送回复<HugeiconsIcon icon={ArrowUp02Icon} aria-hidden size={15}/></GlassButtonGroupItem>
+          </GlassButtonGroup>:<GlassButton size="sm" material="tinted" className="uc-primary" icon={<HugeiconsIcon icon={ArrowUp02Icon} aria-hidden size={15}/>}
+            disabled={busy||!note.trim()} onClick={reply}>{ended?t.reopen:t.more}</GlassButton>}
         </div>
       </div>
     </div>:<p className="fb-info">{staff?(row.self?'请由其他运营人员处理你提交的反馈。':ended?t.closed:'同事正在处理，请先协调交接。'):t.older}
@@ -457,8 +473,11 @@ function Conversation({staff,member,locale,row,account,after,reload,drafts}:Pane
       {!staff&&<a className="fb-text" href="#feedback-new">{t.new}<Icon name="forward" size={13}/></a>}</p>}
     {confirm&&!ended&&<Dialog title={t.confirm} onClose={()=>ask(false)}>
       <p>{t.retained}</p>
-      <footer><Action plain click={()=>ask(false)}>{w.cancel}</Action>
-        <Action click={()=>void apply('close')}>{t.close}</Action></footer>
+      <footer><GlassButtonGroup size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={t.confirm} disabled={busy}>
+        <GlassButtonGroupItem onClick={()=>ask(false)}>{w.cancel}</GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem className="text-brand" onClick={()=>apply('close')}>{t.close}</GlassButtonGroupItem>
+      </GlassButtonGroup></footer>
     </Dialog>}
   </>
 }

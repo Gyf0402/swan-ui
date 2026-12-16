@@ -20,6 +20,10 @@ Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). Keep `127.0.0.1` in the a
 
 For subsequent sessions, run `node tools/dev.mjs` from the repository root. Frontend edits update in the browser as you save. After changing the [server](../prototype/src/) or [sample data](../prototype/demo/), press `Ctrl+C` and run the command again. If a lockfile changes, rerun the corresponding install command.
 
+### Check local readiness
+
+Run `curl -i http://127.0.0.1:4173/api/health` or use `curl.exe` in Windows PowerShell. A 200 response with `{"ok":true}` means Vite is listening, the main route entry files exist and have content, and both demo databases can be read. For a 503, check the startup log, route files and temporary directory. The probe does not compile every page. Open the route you edited to verify it. Built previews and production still check static pages, the workspace and sitemap.
+
 ## Pick a page to work on
 
 | Page | Where to edit | What to try |

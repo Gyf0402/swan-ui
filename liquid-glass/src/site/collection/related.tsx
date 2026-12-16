@@ -1,14 +1,14 @@
-import {useEffect,useId,useRef,useState,type ReactNode} from 'react'
+import {useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from 'react'
 import {measure,usePrivacy} from '../activity'
 import {usePublication} from '../publication'
-import {GlassTabs} from '@/components/liquid-glass'
+import {GlassButton,GlassButtonGroupItem,GlassTabs} from '@/components/liquid-glass'
 import {Switch} from '@/components/liquid-glass/controls/Switch'
 import {useTheme} from '../theme'
 import type {Locale} from '../i18n'
 import {ResourceCard,titleFor} from '../space/tile'
 import {useData,type Resource} from '../space/model'
 import {SaveComponent} from '../account'
-import {applyRecommendationControls,useRecommendationPreferences,type RecommendationFocus} from './search-preferences'
+import {applyRecommendationControls,useRecommendationPreferences,type RecommendationView} from './search-preferences'
 import './related.css'
 
 const copy={
@@ -74,31 +74,26 @@ function useRelatedSignals(ready:boolean,recent:boolean,signature:string) {
 
 export function Related({id,locale,fallback}:{id:string;locale:Locale;fallback?:ReactNode}){
   const {data,failed}=useData<Response>('/api/related?id='+encodeURIComponent(id))
-  const [view,change]=useState<'auto'|'new'>('auto')
+  const [view,change]=useState<RecommendationView>('auto')
   const [open,setOpen]=useState(false)
   const [lastHidden,setLastHidden]=useState<{id:string;title:string}|null>(null)
   const rec=useRecommendationPreferences()
   const panelId=useId()
   const toggle=useRef<HTMLButtonElement>(null)
-  const panel=useRef<HTMLDivElement>(null)
   const [theme]=useTheme()
   const t=copy[locale]
   const recent=!!data?.recent.length&&view==='new'
   const source=recent?data?.recent??[]:data?.items??[]
-  const controlled=applyRecommendationControls(source,rec.prefs)
+  const controlled=applyRecommendationControls(source,rec.prefs,recent?'new':'auto')
   const visible=controlled.items
   const grid=useRelatedSignals(visible.length>0,recent,visible.map(row=>row.item.id).join(','))
-  useEffect(()=>{
-    if(!open)return
-    const node=panel.current
-    function escape(event:KeyboardEvent){
-      if(event.key==='Escape'&&!event.defaultPrevented){
-        event.preventDefault();setOpen(false);toggle.current?.focus()
-      }
+  function escape(event:KeyboardEvent){
+    if(open&&event.key==='Escape'&&!event.defaultPrevented&&!event.nativeEvent.isComposing){
+      event.preventDefault()
+      setOpen(false)
+      toggle.current?.focus()
     }
-    node?.addEventListener('keydown',escape)
-    return ()=>node?.removeEventListener('keydown',escape)
-  },[open])
+  }
   if(!data)return failed?fallback??null:null
   if(!data.items.length)return null
   function dismiss(item:Resource,title:string){
@@ -111,65 +106,72 @@ export function Related({id,locale,fallback}:{id:string;locale:Locale;fallback?:
     setLastHidden(null)
   }
   const remembered=rec.prefs.dismissed.length
+  const canUndo=lastHidden&&rec.prefs.dismissed.includes(lastHidden.id)
   return <section className="sw-related sw-suggest" aria-label={t.title}>
     <header>
       <h2>{t.title}</h2>
       <div className="sw-suggest-tools">
         {!!data.recent.length&&<GlassTabs size="sm" aria-label={t.title} value={recent?'new':'auto'}
           options={(['auto','new'] as const).map(value=>({value,label:t[value]}))} onValueChange={v=>change(v==='new'?'new':'auto')}/>}
-        <button ref={toggle} type="button" className="sw-rec-toggle" aria-expanded={open} aria-controls={panelId}
-          aria-label={t.control} onClick={()=>setOpen(value=>!value)}>
+        <GlassButton ref={toggle} size="sm" material="tinted" className="sw-rec-toggle bg-surface text-foreground" aria-expanded={open} aria-controls={panelId}
+          aria-label={t.control} onClick={()=>setOpen(value=>!value)} onKeyDown={escape}>
           <svg aria-hidden viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
             <path d="M3 5h8m3 0h3M3 10h3m3 0h8M3 15h6m3 0h5"/><circle cx="12.5" cy="5" r="1.7"/><circle cx="7.5" cy="10" r="1.7"/><circle cx="10.5" cy="15" r="1.7"/>
           </svg>
-          <span>{t.control}</span>
+          <span className="sw-rec-label">{t.control}</span>
           {rec.ready&&!rec.prefs.enabled&&<i>{t.off}</i>}
           {rec.ready&&remembered>0&&<b aria-hidden>{remembered}</b>}
-        </button>
+        </GlassButton>
       </div>
     </header>
-    <div ref={panel} id={panelId} className="sw-rec-panel" hidden={!open}>
-      {open&&<div className="sw-rec-switchrow">
-        <Switch checked={rec.prefs.enabled} onChange={rec.setEnabled} size="sm" theme={theme} label={t.personal} labelSide="left"/>
-        <p>{t.localOnly}</p>
-      </div>}
-      <fieldset disabled={!rec.prefs.enabled}>
-        <legend>{t.focus}</legend>
-        <div className="sw-rec-focus sn-segments" role="group" aria-label={t.focus}>
-          {(['balanced','fresh','style'] as const).map(value=><button key={value} type="button"
-            aria-pressed={rec.prefs.focus===value} onClick={()=>rec.setFocus(value as RecommendationFocus)}>
-            {value==='balanced'?t.balanced:value==='fresh'?t.freshFocus:t.styleFocus}
-          </button>)}
+    <div id={panelId} className="sw-rec-panel" hidden={!open} onKeyDown={escape}>
+      {open&&<>
+        <div className="sw-rec-switchrow">
+          <Switch checked={rec.prefs.enabled} onChange={rec.setEnabled} size="sm" theme={theme} label={t.personal} labelSide="left"/>
+          <p>{t.localOnly}</p>
         </div>
-        <p className="sw-rec-note">{!rec.prefs.enabled?t.disabled:t.pinNote}</p>
-      </fieldset>
-      {remembered>0&&<div className="sw-rec-remembered">
-        <span>{t.stored.replace('{n}',String(remembered))}</span>
-        <button type="button" onClick={()=>{rec.clear();setLastHidden(null)}}>{t.restoreAll}</button>
-      </div>}
+        <fieldset disabled={!rec.prefs.enabled}>
+          <legend>{t.focus}</legend>
+          <GlassTabs className="sw-rec-focus" size="sm" aria-label={t.focus}
+            value={rec.prefs.focus} onValueChange={rec.setFocus}
+            options={[
+              {value:'balanced',label:t.balanced},
+              {value:'fresh',label:t.freshFocus},
+              {value:'style',label:t.styleFocus},
+            ]}/>
+          <p className="sw-rec-note">{!rec.prefs.enabled?t.disabled:t.pinNote}</p>
+        </fieldset>
+        {remembered>0&&<div className="sw-rec-remembered">
+          <span>{t.stored.replace('{n}',String(remembered))}</span>
+          <GlassButton size="sm" onClick={()=>{rec.clear();setLastHidden(null)}}>{t.restoreAll}</GlassButton>
+        </div>}
+      </>}
     </div>
-    {rec.prefs.enabled&&remembered>0&&<div className="sw-rec-status" role="status">
-      <span>{t.hidden.replace('{n}',String(controlled.hidden))}</span>
-      {lastHidden&&rec.prefs.dismissed.includes(lastHidden.id)&&<button type="button" onClick={undo}>{t.undo} · {lastHidden.title}</button>}
+    {rec.prefs.enabled&&(controlled.hidden>0||canUndo)&&<div className="sw-rec-status" role="status">
+      {controlled.hidden>0&&<span>{t.hidden.replace('{n}',String(controlled.hidden))}</span>}
+      {canUndo&&<GlassButton size="sm" onClick={undo}>
+        <span className="sw-rec-label">{t.undo} · <bdi>{lastHidden.title}</bdi></span>
+      </GlassButton>}
     </div>}
     {recent&&<p>{t.recent.replace('{days}',String(data.window))}</p>}
     {visible.length?<div ref={grid} className="sw-grid uc-feed">{visible.map(({item,reason,fresh})=>{
       const title=titleFor(item,locale)
+      const dislike=t.dislike.replace('{name}',()=>title)
       const actions=rec.prefs.enabled?<div className="sw-rec-actions">
         <SaveComponent slug={item.id} locale={locale} title={title} recordVisit={false}/>
-        <button type="button" className="sw-rec-dislike" aria-label={t.dislike.replace('{name}',title)} data-swan-hint={t.dislike}
+        <GlassButtonGroupItem className="sw-rec-dislike px-0!" aria-label={dislike} data-swan-hint={dislike}
           onClick={()=>dismiss(item,title)}>
           <svg aria-hidden viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
             <path d="M6 4v16M10 5.5h7.2a2 2 0 0 1 1.94 2.5l-1.35 5.7a2 2 0 0 1-1.94 1.3H10V5.5ZM10 15v4.5"/><path d="M10 5.5 8 4H4v16h4l2-1.5"/>
           </svg>
-        </button>
+        </GlassButtonGroupItem>
       </div>:undefined
       return <ResourceCard key={item.id} item={item} locale={locale} controls={actions} meta={<>
         {fresh&&<span className="sw-new-mark">{t.fresh}</span>}
         <span className="sw-why">{t[reason]}</span>{item.author&&<> · <bdi>{item.author}</bdi></>}
       </>}/>
     })}</div>:<div className="sw-rec-empty" role="status">
-      <p>{t.empty}</p>{remembered>0&&<button type="button" onClick={()=>{rec.clear();setLastHidden(null)}}>{t.restoreAll}</button>}
+      <p>{t.empty}</p>{remembered>0&&<GlassButton size="sm" onClick={()=>{rec.clear();setLastHidden(null)}}>{t.restoreAll}</GlassButton>}
     </div>}
   </section>
 }

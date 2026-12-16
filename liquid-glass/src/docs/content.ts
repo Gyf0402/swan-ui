@@ -3527,6 +3527,13 @@ const SITE_UPDATES: (ChangeRecord & { anchor: string })[] = [
     title: t('Filters and workspaces', 'Filtreler ve çalışma alanları'),
     changes: [
       {
+        kind: 'improved',
+        text: t(
+          'Related actions now share Liquid Glass controls. The theme changes sooner, and glass cards use light or dark preview images until you open the live demo.',
+          'İlgili işlemler artık ortak Liquid Glass denetimlerini kullanıyor. Tema daha çabuk değişiyor. Cam kartlar, canlı örneği açana kadar temaya uygun önizleme görselleri gösteriyor.',
+        ),
+      },
+      {
         kind: 'fixed',
         text: t(
           'Site updates now use dates. Version numbers identify the original Liquid Glass UI releases.',

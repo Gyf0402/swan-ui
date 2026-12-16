@@ -1,0 +1,44 @@
+name: 任务自助认领
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  claim:
+    if: >-
+      github.repository == 'ithtelab/swan-ui' &&
+      !github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      !github.event.issue.locked &&
+      github.event.comment.user.type == 'User' &&
+      (contains(github.event.comment.body, '/claim') ||
+       contains(github.event.comment.body, '/unclaim') ||
+       contains(github.event.comment.body, '认领') ||
+       contains(github.event.comment.body, '释放'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: swan-claim-${{ github.event.issue.number }}
+      # A newer pending job can replace an older one. Each job drains all
+      # recent, unacknowledged commands on this issue in comment order.
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: tools/issue-claim.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: 核对留言及当前负责人
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/issue-claim.mjs

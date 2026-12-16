@@ -65,6 +65,9 @@
 .oq-coverage-grid dd:first-of-type { font-weight: 600 }
 .oq-coverage-grid dd:last-of-type { grid-column: 1 / -1; font-size: var(--text-caption); color: var(--muted-foreground) }
 .oq-scan-state [aria-expanded=true] svg { transform: rotate(180deg) }
+.oq-icon-btn { width:34px; height:34px; padding:0 }
+.oq-icon-btn svg { width:16px; height:16px }
+.oq-scan-btn,.oq-batch-submit { color:var(--ops-accent) }
 
 /* A single toolbar spans both the queue and the evidence. */
 .oq-workbench { container: queue / inline-size }
@@ -90,7 +93,7 @@
   font-size: var(--text-caption);
   background: var(--oq-hover);
 }
-.oq-list-summary .sn-button { min-height: 30px; margin-inline-start: auto; padding: 4px 8px; font-size: var(--text-caption) }
+.oq-list-summary button { margin-inline-start: auto; padding-inline: 10px; font-size: var(--text-caption) }
 .oq-row,
 .oq-row-main { display: flex; align-items: center; gap: 12px; min-width: 0 }
 .oq-row { padding-inline: var(--oq-pad); border-top: 1px solid var(--border) }
@@ -139,9 +142,7 @@
 .oq-select-all input:indeterminate + span svg { display: none }
 .oq-select-all input:indeterminate + span::after { content: ""; width: 8px; border-bottom: 1.5px solid }
 :is(.oq-select-all,.oq-checkbox) input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 3px }
-.oq-list-foot { padding: 13px var(--oq-pad); border-top: 1px solid var(--border) }
-.oq-list-foot .sn-button,
-.oq-action-tabs [role=tab] { min-height: 32px; padding: 5px 12px }
+.oq-list-foot { justify-content:flex-end; padding: 13px var(--oq-pad); border-top: 1px solid var(--border) }
 .oq-empty {
   display: grid;
   justify-items: center;
@@ -168,8 +169,7 @@
 .oq-batch-count { display: grid; font-size: var(--text-ui) }
 .oq-batch-count strong { white-space: nowrap }
 .oq-batch-fields { display: flex; align-items: center; gap: 8px; min-width: 0 }
-.oq-batch-fields > :is(.swan-choice, [data-glass-host]:not(button)) { width: auto; min-width: 126px; max-width: 212px }
-.oq-batch-fields > .sn-button { white-space: nowrap }
+.oq-batch-fields > :is(.swan-choice, [data-glass-host]:not(button,.ops-toolbar)) { width: auto; min-width: 126px; max-width: 212px }
 
 /* The desktop inspector and the mobile sheet render the same evidence. */
 .oq-detail { padding: var(--oq-pad); min-width: 0; font-size: var(--text-ui) }
@@ -250,7 +250,6 @@
 .oq-panel .oq-hint { font-size: var(--text-caption) }
 
 .oq-action-tabs { gap: 8px }
-.oq-action-tabs .sn-button[aria-selected=true] { background: var(--foreground); border-color: transparent; color: var(--background) }
 .oq-action-form { display: grid; align-items: center; gap: 10px; grid-template-columns: minmax(0, 1fr) auto; margin-top: 16px }
 .oq-action-form label { display: grid; gap: 8px; grid-column: 1 / -1 }
 .oq-action-form textarea { width: 100%; resize: none; scrollbar-width: none }
@@ -261,7 +260,7 @@
 .oq-timeline > div,
 .oq-timeline li header { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap }
 .oq-timeline h4 small { margin-inline-start: 6px }
-.oq-timeline .sn-button { min-height: 30px; padding: 5px 8px; font-size: var(--text-caption) }
+.oq-timeline button { padding-inline: 10px; font-size: var(--text-caption) }
 .oq-timeline li { display: flex; gap: 10px; margin-top: 16px }
 .oq-timeline li > span {
   display: grid;
@@ -342,13 +341,14 @@
   .oq-filters .oq-status-filter { display: inline-flex }
   .oq-batch { flex-direction: column; align-items: stretch; gap: 10px }
   .oq-batch-count { display: flex; align-items: center; gap: 12px }
-  .oq-batch-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto auto }
-  .oq-batch-fields > :is(.swan-choice, [data-glass-host]:not(button)) { min-width: 0; max-width: none; width: 100% }
+  .oq-batch-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto }
+  .oq-batch-fields > :is(.swan-choice, [data-glass-host]:not(button,.ops-toolbar)) { min-width: 0; max-width: none; width: 100% }
+  .oq-batch-fields .ops-toolbar { grid-column:-2; justify-self:end }
 }
 @container queue (width < 610px) {
   .oq-filters,
   .oq-batch-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .oq-batch-fields:has(input) > :is([data-glass-host], .swan-choice):not(.oq-primary) { grid-column: 1 / -1 }
+  .oq-batch-fields:has(input) > :is([data-glass-host], .swan-choice), .oq-batch-fields .ops-toolbar { grid-column: 1 / -1 }
   .oq-list-head { gap: 10px }
   .oq-row,
   .oq-row-main,
@@ -357,26 +357,24 @@
   .oq-row-bottom { row-gap: 3px }
   .oq-row-top { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
   .oq-kind-icon svg { display: none }
-  .oq-list-foot .sn-button { padding-inline: 8px; gap: 4px }
-  .oq-batch-fields .oq-batch-submit { grid-column: 1 }
+  .oq-list-foot { justify-content:center }
 }
 @media (max-width:680px) {
   .oq-panel { --oq-pad: 14px; gap: 18px }
   .oq-scan-state { gap: 12px }
   .oq-scan-state .sn-actions { width: 100%; justify-content: space-between }
-  .oq-scan-state .sn-quiet { margin-inline-start: -12px }
   .oq-batch { top: 63px }
   .oq-sheet-inner { width: 100%; height: auto; max-height: 94dvh; border-radius: 20px 20px 0 0 }
   .oq-action-form { grid-template-columns: minmax(0, 1fr); justify-items: start }
   .oq-action-form label { width: 100% }
   .oq-action-tabs { gap: 5px }
-  .oq-action-tabs [role=tab] { padding-inline: 10px }
+  .oq-action-tabs [role=radio] { padding-inline: 10px }
 }
 @media (max-width:380px) {
   .oq-panel { --oq-pad: 12px }
   .oq-filters .swan-choice { padding-inline: 10px; gap: 5px }
   .oq-row-state { align-self: flex-start }
-  .oq-action-tabs [role=tab] { padding-inline: 8px }
+  .oq-action-tabs [role=radio] { padding-inline: 8px }
   .oq-metrics { gap: 10px }
 }
 @media (max-height:520px) {
