@@ -1,5 +1,9 @@
 # 天鹅 UI 公网部署
 
+> **使用范围**　这份手册供已获授权的部署人员使用。除另有许可的部分外，整站代码仅供本地协作开发、修改和测试。独立部署或商业使用整站须另获授权，详见[仓库许可](../LICENSE)。参与开发请使用完整仓库，按[本地开发指南](https://github.com/ithtelab/swan-ui/blob/main/docs/develop.md)安装依赖后运行 `node tools/dev.mjs`。
+>
+> **Scope**　This guide is for authorized deployments. Except where separately licensed, you may modify and run the site locally to develop and test contributions. Independent deployment or commercial use of the full site requires separate permission under the [repository license](../LICENSE). For local development, use the full repository, follow the [setup guide](https://github.com/ithtelab/swan-ui/blob/main/docs/develop.en.md), and run `node tools/dev.mjs`.
+
 这套配置在 Linux 服务器上运行天鹅 UI。Caddy 负责 HTTPS，Node 负责前台、账户、预览和 AI 工具。网站域名只填一次，构建时的站点链接和运行时的 MCP 地址使用同一个域名。
 
 站长日常值班、编辑收录、分享素材、数据口径和事故处理请看[运营手册](运营手册.md)。健康分层、完整备份、发布门禁、维护页、邀请制灰度与国内服务器运行检查请看[上线运行手册](上线运行手册.md)。

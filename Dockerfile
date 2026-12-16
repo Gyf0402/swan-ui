@@ -1,3 +1,4 @@
+# 仅供已获授权的部署环境使用。本地共创在仓库根目录运行 node tools/dev.mjs。
 FROM node:24-bookworm-slim AS web
 WORKDIR /app/liquid-glass
 COPY liquid-glass/package.json liquid-glass/pnpm-lock.yaml liquid-glass/pnpm-workspace.yaml ./
@@ -26,6 +27,6 @@ COPY liquid-glass/src/ /app/liquid-glass/src/
 ENV NODE_ENV=production
 USER node
 ARG SWAN_PUBLIC_ORIGIN
-# Test the actual runtime files as the service user, with throwaway databases.
+# 以非特权用户和临时数据库检查最终镜像，不连接运行中的站点。
 RUN SWAN_PUBLIC_ORIGIN="${SWAN_PUBLIC_ORIGIN}" node src/launch-check.mjs
 CMD ["node", "server.mjs"]

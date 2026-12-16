@@ -1,3 +1,4 @@
+# 授权部署配置见 deploy/README.md。开发时使用 node tools/dev.mjs 即可。
 name: swan-ui
 services:
   app:
@@ -42,6 +43,7 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
+  # 站点健康检查通过之后才启动 HTTPS 反向代理。
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

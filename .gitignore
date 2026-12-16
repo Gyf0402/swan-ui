@@ -1,4 +1,4 @@
-# Developer identities, environments, local data and imported archives
+# 本地配置、身份资料和导入归档始终留在开发者自己的设备上
 .env
 .env.*
 !deploy/.env.example
@@ -26,7 +26,7 @@
 *.pfx
 *.ovpn
 *.log
-# Dependencies, caches, bundles and installers
+# 依赖、编译产物、安装包和编辑器缓存由本机生成
 node_modules/
 .pnpm-store/
 .output/

@@ -53,6 +53,7 @@ liquid-glass/scripts/workspace.tsx
 !integrations/swan-ai-vscode/lib/*.cjs
 !integrations/swan-ai-vscode/tests/*.cjs
 !integrations/README.md
+!integrations/README.en.md
 !integrations/tests/*.py
 
 # Exclusions take precedence over all source patterns.

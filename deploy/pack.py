@@ -190,7 +190,7 @@ with TemporaryDirectory(dir=root) as tmp:
             "integrations/swan-ai-vscode/verify-vsix.py",
             *(f"integrations/swan-ai-vscode/lib/{name}.cjs" for name in ("api", "constants", "library", "messages", "prompt")),
             *(f"integrations/swan-ai-vscode/package.nls{locale}.json" for locale in ("", ".zh-cn", ".ko", ".ja", ".tr")),
-            "integrations/README.md", "integrations/tests/verify-ai-browser.py",
+            "integrations/README.md", "integrations/README.en.md", "integrations/tests/verify-ai-browser.py",
             "liquid-glass/pnpm-lock.yaml", "liquid-glass/LICENSE",
             "liquid-glass/public/changelog.md",
             *(f"liquid-glass/public/{lang}/changelog.md" for lang in ("ko", "ja", "tr", "en")),

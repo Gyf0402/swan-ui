@@ -1,6 +1,7 @@
 ## 改动与关联
 
-<!-- 概括用户在哪一步得到什么改善。新增组件必须关联开放提案，用 Closes #编号 或 Refs #编号。其他直接修复可省略。 -->
+<!-- 请用中文概括用户在哪一步得到什么改善。新增组件必须关联开放提案，用 Closes #编号 或 Refs #编号。其他直接修复可省略。 -->
+<!-- English is welcome. For new components link an open proposal with Closes #123 or Refs #123. Please include the scope, alternatives considered, and how to reproduce the change. -->
 
 ## 查重和范围
 
