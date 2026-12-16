@@ -1,3 +1,5 @@
+[天鹅 UI](README.md)　/　**简体中文** · [English](CONTRIBUTING.en.md)
+
 # 和我们一起做天鹅 UI
 
 首页、库与搜索、社区、工作台、后台、API、文案、翻译、案例和开发工具都欢迎贡献。你可以从一次实际使用中的不便开始。
@@ -12,7 +14,7 @@
 
 ## 查重、认领与协作
 
-先查[开放任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen)及[正在审阅的 PR](https://github.com/ithtelab/swan-ui/pulls)，再用公开目录检索工具。Node 24 即可运行查找和元数据检查，不需要账号。
+先查[开放任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen)及[正在审阅的 PR](https://github.com/ithtelab/swan-ui/pulls)，再用公开目录检索工具。Node.js 24.16 或同系列更新版本 即可运行查找和元数据检查，不需要账号。
 
 ```sh
 node tools/community.mjs find "登录"
@@ -33,11 +35,15 @@ node tools/community.mjs check
 
 ## 开发与提交
 
-1. [Fork 仓库](https://github.com/ithtelab/swan-ui/fork)，克隆自己的 Fork。按[本地开发说明](docs/develop.md)启动合成数据站点。前端在 `liquid-glass` 用 pnpm，后端在 `prototype` 用 npm。
+1. [Fork 仓库](https://github.com/ithtelab/swan-ui/fork)，克隆自己的 Fork。按[本地开发说明](docs/develop.md)安装锁定依赖并启动模拟站点。前端在 `liquid-glass` 用 pnpm，后端在 `prototype` 用 npm。
 2. 从最新的 `main` 创建分支。一个 PR 解决一个用户问题，避免夹带格式化、依赖更新或无关页面。
 3. 公共页面支持中、英、日、韩、土耳其语。改已有译文可只改正确的语言文件，新增界面文案须补齐五种语言。运营后台使用中文。沿用站内主题、控件、焦点和滚动条。不要直接覆盖上游玻璃引擎，参见[上游更新](deploy/上游更新.md)。
 4. 交互改动用 320、390、768、1440 像素宽度复核。检查浅色、暗色、键盘、触屏、减少动态效果、加载失败和空结果。用合成数据附上前后截图。纯文字修改可只附路径和改前改后对照。
-5. `git add` 只选择本次文件。运行以下适用检查，写清哪些未测。通过 Fork 发 PR 到 `ithtelab/swan-ui:main`。用 `Closes #123` 关联将要完成的任务，保留讨论则写 `Refs #123`，把示例编号换成真实编号。
+5. 用 `git add` 选择本次文件。运行下方适用的检查，写清哪些未测。通过 Fork 向 `ithtelab/swan-ui:main` 提交 PR，由维护者审核后合并。提交说明以简体中文为主，也欢迎用英文说明，维护者会在合并时整理为中文。
+
+在 [PR 描述](.github/pull_request_template.md)中用 `Closes #123` 关联要完成的任务，保留讨论则写 `Refs #123`。把示例编号换成实际编号。新增组件须关联本仓库开放的 Issue。提案中的 `slug` 应与组件目录名一致。协作检查最多核对前 12 个不同的关联编号。一次新增多个组件时，建议分开提 PR，或为每个组件关联写明 `slug` 的提案。
+
+### 在仓库根目录检查改动
 
 ```sh
 node tools/repo-check.mjs
@@ -55,7 +61,7 @@ npm --prefix prototype test
 
 ## 贡献组件时
 
-复制[章节进度条的目录结构](components/step-scrubber)，给新工程使用独立的短横线英文目录名。每个目录包含 `README.md`、`component.json` 和 `src/`。请用 [manifest 实例](components/step-scrubber/component.json)为起点，分类使用[站内分类键](liquid-glass/src/site/collection/classify.ts)，作者填公开署名。确认已阅读 [MIT](components/LICENSE) 和[设计规范](docs/design.md)。
+复制[章节进度条的目录结构](components/step-scrubber)，给新工程使用独立的短横线英文目录名。每个目录包含 `README.md`、`component.json` 和 `src/`，可另附 `README.en.md`。请用 [manifest 实例](components/step-scrubber/component.json)为起点，分类使用[站内分类键](liquid-glass/src/site/collection/classify.ts)，作者填公开署名。确认已阅读 [MIT](components/LICENSE) 和[设计规范](docs/design.md)。
 
 ```sh
 node tools/community.mjs preview step-scrubber
@@ -67,9 +73,10 @@ node tools/community.mjs preview step-scrubber
 
 ## 合并前由谁确认
 
-- **自动检查** 核对文件、组件与来源元数据、同名或同址、入口重复、编译、类型、上游一致性、构建及测试。相似条目是人工复核提示。不会抓取投稿链接，也不会把私有线上数据拿来查重。
-- **跨 PR 冲突** 新增组件必须关联开放提案。协作检查最多对照其他 12 个最早的开放 PR。若重复新增同一组件目录或同一路径的来源，后开的 PR 先暂停。普通文件交叉修改会提醒。人需继续核对同义需求、其他分支及不同地址指向同一项目的情况。
-- **维护者审核** 由 [CODEOWNERS](.github/CODEOWNERS) 指定的维护者查看范围、截图、交互、来源、许可与测试。按反馈补交到原 PR，代码发生变化后重新审核。合并后由维护者另行决定发布与回滚。
-- **授权边界** 投稿请阅读[仓库许可](LICENSE)和[第三方声明](THIRD_PARTY_NOTICES.md)。贡献者保留著作权。原创组件按 MIT 投稿，站点其他改动授权天鹅 UI 在本项目中使用、修改和分发。第三方内容要有明确来源及可分发依据。
+- **自动检查**。[工作流](.github/workflows/contributions.yml)核对文件、组件与来源元数据、编译、类型、上游一致性、构建及测试。[公开目录工具](tools/community.mjs)会拒绝归一化后相同的标识、名称或标题、相同的规范化来源网址，以及处理换行和首尾空白后完全相同的组件入口代码。相似条目只提示人工复核。工具不访问投稿网址，也不读取线上私有数据。
+- **跨 PR 冲突**。[协作检查](tools/pull-request.mjs)最多对照其他开放 PR 中最早创建的 12 个。若两个 PR 都新增同一 `components/<slug>/` 目录或同一路径的 `content/sources/*.json`，后开的 PR 检查失败，先开的收到提醒。普通文件交叉修改只提醒。请联系对方协调分工，保留一份新增记录。仍需人工核对同义需求、未比对的分支以及不同地址指向同一项目的情况。
+- **谁审 PR**　[ithtelab](https://github.com/ithtelab) 是[全站维护者](.github/CODEOWNERS)。维护者使用 Codex 复查改动、核对来源与许可、运行测试、处理冲突并整合 PR。审核意见和合并操作由维护者账号发出。更新代码请推送到原 PR，维护者会复核新版本。
+- **合并条件**　伙伴提交的 PR 需要维护者批准，检查全部通过、讨论解决后再合并。维护者自己的 PR 同样要通过检查。涉及授权范围、真实资金、用户数据处理或正式上线的变更，由站点负责人单独确认。合并不会自动部署。
+- **授权边界** 投稿请阅读[仓库许可](LICENSE)和[第三方声明](THIRD_PARTY_NOTICES.md)。贡献者保留著作权。原创组件按 MIT 投稿，已有许可的目录沿用对应许可。其他改动授权天鹅 UI 在本项目及公开仓库中使用、修改、托管和分发。第三方内容要有明确来源及可分发依据。
 
 如果只想提供设计意见，欢迎留一条带页面路径和期望结果的建议。无需提交代码，也无需接触站点管理权限。

@@ -1,13 +1,24 @@
+[天鹅 UI](../README.md)　/　**简体中文** · [English](design.en.md)
+
 # 天鹅 UI 组件设计与验收
 
 本规范适用于 `components/<slug>/` 下新增或修改的组件。**标为「参考」的数值可按作品调整，其余适用项必须通过后才能合并。** 例如，只有涉及异步操作的组件才需要验收加载和重试。
 
-先看[章节进度条的用法](../components/step-scrubber/README.md)和[可运行的入口](../components/step-scrubber/src/index.tsx)。它用三个章节演示如何定位时间，调用方可以独立替换标题、章节和播放状态。
+先看[章节进度条的用法](../components/step-scrubber/README.md)和[可运行的入口](../components/step-scrubber/src/index.tsx)。点第三章时，时间、播放头和章节高亮应一起移动。用同一个动作就能检查布局、反馈和组件接口。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/scrubber-dark.png">
+    <img src="images/scrubber.png" alt="章节进度条暂停在 0:27.4，波形下方的第二章「潮起」已高亮">
+  </picture>
+  <br>
+  <a href="images/scrubber.png">浅色桌面</a> · <a href="images/scrubber-dark.png">深色手机</a>
+</p>
 
 ## 让别人能直接试用
 
-1. 在 `components/<slug>/` 放置 `component.json` 和 `README.md`。写清组件解决的问题、适用场景、最小用法、依赖、来源及许可。修改已有接口时说明迁移方法。
-2. 在 `src/index.tsx` 引入 `./style.css`，具名导出组件和 Props 类型，默认导出可无参运行的 `Demo`。演示数据、计时器和布景由示例管理。复用组件时，页面无需挂载演示外壳。
+1. 在 `components/<slug>/` 放置 [component.json](../components/step-scrubber/component.json) 和 `README.md`。清单中的 `slug` 与目录名一致。写清组件解决的问题、适用场景、最小用法、依赖、来源及许可。修改已有接口时说明迁移方法。
+2. 在 `src/index.tsx` 引入 `./style.css`。按清单中的 `name` 具名导出组件和对应的 `<Name>Props` 类型，默认导出可无参运行的 `Demo`。演示数据、计时器和布景由示例管理。复用组件时，页面无需挂载演示外壳。
 3. 写明属性的类型、单位、默认值、取值范围和回调时机。受控组件以传入值为准。以章节进度条为例，`position` 的单位是秒，`onSeek(seconds)` 通知调用方更新位置。拖动、点章节和按方向键后都要核对读数。
 4. 在天鹅 UI 创作编辑器（Swan Studio）选择「导入文件夹」，**只选该组件的 `src/`**，确认入口为 `index.tsx`。打开即可操作，点「重新运行」能回到初始状态。预览只转换 TypeScript 语法，提交前另做类型检查。
 
@@ -26,7 +37,7 @@
 
 ## 放进其他页面仍能用
 
-- **样式隔离。** 用组件专属根类限定选择器，动画名加组件前缀。禁止改写全局 `html`、`body`、`:root` 或裸元素样式。可在根类内定义 `--swan-<slug>-*` 变量，给外部主题变量提供回退值。独立预览不能依赖主站注入样式。
+- **样式隔离。** 用根类 `.swan-<slug>` 限定选择器，动画名加组件前缀。禁止改写全局 `html`、`body`、`:root` 或裸元素样式。可在根类内定义 `--swan-<slug>-*` 变量，给外部主题变量提供回退值。独立预览不能依赖主站注入样式。
 - **主题与宽度。** 分别在 320、390、768、1440 CSS px 宽度检查浅色和深色。再把组件放进宽页的 320 px 侧栏，检查浏览器缩放至 200% 后的布局。内容可换行，弹层末项可达，页面无意外横向滚动。宽表等确需横向滚动的内容在组件内部滚动。
 - **语言。** 用中文和两倍长度的标签测试换行，保留关键数值和操作名称。声明支持英文、日文、韩文或土耳其文时逐一核对。支持从右向左排版时，用 `dir="rtl"` 检查对齐、阅读顺序和方向键。优先使用 `padding-inline`、`text-align: start` 等逻辑属性。
 - **多个实例。** 同页渲染两份，一份的操作不得改变另一份的状态或焦点。表单标签、描述和浮层引用的 ID 在各实例间保持唯一。
@@ -45,7 +56,7 @@
 
 ## PR 自检
 
-作者在 PR 中填写实测结果，审核者按同一路径复验。注明设备或模拟方式，以及未覆盖和不适用的项目。
+作者在 PR 中填写实测结果，审核者按同一路径复验。注明设备或模拟方式，以及未覆盖和不适用的项目。新增组件请按[贡献指南](../CONTRIBUTING.md)关联提案。
 
 - [ ] 已从仓库根目录运行 `node tools/community.mjs check`，核对清单、入口、依赖、署名和许可。
 - [ ] 已在工作室导入 `src/` 并重新运行，附上最短复现步骤与期望结果。

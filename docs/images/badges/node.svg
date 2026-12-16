@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="109" height="24" viewBox="0 0 109 24" role="img" aria-label="Node.js 24">
+  <title>Node.js 24</title>
+  <clipPath id="shape"><rect width="109" height="24" rx="6"/></clipPath>
+  <g clip-path="url(#shape)">
+    <path fill="#222b3e" d="M0 0h78v24H0z"/>
+    <path fill="#137659" d="M78 0h31v24H78z"/>
+  </g>
+  <g transform="translate(7 5)" fill="none" stroke="#fff" stroke-width="1.12" stroke-linecap="round" stroke-linejoin="round"><path d="m7 0.7 5.6 3.2v6.2L7 13.3l-5.6-3.2V3.9Z"/><path d="M4.8 9.5v-5l4.4 5v-5"/></g>
+  <g fill="#fff" font-size="12" font-family="system-ui, Segoe UI, sans-serif" font-weight="600" text-anchor="middle">
+    <text x="48" y="16.2">Node.js</text><text x="93.5" y="16.2">24</text>
+  </g>
+</svg>

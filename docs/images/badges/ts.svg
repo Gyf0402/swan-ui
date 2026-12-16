@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="122" height="24" viewBox="0 0 122 24" role="img" aria-label="TypeScript 7">
+  <title>TypeScript 7</title>
+  <clipPath id="shape"><rect width="122" height="24" rx="6"/></clipPath>
+  <g clip-path="url(#shape)">
+    <path fill="#222b3e" d="M0 0h98v24H0z"/>
+    <path fill="#2258c5" d="M98 0h24v24H98z"/>
+  </g>
+  <g transform="translate(7 5)" fill="none" stroke="#fff" stroke-width="1.12" stroke-linecap="round" stroke-linejoin="round"><rect x=".8" y=".8" width="12.4" height="12.4" rx="2"/><path d="M2.7 5.8h4.1m-2.1 0v5m6.6-4.5c-1.7-1.2-3.8-.05-2.5 1.4.55.5 2.8.5 2.5 1.9-.2 1.1-1.8 1.5-3 .55"/></g>
+  <g fill="#fff" font-size="12" font-family="system-ui, Segoe UI, sans-serif" font-weight="600" text-anchor="middle">
+    <text x="58" y="16.2">TypeScript</text><text x="110" y="16.2">7</text>
+  </g>
+</svg>

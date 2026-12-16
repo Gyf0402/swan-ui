@@ -1,31 +1,66 @@
+<p align="center"><strong>简体中文</strong>　·　<a href="README.en.md">English</a></p>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/cover-zh-dark.png"><img src="docs/images/cover-zh.png" alt="天鹅 UI · 从一个按钮到整个页面。" width="100%"></picture>
+
 <div align="center">
-  <img src="liquid-glass/public/swan.svg" alt="" width="48" height="48">
-  <h1>天鹅 UI · Swan UI</h1>
-  <p>一起建设一个能搜索、动手试、查看实现、分享作品的界面设计网站。</p>
-  <p><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready">认领站点任务</a> · <a href="CONTRIBUTING.md">如何贡献</a> · <a href="docs/content.md">改页面与内容</a> · <a href="docs/design.md">组件规范</a> · <a href="docs/develop.md">本地开发</a></p>
+
+### 一起做更好用的 UI 资源库
+
+挑选交互组件，试用整页案例，边写代码边看效果。
+
 </div>
 
-![天鹅 UI 公开版首页](docs/images/home.png)
+<p align="center">
+  <a href="liquid-glass/package.json"><img alt="React 19" height="20" src="docs/images/badges/react.svg"></a>&nbsp;<a href="liquid-glass/tsconfig.json"><img alt="TypeScript 7" height="20" src="docs/images/badges/ts.svg"></a>
+  <a href="prototype/package.json"><img alt="Node.js 24" height="20" src="docs/images/badges/node.svg"></a>
+</p>
 
-**这里维护的是天鹅 UI 网站本身。** 可以从手机上一个难点的按钮、一段看不懂的说明开始，也可以一起改产品流程、搜索、社区、创作工具、运营后台和服务端。网站支持中文、英文、日文、韩文和土耳其文，运营后台使用中文。
+<p align="center">
+  <a href="liquid-glass/public/changelog.md"><img alt="Swan UI v3.5.1" height="24" src="docs/images/badges/version.svg"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready"><img alt="可认领的任务" height="22" src="https://img.shields.io/github/issues/ithtelab/swan-ui/ready?label=%E5%8F%AF%E8%AE%A4%E9%A2%86&amp;color=1c7b61&amp;labelColor=303746&amp;style=flat"></a>
+  <a href="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml"><img alt="构建与测试" height="22" src="https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml/badge.svg?branch=main"></a>&nbsp;<a href="https://github.com/ithtelab/swan-ui/stargazers"><img alt="GitHub Stars" height="22" src="https://img.shields.io/github/stars/ithtelab/swan-ui?style=flat&amp;logo=github&amp;label=Stars&amp;color=2765dc"></a>
+</p>
 
-## 你想改哪里？
+<p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready">认领任务</a>　·　<a href="docs/develop.md">本地开发</a>　·　<a href="CONTRIBUTING.md">共创指南</a></strong></p>
 
-| 我想做的事 | 从这些文件开始 |
-| --- | --- |
-| 改首页、导航与页脚 | [首页](liquid-glass/src/routes/%7B-%24locale%7D/index.tsx) · [首页文案](liquid-glass/src/site/home-copy.ts) · [导航](liquid-glass/src/site/header.tsx) · [页脚](liquid-glass/src/site/chrome.tsx) |
-| 让组件更容易找到 | [组件库](liquid-glass/src/site/collection/gallery.tsx) · [搜索词](liquid-glass/src/site/collection/search-terms.ts) · [推荐](prototype/src/recommendations.mjs) |
-| 改网站案例与设计流程 | [交互案例](liquid-glass/src/site/collection/showcase) · [流程内容](liquid-glass/src/site/collection/scenes.ts) · [编辑范例](docs/content.md) |
-| 参与社区、工作台与创作者工具 | [社区](liquid-glass/src/site/space/community.tsx) · [工作台](liquid-glass/src/site/space/workspace.tsx) · [编辑器](liquid-glass/src/site/space/lab-editor.tsx) · [收益](liquid-glass/src/site/space/income.tsx) |
-| 改运营后台与站点服务 | [后台导航](liquid-glass/src/site/ops/admin.tsx) · [统计](liquid-glass/src/site/ops/analytics.tsx) · [API](prototype/server.mjs) · [服务端模块](prototype/src) · [测试](prototype/tests) |
-| 写文档、翻译或 AI 接入 | [文档源](liquid-glass/src/docs) · [AI 页面](liquid-glass/src/site/swan-ai.tsx) · [CLI 和 VS Code](integrations/README.md) |
-| 贡献原创交互组件 | [提议组件](https://github.com/ithtelab/swan-ui/issues/new?template=component.yml) · [设计与验收](docs/design.md) · [章节进度条实例](components/step-scrubber) |
+## 站点巡览
 
-站点页脚的「改进本页」直接打开对应的源码。「一起建设天鹅 UI」回到这个仓库。修正一句文案可以直接使用 GitHub 的铅笔按钮，提交到自己的分支并创建 Pull Request。
+<p align="center">
+  <a href="docs/images/library.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/library-dark.png"><img src="docs/images/library.png" alt="组件库里可筛选、试用的交互作品" width="49%"></picture></a>
+  <a href="docs/images/studio.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/studio-dark.png"><img src="docs/images/studio.png" alt="全屏编辑器中的音频播放器和实时预览" width="49%"></picture></a>
+</p>
 
-## 在本机跑整站
+<p align="center"><a href="liquid-glass/src/site/collection/gallery.tsx">组件库</a>　 · 　<a href="liquid-glass/src/site/space/lab-editor.tsx">创作工作台</a></p>
 
-准备 Git、Node.js 24.16 或同系列更新版本、npm 和 pnpm 10.8.1。首次参与请先 [Fork](https://github.com/ithtelab/swan-ui/fork)，下面的克隆地址可换成自己的 Fork。
+<p align="center">
+  <a href="docs/images/tide.png"><img width="49%" alt="潮汐里海岛旅行案例" src="docs/images/tide.png"></a>
+  <a href="docs/images/operations.png"><img width="49%" alt="运营总览与演示访问数据" src="docs/images/operations.png"></a>
+</p>
+
+<p align="center"><a href="liquid-glass/src/site/collection/showcase">原创网站案例</a>　 · 　<a href="liquid-glass/src/site/ops/admin.tsx">运营后台</a></p>
+
+## 一起做这个站点
+
+试着把一句文案写得更清楚，或让手机上的按钮更容易点到。点击站点页脚的「改进本页」，就能找到对应的源文件。
+
+| 想改什么 | 从哪里开始 |
+| :--- | :--- |
+| 首页与导航 | [页面](liquid-glass/src/routes/%7B-%24locale%7D/index.tsx)　[文案](liquid-glass/src/site/home-copy.ts)　[导航](liquid-glass/src/site/header.tsx)　[页脚](liquid-glass/src/site/chrome.tsx) |
+| 搜索与推荐 | [组件库](liquid-glass/src/site/collection/gallery.tsx)　[搜索词](liquid-glass/src/site/collection/search-terms.ts)　[相关推荐](prototype/src/recommendations.mjs) |
+| 网站案例与设计灵感 | [案例源码](liquid-glass/src/site/collection/showcase)　[交互流程](liquid-glass/src/site/collection/scenes.ts)　[编辑指南](docs/content.md) |
+| 社区与创作工具 | [社区](liquid-glass/src/site/space/community.tsx)　[工作台](liquid-glass/src/site/space/workspace.tsx)　[编辑器](liquid-glass/src/site/space/lab-editor.tsx)　[收益](liquid-glass/src/site/space/income.tsx) |
+| 运营与站点服务 | [后台](liquid-glass/src/site/ops/admin.tsx)　[统计](liquid-glass/src/site/ops/analytics.tsx)　[接口](prototype/server.mjs)　[服务端](prototype/README.md)　[测试](prototype/tests) |
+| 文档与 AI 工具 | [译文](liquid-glass/src/docs)　[AI 接入](liquid-glass/src/site/swan-ai.tsx)　[CLI 与 VS Code](integrations/README.md) |
+| 原创组件 | [组件提案](https://github.com/ithtelab/swan-ui/issues/new?template=component.yml)　[设计与验收](docs/design.md)　[章节进度条示例](components/step-scrubber) |
+
+### 第一次参与
+
+1. **选任务。** 看[可认领的任务](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready)和[进行中的 PR](https://github.com/ithtelab/swan-ui/pulls)。也可以用 `node tools/community.mjs find "登录"` 查现成实现。
+2. **对齐范围。** 留言说说你准备改哪里、先做哪一步。维护者确认后把任务标为 `claimed`。新功能先[提案](https://github.com/ithtelab/swan-ui/issues/new?template=site.yml)，错字或简单修复可直接提 PR。
+3. **提交改动。** 写上 `Closes #编号` 和复验步骤。改了界面请附桌面、手机截图。站点维护者审核和整合，详情见[贡献指南](CONTRIBUTING.md)。
+
+## 本地启动
+
+使用 **Node.js 24.16+（24.x）**、**pnpm 10.8.1**、npm 和 Git。准备投稿时先 [Fork](https://github.com/ithtelab/swan-ui/fork)，将下面的地址换成你自己的仓库。
 
 ```sh
 git clone https://github.com/ithtelab/swan-ui.git
@@ -35,20 +70,29 @@ pnpm --dir liquid-glass install --frozen-lockfile --ignore-scripts
 node tools/dev.mjs
 ```
 
-打开 [首页](http://127.0.0.1:4173/)、[创作者工作台](http://127.0.0.1:4173/dashboard) 或 [运营后台](http://127.0.0.1:4173/admin)。前端支持热更新。两个角色使用临时合成数据，可分别在普通窗口和无痕窗口体验。进程重启会重置演示数据，无需云端账号、邮件、支付渠道或生产数据库。
+打开 [首页](http://127.0.0.1:4173/) · [创作工作台](http://127.0.0.1:4173/dashboard) · [运营后台](http://127.0.0.1:4173/admin)。前端支持热更新。临时演示数据会在重启后重置，普通窗口和无痕窗口可以分别体验两种身份。
 
-[详细开发说明](docs/develop.md) · [发布构建](deploy/README.md) · [发布包检查](deploy/发布包检查.md)
+<details>
+<summary><strong>预览第一个组件，运行提交检查</strong></summary>
 
-## 减少重复工作
+```sh
+node tools/community.mjs preview step-scrubber
+node tools/community.mjs check
+node tools/repo-check.mjs
+```
 
-1. 在 [Issues](https://github.com/ithtelab/swan-ui/issues) 和 [正在审阅的 PR](https://github.com/ithtelab/swan-ui/pulls) 搜索功能词。也可在仓库根目录运行 `node tools/community.mjs find "登录"`，查站内内容、英文名、标签或公开原址。
-2. 已有人在做时，优先提出可以分担的部分。大改动和新增组件先说明场景、与现有方案的区别、复验方法。小修复直接提 PR。
-3. 维护者确认范围后标记认领。修改后附复验步骤和必要截图，关联任务，等待审核。**合并代码、收录推荐和部署网站是三个独立操作。**
+用浏览器打开 `build/step-scrubber.html`，或将 `build/step-scrubber.swan.json` 导入工作台。仓库检查针对 Git 暂存区，执行前请暂存要提交的文件。
 
-## 公开范围与许可
+[本地开发](docs/develop.md) · [前端导航](liquid-glass/README.md) · [完整检查清单](CONTRIBUTING.md#在仓库根目录检查改动)
 
-仓库包含前台、创作工作台、管理后台、服务端、集成工具、测试与部署脚本。未附个人数据库、私有图库、付费组件快照、用户上传或宣传片。利用第三方资源需要另行确认展示与再分发授权。
+</details>
 
-**欢迎 Fork、本地运行、修改和提 PR。** 独立部署或商业使用整站请先获得授权。原创投稿组件使用 [MIT](components/LICENSE)，可保留署名和许可复用及商用。网站代码、品牌和第三方材料的具体范围见[许可说明](LICENSE)及[第三方声明](THIRD_PARTY_NOTICES.md)。
+## 使用范围与署名
 
-玻璃组件和扫光效果来自 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) · Bilal Abdullah Gürşen · [MIT](liquid-glass/LICENSE)。[更新方式](deploy/上游更新.md)。
+- **整站代码**　欢迎 Fork、本地运行、修改和提交 PR。独立部署或商业使用整站须另获授权，详见[整站许可](LICENSE)。合并代码不会触发网站发布。
+- **原创组件**　按 [MIT](components/LICENSE) 许可复用和商用，保留版权与许可声明。第三方代码、字体、品牌和素材遵循[各自的授权](THIRD_PARTY_NOTICES.md)。
+- **玻璃组件与扫光效果**　来自 Bilal Abdullah Gürşen 的 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) · [MIT](liquid-glass/LICENSE) · [上游更新](deploy/上游更新.md)。
+
+仓库包含网站前台、工作台、运营后台、服务端和开发工具。界面实拍使用演示数据。仓库不含私人数据库、付费资源快照、用户上传或宣传片。
+
+<p align="center"><a href="docs/images/home.png">查看首页实拍</a>　·　<a href="https://github.com/ithtelab/swan-ui/issues/new?template=bug.yml">报告问题</a>　·　<a href="https://github.com/ithtelab/swan-ui/issues/new?template=site.yml">提出想法</a></p>
