@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { PortalInput } from './portal'
 import { localizedPath, type Locale } from '../i18n'
 import { type Desk, type Resource, ApiIssue } from './model'
@@ -17,6 +18,12 @@ function dayOf(timestamp:number) {
 function Folder({index}:{index:number}) {
   const hue=[218,266,168,28,334,194][index%6]
   return <span aria-hidden className="ws-folder-art" style={{'--tone':hue} as CSSProperties}><i/><b/></span>
+}
+
+// The archive row's second line: how many items a folder holds, in the tab's language.
+function folderCount(locale:Locale,count:number) {
+  const value=new Intl.NumberFormat(locale).format(count)
+  return {zh:`${value} 项`,en:`${value} items`,ko:`${value}개`,ja:`${value}件`,tr:`${value} öğe`}[locale]
 }
 
 function folderTab(value:string,label:string,count:number,index:number) {
@@ -155,11 +162,16 @@ export function Library({desk,recent,locale,patch,pending}:Props) {
       text={changed?t.reset:t.browse} action={()=>{if(!changed)return location.assign(localizedPath('/components',locale));choose('');filter('all');query('')}}/>}
     {modal&&<Dialog title={modal.action==='file'?t.add:t[modal.action]} onClose={()=>dialog()}>
       {modal.action==='file'?<>
-        <div className="ws-file-list">{desk.folders.map(f=><label key={f.id}>
-          <input type="checkbox" checked={moving?.folder===f.id?moving.include:f.items.includes(modal.id!)} disabled={pending}
-            onChange={e=>void mutate({action:'file',id:modal.id,folder:f.id,include:e.target.checked})}/>
-          <span>{f.name}</span><small>{f.items.length}</small>
-        </label>)}</div>
+        <div className="ws-file-list" role="group" aria-label={t.folder}>{desk.folders.map(f=>{
+          const include=moving?.folder===f.id?moving.include:f.items.includes(modal.id!)
+          // One glass Checkbox per folder: its own label names the folder and says how many
+          // items it holds, so the row carries no second label and one press toggles once.
+          return <div className="ws-file-row" key={f.id}>
+            <Checkbox size="sm" label={f.name} description={folderCount(locale,f.items.length)}
+              checked={include} disabled={pending}
+              onChange={next=>void mutate({action:'file',id:modal.id,folder:f.id,include:next})}/>
+          </div>
+        })}</div>
         <footer><GlassButton size="sm" onClick={()=>dialog({action:'newFolder',id:modal.id})}>{t.newFolder}</GlassButton>
           <GlassButton size="sm" material="tinted" className="uc-primary" onClick={()=>dialog()}>{t.done}</GlassButton></footer>
       </>:<form onSubmit={e=>{
