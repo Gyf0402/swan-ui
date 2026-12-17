@@ -55,7 +55,10 @@ Install Python and Playwright with Chromium. The check runs locally and manages 
 python -B -X utf8 -u tools/pilot/site/verify-browser.py
 python -B -X utf8 -u tools/pilot/site/verify-studio.py
 python -B -X utf8 -u tools/pilot/site/verify-commerce.py
+python -B -X utf8 -u tools/pilot/site/verify-wallet.py
 ```
+
+The wallet check starts and renews a demo membership in one tab, then replays both earlier account responses. It verifies paid totals, order rows and expiry before switching to a different synthetic account. The old workspace's account hint should result in HTTP 409. The new account sees only its own wallet. Legacy GET requests without a hint follow the current session.
 
 The commerce check creates separate buyer, author and operator sessions. Two clicks must submit one demo payment. A failed refresh and a stale order response exercise receipt identity, keyboard focus and paid state. The check then reconciles refunds, holds, payouts and local dates across the three views. No payment provider is involved.
 
