@@ -31,7 +31,8 @@ test('后台入口、名册、审计和站长配置的读权限', () => {
 test('按动作区分写权限，批量入口不能借用备注权限', () => {
   assert.equal(row('quality', 'PATCH', 'note'), '写 quality.note ✓ ✓ ✓ — ✓ — —')
   assert.equal(row('quality', 'PATCH', 'resolve'), '写 quality.manage ✓ ✓ ✓ — — — —')
-  assert.equal(row('quality', 'PATCH', 'batch'), '写 quality.manage ✓ ✓ ✓ — — — —')
+  assert.equal(row('quality', 'PATCH', 'batch'), '写 quality.manage 待核 待核 待核 — — — —')
+  assert.equal(row('quality', 'PATCH', 'assign'), '写 quality.manage 待核 待核 待核 — — — —')
   assert.equal(row('business', 'PATCH', 'settings'), '写 finance.settings ✓ — — ✓ — — —')
   assert.equal(row('settings', 'PATCH'), '写 owner ✓ — — — — — —')
   for (const cells of rows) {
@@ -44,6 +45,22 @@ test('财务回避和角色变更仍需对象级判断', () => {
   assert.equal(row('business', 'PATCH', 'approve'), '写 finance.manage 待核 — — 待核 — — —')
   assert.equal(row('roles', 'PATCH'), '写 roles.manage 待核 — — — — — —')
   assert.match(roleTable(), /对象级：.*不可自批/)
+})
+
+test('报告与导入预览保留实际 PATCH 门槛，并列出业务副作用和环境差异', () => {
+  const note = (name, action = '—') => rows.find(([path, verb, variant]) =>
+    path === '/api/admin/' + name && verb === 'PATCH' && variant === action).at(-1)
+  assert.equal(row('health','PATCH'), '读 owner ✓ — — — — — —')
+  assert.equal(row('curate','PATCH','inspect'), '读 content.edit ✓ ✓ — — — — —')
+  assert.equal(row('curate','PATCH','batch'), '写 content.edit ✓ ✓ — — — — —')
+  assert.match(note('curate','batch'), /预览签名/)
+  assert.match(note('health'), /临时文件/)
+  assert.match(note('roles'), /已停用/)
+  assert.match(note('quality','assign'), /已启用.*quality.manage/)
+  assert.match(note('quality','batch'), /逐项.*quality.note/)
+  for (const step of ['smtp','test']) assert.match(note('delivery',step), /非演示环境.*当前密码/)
+  assert.doesNotMatch(note('delivery','policy'), /密码/)
+  assert.match(note('member','authorize'), /核验身份.*非演示环境.*当前密码/)
 })
 
 test('未知路径、方法和动作不继承默认权限，不输出输入记录', () => {
