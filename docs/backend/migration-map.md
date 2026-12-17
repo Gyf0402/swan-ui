@@ -68,7 +68,7 @@ node tools/pilot/postgres/board-check.mjs
 node tools/pilot/postgres/drill.mjs
 ```
 
-[角色表与身份样本](../../tools/pilot/access/)检查动作权限，比较两套 Node 读法生成的 16 条合成响应。Go 身份读取需另做对照。[项目板导入](../../tools/pilot/postgres/board-check.mjs)验证六种错误关联全部回滚。[恢复演练](../../tools/pilot/postgres/drill.mjs)核对签名恢复、增量回放与重新登录。写入切换需另行确认。
+[角色表](../../tools/pilot/access/role-table.test.mjs)与[身份样本](../../tools/pilot/access/identity-cases.test.mjs)检查动作权限，比较两套 Node 读法生成的 16 条合成响应。Go 身份读取需另做对照。[项目板导入](../../tools/pilot/postgres/board-check.mjs)验证六种错误关联全部回滚。[恢复演练](../../tools/pilot/postgres/drill.mjs)核对签名恢复、增量回放与重新登录。写入切换需另行确认。
 
 ## 全站验收记录
 

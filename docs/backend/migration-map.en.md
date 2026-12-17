@@ -68,7 +68,7 @@ node tools/pilot/postgres/board-check.mjs
 node tools/pilot/postgres/drill.mjs
 ```
 
-The [role and identity checks](../../tools/pilot/access/) compare a role matrix and 16 synthetic responses from two Node readers. The Go reader needs a separate comparison. [Board import](../../tools/pilot/postgres/board-check.mjs) rejects six invalid fixtures. [Recovery](../../tools/pilot/postgres/drill.mjs) checks signed restore, replay and fresh login. Keep the original writer until the separate write cutover has been approved.
+The [role](../../tools/pilot/access/role-table.test.mjs) and [identity](../../tools/pilot/access/identity-cases.test.mjs) checks compare a role matrix and 16 synthetic responses from two Node readers. The Go reader needs a separate comparison. [Board import](../../tools/pilot/postgres/board-check.mjs) rejects six invalid fixtures. [Recovery](../../tools/pilot/postgres/drill.mjs) checks signed restore, replay and fresh login. Keep the original writer until the separate write cutover has been approved.
 
 ## Site-wide acceptance records
 
