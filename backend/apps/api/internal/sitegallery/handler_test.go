@@ -168,6 +168,36 @@ func TestDeliveryRecheck(t *testing.T) {
 	}
 }
 
+func TestSameRevisionSummaryChangeRejectedAtDelivery(t *testing.T) {
+	old := edition("sw-old", 100)
+	old["description"] = "old summary"
+	before := marshal(t, state(7, old))
+	next := edition("sw-old", 100)
+	next["description"] = "new summary"
+	after := marshal(t, state(7, next))
+	var calls atomic.Int32
+	s := server(t, func(context.Context) ([]byte, error) {
+		if calls.Add(1) == 1 {
+			return before, nil
+		}
+		return after, nil
+	})
+
+	// The source changes while the first response is between load and delivery
+	// recheck. The revision stayed 7, so the changed digest must not be served.
+	stale := get(s, "group=creator")
+	stale.check(t, 503)
+	if bytes.Contains(stale.body, []byte("old summary")) || bytes.Contains(stale.body, []byte("new summary")) {
+		t.Fatal("delivery recheck leaked summary")
+	}
+
+	fresh := get(s, "group=creator").page(t)
+	if fresh.Revision != 7 || len(fresh.Items) != 1 || fresh.Items[0].ID != "sw-old" ||
+		fresh.Items[0].Work == nil || fresh.Items[0].Work.Description != "new summary" {
+		t.Fatalf("did not serve the new same-revision summary: %+v", fresh)
+	}
+}
+
 func TestOutOfOrderPublication(t *testing.T) {
 	for _, stage := range []int32{1, 2} {
 		for _, rev := range []int{7, 8} {
