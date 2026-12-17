@@ -22,7 +22,7 @@
 
 <p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen">查找任务</a>　·　<a href="docs/develop.md">本地开发</a>　·　<a href="CONTRIBUTING.md">共创指南</a></strong></p>
 
-<p align="center">共创同步点　<strong>2026.12.16 补丁 1</strong>　·　<a href="docs/sync-2026-12-16.md">同步代码与查看验收</a></p>
+<p align="center"><strong><a href="backend/README.md">新后端本机试用</a></strong>　·　<a href="docs/backend/migration-map.md">全站迁移清单</a>　·　<a href="docs/backend/review.md">一起审查与优化</a></p>
 
 ## 站点巡览
 
@@ -42,7 +42,9 @@
 
 ## 一起做这个站点
 
-**[全站架构图](docs/architecture.md)**　·　[第三阶段任务](https://github.com/ithtelab/swan-ui/milestone/2)　·　[第一次贡献](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[自动认领](docs/actions.md)
+Go、PostgreSQL 迁移脚本和独立的 Node.js 编译服务已放在 [backend/](backend/README.md)。只用合成数据就能验证目录、编译、撤权和回退。原站和演示站仍走现有入口。
+
+**[全站架构图](docs/architecture.md)**　·　[后端重构进度](https://github.com/ithtelab/swan-ui/issues/167)　·　[第一次贡献](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[自动认领](docs/actions.md)
 
 试着把一句文案写得更清楚，或让手机上的按钮更容易点到。点击站点页脚的「改进本页」，就能找到对应的源文件。
 
