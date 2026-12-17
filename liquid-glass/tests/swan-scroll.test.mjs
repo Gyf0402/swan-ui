@@ -174,7 +174,7 @@ async function mountScroll({
 
   let cleanup = null
   const scope = {
-    Date: { now: () => now },
+    performance: { now: () => now },
     Math,
     document,
     window: windowObj,
@@ -316,6 +316,47 @@ test('连续滚动帧不再读取布局几何属性，并节流隐藏定时器',
   assert.equal(env.pendingTimerCount(), 0)
 
   env.unmount()
+})
+
+test('只有溢出区增减时，在滚动停止后合并校准一次，回到真实底部', async () => {
+  const env = await mountScroll({ viewportHeight: 800, scrollHeight: 4000, trackHeight: 760 })
+  env.resetCounts()
+  // An absolutely positioned child expands the scroll area but neither
+  // observed box changes. The user never passes the cached upper bound.
+  env.state.scrollHeight = 8000
+  env.fireScroll(1200)
+  env.flushFrames()
+  env.advanceTime(919)
+  assert.equal(env.counts.pageScrollHeight, 0)
+  env.advanceTime(1)
+  env.flushFrames()
+  assert.equal(env.counts.pageScrollHeight, 1)
+  assert.equal(env.thumb.style.height, '76px')
+  assert.equal(env.thumb.style.transform, 'translate3d(0,114.00px,0)')
+  // Removing that child at the bottom clamps scrollTop. The new value is
+  // below the old maximum, so only a final geometry check can detect it.
+  env.fireScroll(7200)
+  env.flushFrames()
+  env.state.scrollHeight = 4000
+  env.fireScroll(3200)
+  env.flushFrames()
+  env.advanceTime(920)
+  assert.equal(env.pendingFrameCount(), 1)
+  env.flushFrames()
+  assert.equal(env.counts.pageScrollHeight, 2)
+  assert.equal(env.thumb.style.height, '152px')
+  assert.equal(env.thumb.style.transform, 'translate3d(0,608.00px,0)')
+  env.fireScroll(120)
+  env.advanceTime(920)
+  env.fireResizeObserver()
+  assert.equal(env.pendingFrameCount(), 1)
+  env.flushFrames()
+  assert.equal(env.counts.pageScrollHeight, 3)
+  env.fireScroll(40)
+  env.advanceTime(920)
+  env.unmount()
+  assert.equal(env.pendingFrameCount(), 0)
+  assert.equal(env.pendingTimerCount(), 0)
 })
 
 test('内容尺寸变更、越界滚动自愈与零高度视口均保持准确状态', async () => {

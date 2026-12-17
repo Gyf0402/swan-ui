@@ -29,7 +29,7 @@ export function SwanScroll() {
 
     const hide = () => {
       timer = 0
-      const remaining = hideAt - Date.now()
+      const remaining = hideAt - performance.now()
       if (remaining > 0) {
         timer = window.setTimeout(hide, remaining)
         return
@@ -37,10 +37,14 @@ export function SwanScroll() {
       if (moving) {
         moving = false
         delete track.dataset.moving
+        // An absolute child can grow or shrink the scrollable overflow
+        // without resizing body or html. Recheck once after this burst,
+        // sharing a frame with any ResizeObserver notification.
+        refreshLayout()
       }
     }
     const show = () => {
-      hideAt = Date.now() + 920
+      hideAt = performance.now() + 920
       if (!moving) {
         moving = true
         track.dataset.moving = ''
