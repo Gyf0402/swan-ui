@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { usePublication } from '../publication'
+import { siteWrite } from '../write-policy.ts'
 import type { Category } from '../collection/classify'
 import type { SnapshotEntry } from '../collection/snapshot'
 import type { Site } from '../collection/motion-sites'
@@ -50,6 +51,7 @@ export class ApiIssue extends Error {
 }
 export async function api<T>(url:string,body?:unknown,account?:string,signal?:AbortSignal):Promise<T> {
   const response=await fetch(url,{method:body===undefined?'GET':url==='/api/desk'||url.startsWith('/api/admin/')?'PATCH':'POST',
+    ...(body===undefined?{}:siteWrite),
     headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(account&&(body!==undefined||url==='/api/market')?{'X-Swan-Account':account}:{})},
     body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal})
   const data=await response.json().catch(()=>null)

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from '@tanstack/react-router'
+import { siteWrite } from './write-policy.ts'
 import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { useMeasurements, usePrivacy } from './activity'
 import type { Locale } from './i18n'
@@ -103,7 +104,7 @@ function PageViews({ enabled }: { enabled: boolean }) {
         sessionStorage.setItem('swan:last-view',String(time))
       } catch { /* private storage is not available */ }
       void fetch('/api/visit', {
-        method:'POST', credentials:'omit', referrerPolicy:'no-referrer', keepalive:true,
+        ...siteWrite, method:'POST', credentials:'omit', keepalive:true,
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({path, mobile:window.innerWidth < 768, start}),
       }).catch(() => {})
