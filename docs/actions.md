@@ -36,6 +36,15 @@ node tools/community.mjs check
 node --test tools/pilot/gallery/*.test.mjs tools/pilot/roadmap/*.test.mjs
 ```
 
+Go 试点使用 Go 1.26 系列，只读取公开模块，测试服务限回环。`Site build and tests` 会同时运行两套试点；性能数字只记录，不作为跨机器通过阈值。
+
+```sh
+go -C tools/pilot/roadmap test -count=1 ./...
+node tools/pilot/roadmap/compare.mjs
+go -C tools/pilot/gallery test -count=1 ./...
+go -C tools/pilot/gallery vet ./...
+```
+
 工作流语法使用 [actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12)，在仓库根目录运行 `actionlint`。发起 PR 前查重，在正文写明 `Closes #任务编号` 和测试结果。
 
 ### 维护者须知
