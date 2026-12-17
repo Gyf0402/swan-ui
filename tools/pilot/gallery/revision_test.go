@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -116,13 +117,9 @@ func revisionAI(g *Gallery) []string {
 	return slices.Clone(g.current.ai)
 }
 
-func revisionMatch(body []byte, expected revisionExpected, path string) bool {
-	for _, state := range []string{"A", "B", "C"} {
-		if bytes.Equal(body, expected[state][path]) {
-			return true
-		}
-	}
-	return false
+func revisionMatch(body []byte, expected revisionExpected, path string, allowA bool) bool {
+	return (allowA && bytes.Equal(body, expected["A"][path])) ||
+		bytes.Equal(body, expected["B"][path]) || bytes.Equal(body, expected["C"][path])
 }
 
 func TestRevisionSnapshots(t *testing.T) {
@@ -152,7 +149,7 @@ func TestRevisionSnapshots(t *testing.T) {
 	}
 	ai := revisionAI(&aiGallery)
 	if !slices.Contains(ai, "sw-revision-a") || slices.Contains(ai, "sw-revision-b") ||
-		!slices.Contains(ai, "21st-revision-a") {
+		!slices.Contains(ai, "21st-revision-a") || !slices.Contains(ai, "21st-revision-b") {
 		t.Fatalf("state A AI scope: %v", ai)
 	}
 	if err := aiGallery.Replace(manifest, states[1].raw); err != nil {
@@ -160,7 +157,7 @@ func TestRevisionSnapshots(t *testing.T) {
 	}
 	ai = revisionAI(&aiGallery)
 	if slices.Contains(ai, "sw-revision-a") || slices.Contains(ai, "sw-revision-b") ||
-		slices.Contains(ai, "21st-revision-a") {
+		slices.Contains(ai, "21st-revision-a") || slices.Contains(ai, "21st-revision-b") {
 		t.Fatalf("state B AI scope: %v", ai)
 	}
 	if err := aiGallery.Replace(manifest, states[2].raw); err != nil {
@@ -168,7 +165,7 @@ func TestRevisionSnapshots(t *testing.T) {
 	}
 	ai = revisionAI(&aiGallery)
 	if !slices.Contains(ai, "sw-revision-a") || slices.Contains(ai, "sw-revision-b") ||
-		slices.Contains(ai, "21st-revision-a") {
+		slices.Contains(ai, "21st-revision-a") || !slices.Contains(ai, "21st-revision-b") {
 		t.Fatalf("state C AI scope: %v", ai)
 	}
 	if aiGallery.revision != 2 {
@@ -178,34 +175,30 @@ func TestRevisionSnapshots(t *testing.T) {
 
 func TestRevisionFailures(t *testing.T) {
 	manifest, states, expected := revisionFixture(t)
-	data, err := decode(manifest)
-	if err != nil {
+	// Change only the checksum so the catalog remains independently valid.
+	var envelope struct{ SHA256 string }
+	if err := json.Unmarshal(manifest, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	var g Gallery
-	if err := g.Replace(manifest, states[2].raw); err != nil {
-		t.Fatal(err)
-	}
-	hiddenID := data.Entries[0].ID
-	badManifest := bytes.Replace(manifest, []byte(hiddenID), []byte(hiddenID+"-tampered"), 1)
+	badManifest := bytes.Replace(manifest, []byte(envelope.SHA256), bytes.Repeat([]byte("0"), len(envelope.SHA256)), 1)
 	if bytes.Equal(badManifest, manifest) {
-		t.Fatal("manifest did not contain a revision marker")
+		t.Fatal("failed to corrupt the catalog checksum")
 	}
-	regressed := append([]byte(nil), states[0].raw...)
 	cases := []struct {
-		name string
-		raw  []byte
+		name            string
+		manifest, state []byte
 	}{
-		{"digest", badManifest},
-		{"revision", regressed},
-		{"missing-state", []byte("{}")},
+		{"digest", badManifest, states[2].raw},
+		{"revision", manifest, states[0].raw},
+		{"missing-state", manifest, []byte("{}")},
 	}
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {
+			var g Gallery
 			if err := g.Replace(manifest, states[2].raw); err != nil {
 				t.Fatal(err)
 			}
-			if err := g.Replace(item.raw, states[2].raw); err == nil {
+			if err := g.Replace(item.manifest, item.state); err == nil {
 				t.Fatalf("%s accepted invalid input", item.name)
 			}
 			if g.current != nil {
@@ -260,12 +253,22 @@ func TestRevisionSyncPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate := &revisionGate{entered: make(chan struct{}), leave: make(chan struct{})}
-	requestDone := make(chan error, 1)
+	requestDone := make(chan struct{})
 	go func() {
 		g.ServeHTTP(gate, httptest.NewRequest(http.MethodGet, revisionPath, nil))
-		requestDone <- nil
+		close(requestDone)
 	}()
-	<-gate.entered
+	select {
+	case <-gate.entered:
+	case <-requestDone:
+		t.Fatal("request finished without writing a response")
+	}
+	// Check the lock while only the blocked reader can own it. Starting
+	// a goroutine alone cannot prove that it has tried to acquire the lock.
+	if g.mu.TryLock() {
+		g.mu.Unlock()
+		t.Error("request released the gallery lock before writing its response")
+	}
 	replaceStarted := make(chan struct{})
 	replaceDone := make(chan error, 1)
 	go func() {
@@ -273,17 +276,15 @@ func TestRevisionSyncPoint(t *testing.T) {
 		replaceDone <- g.Replace(manifest, states[1].raw)
 	}()
 	<-replaceStarted
-	// The request holds Gallery's lock at the gate. Replace must wait for it,
-	// so a single response cannot contain a mixture of A and B.
 	select {
 	case err := <-replaceDone:
+		close(gate.leave)
+		<-requestDone
 		t.Fatalf("Replace finished while a response was paused: %v", err)
 	default:
 	}
 	close(gate.leave)
-	if err := <-requestDone; err != nil {
-		t.Fatal(err)
-	}
+	<-requestDone
 	if err := <-replaceDone; err != nil {
 		t.Fatal(err)
 	}
@@ -317,6 +318,7 @@ func TestRevisionConcurrentReads(t *testing.T) {
 		}
 	}
 	var wg sync.WaitGroup
+	var switched atomic.Bool
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -325,6 +327,15 @@ func TestRevisionConcurrentReads(t *testing.T) {
 			state := states[1+i%2]
 			if err := g.Replace(manifest, state.raw); err != nil {
 				report("replace %s: %v", state.name, err)
+				return
+			}
+			switched.Store(true)
+			// No other writer can publish before this read. Each B/C pair
+			// checks the same path after a same-revision re-import.
+			path := paths[(i/2)%len(paths)]
+			status, body := revisionServe(&g, path)
+			if status != http.StatusOK || !bytes.Equal(body, expected[state.name][path]) {
+				report("new request after %s %s: stale or mixed snapshot, status %d", state.name, path, status)
 				return
 			}
 			runtime.Gosched()
@@ -337,13 +348,15 @@ func TestRevisionConcurrentReads(t *testing.T) {
 			<-start
 			for i := 0; i < 120; i++ {
 				path := paths[(reader+i)%len(paths)]
+				// A is valid only for reads that may overlap the first switch.
+				allowA := !switched.Load()
 				status, body := revisionServe(&g, path)
 				if status != http.StatusOK {
 					report("reader %d %s: status %d", reader, path, status)
 					return
 				}
-				if !revisionMatch(body, expected, path) {
-					report("reader %d %s: response mixed snapshots", reader, path)
+				if !revisionMatch(body, expected, path, allowA) {
+					report("reader %d %s: stale or mixed snapshot", reader, path)
 					return
 				}
 				runtime.Gosched()
@@ -356,12 +369,11 @@ func TestRevisionConcurrentReads(t *testing.T) {
 	for err := range errors {
 		t.Fatal(err)
 	}
-	var restored Gallery
-	if err := restored.Replace(manifest, states[0].raw); err != nil {
-		t.Fatal(err)
-	}
-	status, body := revisionServe(&restored, revisionPath)
-	if status != http.StatusOK || !bytes.Equal(body, expected["A"][revisionPath]) {
-		t.Fatal("restore after concurrent reads failed")
+	// The last of 240 alternating writes is C. Verify the exercised index.
+	for _, path := range paths {
+		status, body := revisionServe(&g, path)
+		if status != http.StatusOK || !bytes.Equal(body, expected["C"][path]) {
+			t.Fatalf("final request %s: expected C after concurrent reads, status %d", path, status)
+		}
 	}
 }
