@@ -32,6 +32,29 @@ export async function isolated(run) {
   }
 }
 
+// capture() has closed the HTTP listener and all fixture writers. Reserve
+// both source files until PostgreSQL has stopped and recovery has finished.
+export async function frozen(root, run) {
+  const main = join(root, 'source', files.main)
+  const ops = join(root, 'source', files.ops)
+  const lock = new DatabaseSync(main)
+  try {
+    lock.prepare('ATTACH DATABASE ? AS ops').run(ops)
+    lock.exec('BEGIN IMMEDIATE')
+    for (const file of [main, ops]) {
+      const contender = new DatabaseSync(file, { timeout: 0 })
+      try {
+        assert.throws(() => contender.exec('BEGIN IMMEDIATE'), { errcode: 5 }) // SQLITE_BUSY
+      } finally {
+        contender.close()
+      }
+    }
+    return await run()
+  } finally {
+    lock.close() // rolls back the lock-only transaction
+  }
+}
+
 export async function serve(dir, run) {
   const { createSwanServer } = await import('../../../prototype/server.mjs')
   const app = createSwanServer({
