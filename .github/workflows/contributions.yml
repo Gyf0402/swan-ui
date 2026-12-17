@@ -142,6 +142,11 @@ jobs:
     steps:
       - *checkout
       - *setup-node
+      - name: Set up Go for the public pilots
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          cache: false
       - *setup-failure
       - name: Install locked dependencies
         run: |
@@ -155,6 +160,16 @@ jobs:
           node tools/pilot/roadmap/contract.mjs --check
           node --test tools/pilot/gallery/*.test.mjs tools/pilot/roadmap/*.test.mjs
           node --test tools/pilot/worker/*.test.mjs tools/pilot/static-release/*.test.mjs tools/pilot/log-safety/*.test.mjs tools/pilot/postgres/replay.test.mjs
+      - name: Test the Go roadmap and gallery pilots
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: "off"
+        run: |
+          trap 'printf "## Go 试点检查失败\n\n请使用 Go 1.26 系列，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
+          go -C tools/pilot/roadmap test -count=1 ./...
+          node tools/pilot/roadmap/compare.mjs
+          go -C tools/pilot/gallery test -count=1 ./...
+          go -C tools/pilot/gallery vet ./...
       - name: Compile contributor examples and run unit tests
         run: |
           trap 'printf "## 组件编译或单元测试失败\n\n安装锁定依赖后，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
