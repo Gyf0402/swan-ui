@@ -1,0 +1,54 @@
+[天鹅 UI](../../README.md) / [后端](../../backend/README.md) / **简体中文** · [English](site.en.md)
+
+# 在浏览器复查 Go 联调站
+
+在仓库根目录操作。运行一次会创建一个新站点，使用本机随机端口、临时账号、临时 SQLite 和 PostgreSQL。无需配置域名、数据库、账号或 API Key。不要填写真实资料。请用新的浏览器访客窗口，关闭窗口即可清除这次浏览器状态。
+
+## 启动
+
+先完成[后端首次运行](../../backend/README.md#第一次运行)。另需 pnpm 10.8.1。Windows PowerShell 使用 `npm.cmd` 和 `pnpm.cmd`。复用已装好的锁定依赖时可以跳过安装。前端源码变更后请重新构建。
+
+```sh
+pnpm --dir liquid-glass install --frozen-lockfile --ignore-scripts
+npm --prefix prototype ci --ignore-scripts --no-audit --no-fund
+pnpm --dir liquid-glass build
+node backend/tools/fixture/run.mjs --check-site
+node backend/tools/fixture/run.mjs --site
+```
+
+第四条完成检查后退出。最后一条会打印 `SWAN_SITE_URL`，复制等号后的本机地址，在同一窗口打开。出现任何错误先核对版本、构建结果和 [GitHub 检查记录](https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml)。启动器不接受外部服务地址，`NODE_ENV=production` 下拒绝这两种模式。
+
+1. 在组件库翻页并切换排序。开发者工具中查看 `/api/gallery` 的 `X-Swan-Handler`。GET 应为 `go`。另一个直接读取是 `GET /api/roadmap`。服务每次启动时加载已提交的进展文件。
+2. 在 `/dashboard` 选择「体验创作者工作台」，收藏组件后刷新，再取消收藏。写请求只到演示 Node 一次，处理标记为 `node`。退出后旧会话失效。
+3. 在独立访客上下文访问 `/admin`，选择「以演示站长身份体验」。在资源管理下架「开关」。刷新访客目录，核对 AI 检索，直接打开 `/components/switch` 应显示当前语言的 404。重新上架后，刷新同一链接应恢复。
+4. 在另一个终端执行启动器打印的两条命令。`/pilot/catalog` 只显示临时 PostgreSQL 内的审核样本。`/pilot/preview/alpha` 用独立 Node 子进程编译，交付前由 Go 复核版本。仅查看输出，不执行产物。
+5. 按回车停止，正常退出会清理临时数据。单次演练最长十分钟。重新启动将生成新地址和账号，常规开发命令不变。没有改动任何已运行站点的路由。
+
+## 知道自己测到了什么
+
+| 测试 | 实际验证 | 仍需单独证明 |
+| --- | --- | --- |
+| [接口](../../tools/pilot/site/routes.mjs) | 82 个模板，119 个路径与方法组合。81 个 GET/HEAD、36 个无身份空请求的拒绝、MCP 只读调用和合成会话注销。另核对 82 个 OPTIONS、CLI 搜索与文件读取 | 146 个业务动作的成功、授权、重试和账务一致性 |
+| [页面](../../tools/pilot/site/pages.mjs) | 4 类入口，14 个样本逐一对照 GET 和 HEAD，覆盖预渲染、机器文档、分享元数据和文件跳转 | 所有内容、所有实际浏览器和真实 CDN |
+| [分发](../../backend/apps/api/internal/sitebridge/bridge_test.go) | 限定请求头、演示身份、字节范围、重定向、并发和连接失败不重放写入 | 生产流量、TLS、真实身份和外部代理 |
+| [目录](../../backend/apps/api/internal/sitegallery/handler_test.go) | 已审核公开字段、排序、并发版本冲突、压缩、交付前撤权 | 生产目录导入、规模与服务目标 |
+| [后台任务](../../tools/pilot/migration-map/inventory.mjs) | 每项都有明确归属。7 项仍归原站处理，5 项关闭，8 项离线。检查遗漏和重复 | 未重放外部发送、导入、恢复和全部定时任务 |
+
+运行 `node tools/pilot/migration-map/check.mjs --path /api/gallery` 可查看默认站点的处理模块和联调站逐方法的执行方。`--json` 中的 `site.tasks` 是任务归属清单。切换条件见[迁移表](migration-map.md)。
+
+## 浏览器复查
+
+另需 Python 和 Playwright 的 Chromium。依赖装好后可离线运行，脚本会单独启动临时站点并在结束后关闭。它不连接手动打开的地址。
+
+```sh
+python -B -X utf8 -u tools/pilot/site/verify-browser.py
+```
+
+中文使用浅色桌面窗口，英、韩、日、土四语使用深色移动窗口。包括登录退出、两页目录、收藏、AI 请求中断后重试、下架和恢复。选项 `--screenshots` 在脚本旁另存六张**未登录**的画面。不要将临时目录或含账号的截图提交到仓库。
+
+## 数据边界和回退
+
+- 默认应用继续使用原来的架构。这次只让合成演练站的两个 GET 由 Go 直接计算。其余请求经 Go 转发给同一次启动的演示服务。访问临时库时仅用生成的账号，所有业务写入仍由 Node 与 SQLite 独占。
+- Go 获取静态目录和仅含公开版字段的动态状态。目录计算完毕后再次核对发布版本与内容摘要。期间权限改变或状态不可读时，拒绝供给这份结果。不要用上一次成功的结果替代。应用恢复后重新读取。
+- 演练中的 PostgreSQL 只提供独立审核样本。创作者在工作台写入的作品仍走原编译路径。合成站不开启真实邮件、支付、自动采集或私有素材库。
+- 遇到异常先停止演练，记录提交、复现步骤、状态码和脱敏后的行为差异。通过[复查指南](review.md)提交。不要附 Cookie、授权头、控制管道、原始日志、源码或业务数据。

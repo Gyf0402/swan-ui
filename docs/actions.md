@@ -47,6 +47,8 @@ go -C tools/pilot/gallery vet ./...
 
 工作流语法使用 [actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12)，在仓库根目录运行 `actionlint`。发起 PR 前查重，在正文写明 `Closes #任务编号` 和测试结果。
 
+站点构建完成后还会运行[整站联调检查](backend/site.md)，独立启动 Go、Node 和临时 PostgreSQL，验证网页、工作台、CLI 与 MCP 的路由及演示会话。不使用正式凭证。完整浏览器操作另按指南复验。
+
 ### 维护者须知
 
 - 仅[任务认领](../.github/workflows/issue-claim.yml)使用 `issues: write`。工作流从默认分支读取已审核脚本，无依赖安装，不运行投稿代码。PR 检查维持只读。需要暂停认领时，在该工作流菜单选择 **Disable workflow**，暂时由维护者手动指派。

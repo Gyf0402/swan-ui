@@ -20,6 +20,10 @@ node backend/tools/check.mjs
 
 `mod tidy -diff` fetches test dependencies and checks the module files without modifying them. The last command disables module downloads and checks the migration map, backend intake rules, protocol, compiler, Go formatting, modules, vet, race detection and build. It then verifies revocation and pagination in two fresh databases. Start with the first failure. Keep connection details, request bodies and raw traces out of public reports.
 
+## Open the integrated site
+
+Follow the [rehearsal guide](../docs/backend/site.en.md) to build the frontend, then run `node backend/tools/fixture/run.mjs --site`. The web app, workspace, admin panel and clients share one random loopback origin. Go computes gallery and roadmap responses. Node handles accounts, works and business writes. Use `--check-site` for dispatch, rejection and four page families. Run from the entire repository, since Go reuses the local [gallery module](../tools/pilot/gallery).
+
 ## Try the isolated service
 
 ```sh

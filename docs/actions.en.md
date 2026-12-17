@@ -47,6 +47,8 @@ go -C tools/pilot/gallery vet ./...
 
 Run [actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12) at the repository root. Check for overlaps before submitting and include `Closes #ISSUE_NUMBER` and your test results in the PR body.
 
+After the build the [site rehearsal](backend/site.en.md) starts Go, Node and temporary PostgreSQL. It checks page and workspace routes, CLI, MCP and synthetic sessions without production credentials. Follow the guide to run the separate browser exercise.
+
 ### For maintainers
 
 - Only [issue assignment](../.github/workflows/issue-claim.yml) needs `issues: write`. It reads the reviewed script on the default branch without installing dependencies or running PR code. PR checks remain read-only. Select **Disable workflow** on the assignment workflow to fall back to manual assignment.

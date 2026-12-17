@@ -182,6 +182,17 @@ func (s *Server) Run(ctx context.Context) error {
 // Handler exposes the same guarded routes for isolated transport tests.
 func (s *Server) Handler() http.Handler { return s.http.Handler }
 
+// RunLoopback reuses the normal transport and shutdown lifecycle for a
+// disposable local exercise. Only a dynamically bound IPv4 loopback is valid.
+// Install the handler before the listener is created, never while serving.
+func (s *Server) RunLoopback(ctx context.Context, handler http.Handler) error {
+	if s.config.Address != "127.0.0.1:0" || handler == nil {
+		return errors.New("local fixture listener required")
+	}
+	s.http.Handler = handler
+	return s.Run(ctx)
+}
+
 func (s *Server) serve(ctx context.Context, ln net.Listener) error {
 	defer s.cancel()
 	defer ln.Close()
