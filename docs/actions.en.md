@@ -36,6 +36,15 @@ node tools/community.mjs check
 node --test tools/pilot/gallery/*.test.mjs tools/pilot/roadmap/*.test.mjs
 ```
 
+The Go pilots use the Go 1.26 series, read only public modules and keep their test services on loopback. **Site build and tests** runs both pilots; performance numbers are recorded but are not cross-machine pass thresholds.
+
+```sh
+go -C tools/pilot/roadmap test -count=1 ./...
+node tools/pilot/roadmap/compare.mjs
+go -C tools/pilot/gallery test -count=1 ./...
+go -C tools/pilot/gallery vet ./...
+```
+
 Run [actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12) at the repository root. Check for overlaps before submitting and include `Closes #ISSUE_NUMBER` and your test results in the PR body.
 
 ### For maintainers
