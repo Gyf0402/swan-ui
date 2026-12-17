@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Toolbar } from '@ui-sdk/react/toolbar'
-import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { Popover } from 'radix-ui'
 import { localizedPath, PACKAGE_MANAGERS, PM_KEY, type PackageManager } from '../i18n'
 import { measure } from '../activity'
@@ -50,27 +50,32 @@ function manager():PackageManager {
     return PACKAGE_MANAGERS.find(p=>p===v)??'npm'
   }catch{return 'npm'}
 }
-function FileActions({grouped,label,children}:{grouped?:boolean;label:string;children:ReactNode}){
-  const group=<GlassButtonGroup className="ah-actions bg-surface text-foreground dark:bg-neutral-800" size="sm" aria-label={label}>
+// One body of glass for the commands that sit together: the file toolbar, and a
+// stacked one for the delivery commands. A row is never its own lens.
+function FileActions({grouped,label,vertical,children}:{grouped?:boolean;label:string;vertical?:boolean;children:ReactNode}){
+  const group=<GlassButtonGroup orientation={vertical?'vertical':'horizontal'} aria-label={label} size="sm"
+    className={'ah-actions '+(vertical?'ah-commands ':'')+'bg-surface text-foreground dark:bg-neutral-800'}>
     {children}
   </GlassButtonGroup>
   // Portals retain React context. Give a grouped trigger's popup a separate
   // toolbar so its items don't join the trigger's roving focus order.
   return grouped?<Toolbar aria-label={label}>{group}</Toolbar>:group
 }
-// The file toolbar owns horizontal navigation. Vertical keys cross menu rows.
-const actions=':is(.ah-option,.ah-icon):not(:disabled,[aria-disabled=true]),a[href]'
+// Rows disabled while a request runs stay out of the arrow keys and Home/End.
+const actions=':is(.ah-command,.ah-option,.ah-icon):not(:disabled,[aria-disabled=true]),a[href]'
+// The panel walks its own rows in the capture phase: a glass toolbar's roving
+// focus would otherwise move onto a disabled item before this runs.
 function keyboard(e:KeyboardEvent) {
   if(e.defaultPrevented||!(e.target instanceof HTMLElement)||e.target instanceof HTMLTextAreaElement||e.ctrlKey||e.metaKey||e.altKey)return
-  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown'&&(e.target.closest('.ah-actions')||!['Home','End'].includes(e.key)))return
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown'&&e.key!=='Home'&&e.key!=='End')return
   const buttons=[...e.currentTarget.querySelectorAll<HTMLElement>(actions)]
+  e.preventDefault()
+  e.stopPropagation()
   const total=buttons.length
   if(!total)return
   const i=buttons.indexOf(document.activeElement as HTMLElement)
   const next=e.key==='ArrowDown'?(i+1)%total:e.key==='ArrowUp'?(i<=0?total-1:i-1):e.key==='Home'?0:total-1
-  e.preventDefault()
-  e.stopPropagation()
-  buttons[next].focus()
+  buttons[next]?.focus()
 }
 
 export function Panel({id,title,locale,image,example,anchor,quick,interactive,done,panelId,initialFocus,grouped}:PanelProps) {
@@ -87,6 +92,9 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
   const [manual,showManual]=useState('')
   const [photo,savePhoto]=useState<Blob>()
   const [busy,lock]=useState(false)
+  // The state lands a render later: a second press in the same tick would read
+  // `busy` as false and send the request twice.
+  const running=useRef(false)
   const [attempt,retry]=useState(0)
   const active=useRef<AbortController|null>(null)
   const close = () =>{active.current?.abort();done()}
@@ -165,9 +173,9 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
     }
   }
   async function act(key:'copy'|'file'|'download'|'image'|'cli'|'save',tool?:Target){
-    if(!item||!path||busy||!active.current)return
+    if(!item||!path||running.current||!active.current)return
     const {signal}=active.current
-    lock(true);warn('')
+    running.current=true;lock(true);warn('')
     try{
       if(key==='file'||key==='download'){
         const content=await source(id,locale,path,signal)
@@ -187,7 +195,7 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
         signal.throwIfAborted()
         if(key==='save'){
           saveLocal(current)
-          focusRow('.ah-save')
+          focusRow('.ah-commands [data-saved]')
         } else if(key==='copy'){
           await text(prompt(current,locale,location.origin,tool,example),tool?clients[tool].name:'',signal,true)
         } else if(key==='cli'){
@@ -209,7 +217,7 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
         if(key==='image'&&!(e instanceof Unavailable))warn(t.noImage)
         else error(e)
       }
-    } finally { if(!signal.aborted)lock(false) }
+    } finally { running.current=false;if(!signal.aborted)lock(false) }
   }
   if(quick)return null
   const list=item&&item.files.length>1
@@ -219,7 +227,7 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
     <Popover.Portal container={anchor.closest('dialog,[data-swan-popup-root]')||document.body}>
       <Popover.Content ref={ref} id={panelId} className="ah-panel" data-glass-skip="" aria-label={t.copyFor+' · '+title}
         sideOffset={8} collisionPadding={12} data-sheet={place==='sheet'||undefined}
-        side={place==='sheet'?'top':place} align={place==='top'||place==='bottom'?'end':'center'} onKeyDown={keyboard}
+        side={place==='sheet'?'top':place} align={place==='top'||place==='bottom'?'end':'center'} onKeyDownCapture={keyboard}
         onOpenAutoFocus={e=>{e.preventDefault();ref.current?.focus()}}
         onEscapeKeyDown={e=>{if(files||manual||photo){e.preventDefault();reset()}}}
         onCloseAutoFocus={e=>{e.preventDefault();if(refocus.current&&anchor.isConnected)anchor.focus({preventScroll:true})}}
@@ -241,20 +249,37 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
           {issue&&<div className="ah-notice" role="alert">{issue}</div>}
           {manual?<><p className="ah-notice">{t.manual}</p>
             <textarea rows={7} aria-label={t.manual} readOnly ref={manualRef} onFocus={e=>e.currentTarget.select()} value={manual}/>
-            <GlassButton size="sm" material="tinted" className="ah-option bg-surface dark:bg-neutral-800" onClick={()=>manualRef.current?.select()}><Glyph name="copy"/>{t.all}</GlassButton></>:
-          photo?<GlassButton size="sm" material="tinted" className="ah-option bg-surface dark:bg-neutral-800" onClick={()=>{download(photo,'swan-preview.png');done()}}><Glyph name="download"/>{t.saveImage}</GlassButton>:
-          !item?issue?<GlassButton size="sm" material="tinted" className="ah-option bg-surface dark:bg-neutral-800" onClick={reset}><Glyph name="retry"/>{t.retry}</GlassButton>:<p role="status" className="ah-notice">{t.pending}</p>:
+            <FileActions label={t.all} grouped={grouped} vertical>
+              <GlassButtonGroupItem className="ah-command" onClick={()=>manualRef.current?.select()}><Glyph name="copy"/>{t.all}</GlassButtonGroupItem>
+            </FileActions></>:
+          photo?<FileActions label={t.saveImage} grouped={grouped} vertical>
+              <GlassButtonGroupItem className="ah-command" onClick={()=>{download(photo,'swan-preview.png');done()}}><Glyph name="download"/>{t.saveImage}</GlassButtonGroupItem>
+            </FileActions>:
+          !item?issue?<FileActions label={t.retry} grouped={grouped} vertical>
+              <GlassButtonGroupItem className="ah-command" onClick={reset}><Glyph name="retry"/>{t.retry}</GlassButtonGroupItem>
+            </FileActions>:<p role="status" className="ah-notice">{t.pending}</p>:
           files?<>{item.files.map(f=><button type="button" className="ah-option ah-filename"
             key={f} data-current={path===f||undefined} aria-pressed={path===f} onClick={()=>pick(f)}>
             <Glyph name="file"/><bdi>{f}</bdi>{path===f&&<Glyph name="check" size={15}/>}</button>)}</>:
           <>
-            <button type="button" className="ah-option" disabled={busy} onClick={()=>void act('copy')}>
-              <Glyph name="copy"/>{t.quick}
-            </button>
-            <button type="button" className="ah-option ah-save" disabled={busy} onClick={()=>void act('save')}>
-              <Glyph name={saved?'check':'save'}/>{t.saveLibrary}
-            </button>
-            {saved&&!issue&&<div className="ah-notice" role="status">{t.savedLibrary}</div>}
+            <FileActions label={title} grouped={grouped} vertical>
+              <GlassButtonGroupItem className="ah-command" disabled={busy} onClick={()=>void act('copy')}>
+                <Glyph name="copy"/>{t.quick}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator/>
+              <GlassButtonGroupItem className="ah-command" data-saved={saved||undefined} disabled={busy} onClick={()=>void act('save')}>
+                <Glyph name={saved?'check':'save'}/>{t.saveLibrary}
+              </GlassButtonGroupItem>
+              {image&&<><GlassButtonGroupSeparator/>
+                <GlassButtonGroupItem className="ah-command" disabled={busy} onClick={()=>void act('image')}>
+                  <Glyph name="photo"/>{t.image}
+                </GlassButtonGroupItem></>}
+              {code&&<><GlassButtonGroupSeparator/>
+                <GlassButtonGroupItem className="ah-command" disabled={busy} title={code} onClick={()=>void act('cli')}>
+                  <Glyph name="cli"/>{registry(item)?t.installer:t.cli}
+                </GlassButtonGroupItem></>}
+            </FileActions>
+            {saved&&!issue&&<div className="ah-saved" role="status">{t.savedLibrary}</div>}
             {item.sourceAvailable===false?<p className="ah-foot">{t.noSource}</p>:
               <FileActions label={t.files} grouped={grouped}>
                 <GlassButtonGroupItem title={t.copy+' · '+path} aria-label={t.copy+' · '+path} className="ah-option"
@@ -264,10 +289,6 @@ export function Panel({id,title,locale,image,example,anchor,quick,interactive,do
                 <GlassButtonGroupItem data-swan-hint={t.download} aria-label={t.download} className="ah-icon" disabled={busy}
                   onClick={()=>void act('download')}><Glyph name="download" size={16}/></GlassButtonGroupItem>
               </FileActions>}
-            {image&&<button type="button" className="ah-option" disabled={busy} onClick={()=>void act('image')}><Glyph name="photo"/>{t.image}</button>}
-            {code&&<button type="button" className="ah-option" disabled={busy} title={code} onClick={()=>void act('cli')}>
-              <Glyph name="cli"/>{registry(item)?t.installer:t.cli}
-            </button>}
             <div className="ah-divider">{t.copyFor}</div>
             {targets.map(tool=><button key={tool} type="button" className="ah-option ah-tool" disabled={busy} onClick={()=>void act('copy',tool)}>
               <Mark tool={tool}/>{clients[tool].name}

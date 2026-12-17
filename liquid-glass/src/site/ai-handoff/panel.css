@@ -89,6 +89,23 @@
 .ah-panel .ah-actions { display:flex; width:100%; margin-block:3px }
 .ah-panel .ah-actions > button { min-height:calc(var(--ah-row) - 4px) }
 .ah-panel .ah-actions > .ah-option { flex:1; min-width:0; justify-content:flex-start; gap:8px }
+/* The commands that sit together share one stacked body. Each row keeps its word:
+   a finger gets no hover hint, and five languages run long. */
+.ah-panel .ah-commands { flex-direction:column; align-items:stretch }
+.ah-panel .ah-commands > button {
+  justify-content:flex-start;
+  gap:10px;
+  width:100%;
+  min-width:0;
+  padding-inline:10px;
+  border-radius:12px;
+  text-align:start;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.ah-panel .ah-commands > button > svg:first-child { color:var(--muted-foreground); margin-inline:1px }
+/* Kept, not toggled: the icon alone shows it, and the status line says it in words. */
+.ah-panel .ah-commands > button[data-saved] > svg:first-child { color:var(--kind-new) }
 .ah-panel .ah-actions [data-glass-in] { min-width:0 }
 .ah-panel .ah-actions bdi { font:500 12px/1.5 var(--font-mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .ah-panel .ah-icon {
@@ -138,8 +155,13 @@
   overflow-wrap:anywhere;
 }
 .ah-panel .ah-notice[role=alert] { color:var(--kind-removed) }
-.ah-panel .ah-save:has(+ [role=status]) > svg, .ah-panel .ah-save + [role=status] { color:var(--kind-new) }
-.ah-panel .ah-save + [role=status] { padding:0 10px 6px 39px; font-size:12px }
+.ah-panel .ah-saved {
+  padding:0 10px 6px 39px;
+  color:var(--kind-new);
+  font-size:12px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
 .ah-panel textarea {
   display:block;
   width:calc(100% - 8px);
