@@ -50,7 +50,7 @@ export class ApiIssue extends Error {
 }
 export async function api<T>(url:string,body?:unknown,account?:string,signal?:AbortSignal):Promise<T> {
   const response=await fetch(url,{method:body===undefined?'GET':url==='/api/desk'||url.startsWith('/api/admin/')?'PATCH':'POST',
-    headers:body===undefined?{}:{'Content-Type':'application/json',...(account?{'X-Swan-Account':account}:{})},
+    headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(account&&(body!==undefined||url==='/api/market')?{'X-Swan-Account':account}:{})},
     body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal})
   const data=await response.json().catch(()=>null)
   if (!response.ok||data==null) throw new ApiIssue(response.status,data?.error||String(response.status))
@@ -81,7 +81,8 @@ export function useData<T>(url:string,epoch:string|number=0) {
   useEffect(()=>{
     if (!url) return
     const ctrl=new AbortController()
-    void api<T>(url,undefined,undefined,ctrl.signal).then(data=>{
+    const account=url==='/api/market'&&typeof epoch==='string'?epoch:undefined
+    void api<T>(url,undefined,account,ctrl.signal).then(data=>{
       if (!ctrl.signal.aborted) set({key:resource,data})
     }).catch(()=>{if (!ctrl.signal.aborted) set({key:resource,failed:true})})
     return ()=>ctrl.abort()

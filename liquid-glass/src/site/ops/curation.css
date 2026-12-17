@@ -75,3 +75,61 @@
 @media(prefers-reduced-motion:reduce){
   .gov *{scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+/* Curate candidates: keep the next action prominent and low-frequency actions
+   quiet. These styles stay local to the candidate list; platform buttons and
+   governance rows are untouched. */
+.pm-list .pm-candidate-actions{align-items:center;justify-content:flex-end;gap:5px}
+.pm-list .pm-candidate-primary,
+.pm-list .pm-candidate-secondary,
+.pm-list .pm-candidate-review{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:32px;padding:4px 10px;border:1px solid transparent;border-radius:999px;
+  font-size:12px;font-weight:600;line-height:1.4;white-space:nowrap;
+  transition:background-color .15s,border-color .15s,color .15s;
+}
+.pm-list .pm-candidate-primary{
+  color:var(--ops-ink);
+  background:color-mix(in srgb,var(--ops-accent) 13%,var(--ops-surface));
+  border-color:color-mix(in srgb,var(--ops-accent) 26%,var(--ops-border));
+}
+.pm-list .pm-candidate-primary:not(:disabled):hover{
+  background:color-mix(in srgb,var(--ops-accent) 19%,var(--ops-surface));
+  border-color:color-mix(in srgb,var(--ops-accent) 42%,var(--ops-border));
+}
+.pm-list .pm-candidate-secondary{
+  color:var(--ops-muted);
+  background:transparent;
+}
+.pm-list .pm-candidate-secondary:not(:disabled):hover{
+  color:var(--ops-accent);
+  background:var(--muted);
+}
+.pm-list .pm-candidate-review{
+  color:var(--ops-accent);
+  background:transparent;
+}
+.pm-list .pm-candidate-review:not(:disabled):hover{
+  background:color-mix(in srgb,var(--ops-accent) 10%,transparent);
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.pm-list .pm-candidate-actions[data-state=submitted] .pm-candidate-review{
+  border-color:color-mix(in srgb,var(--ops-accent) 22%,var(--ops-border));
+  background:color-mix(in srgb,var(--ops-accent) 7%,transparent);
+}
+.pm-list .pm-candidate-actions button:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+}
+@media(max-width:560px){
+  .pm-list .pm-candidate-actions{justify-content:flex-start;gap:4px}
+  .pm-list .pm-candidate-primary,
+  .pm-list .pm-candidate-secondary,
+  .pm-list .pm-candidate-review{min-height:38px;flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){
+  .pm-list .pm-candidate-primary,
+  .pm-list .pm-candidate-secondary,
+  .pm-list .pm-candidate-review{transition-duration:.01ms}
+}

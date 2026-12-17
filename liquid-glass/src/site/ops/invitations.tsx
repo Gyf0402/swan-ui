@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { SwanSelect } from '../controls/choice'
 import { Icon } from '../space/controls'
@@ -28,18 +28,38 @@ function Manager({account,close}:{account:string;close:()=>void}) {
   const [data,load]=useState<Ledger>(),[busy,lock]=useState(false)
   const [error,fail]=useState(''),[copy,hint]=useState(''),[confirm,ask]=useState('')
   const [version,reload]=useState(0)
+  // Each row keeps its own element so cancel can put focus back on the 撤回 button it replaced.
+  const rows=useRef(new Map<string,HTMLDivElement>())
+  const back=useRef('')
+  const sending=useRef(false)
   useEffect(()=>{
     let current=true
     request<Ledger>(path).then(result=>{if(current){load(result);fail('')}})
       .catch(err=>{if(current)fail(err.message)})
     return ()=>{current=false}
   },[version])
+  useEffect(()=>{
+    if(confirm){
+      rows.current.get(confirm)?.querySelector<HTMLElement>('.iv-confirm button')?.focus()
+    }else if(back.current){
+      const id=back.current
+      back.current=''
+      rows.current.get(id)?.querySelector<HTMLElement>('[data-iv-revoke]')?.focus()
+    }
+  },[confirm])
   async function submit(body:object) {
-    if(busy)return
+    // The state flag lags a double press in the same tick; the ref settles it now.
+    if(sending.current||busy)return
+    sending.current=true
     fail('');lock(true);hint('')
     try{load(await request<Ledger>(path,body,account));ask('')}
     catch(e){fail((e as Error).message)}
-    finally{lock(false)}
+    finally{sending.current=false;lock(false)}
+  }
+  function cancelRevoke(id:string) {
+    if(sending.current||busy)return
+    back.current=id
+    ask('')
   }
   async function copyCode(value:string) {
     try{await navigator.clipboard.writeText(value);hint('已复制邀请码')}
@@ -87,16 +107,21 @@ function Manager({account,close}:{account:string;close:()=>void}) {
         <div className="iv-list">
           {data.entries.map(row=>{
             const status=state(row,data.now),active=status==='可使用'
-            return <div key={row.id} className="iv-line">
+            const confirming=active&&!issued&&confirm===row.id
+            return <div key={row.id} className="iv-line" data-batch={row.id}
+              ref={node=>{if(node)rows.current.set(row.id,node);else rows.current.delete(row.id)}}
+              onKeyDown={e=>{if(confirming&&e.key==='Escape'){e.preventDefault();e.stopPropagation();cancelRevoke(row.id)}}}>
               <div><b>批次 {row.id.slice(0,8)}</b><small>{date.format(row.expires)} 截止</small></div>
               <div><b>{row.used} / {row.capacity}</b><small data-active={active||undefined}>{status}</small></div>
-              {active&&<div>
-                {confirm===row.id?<GlassButtonGroup className="ops-toolbar" size="sm" tempo="quick" orientation="vertical" aria-label="撤回邀请" disabled={busy}>
-                  <GlassButtonGroupItem onClick={()=>ask('')}>取消</GlassButtonGroupItem>
+              {active&&<div className="iv-actions">
+                {confirming?<GlassButtonGroup className="iv-confirm ops-toolbar" size="sm" tempo="quick" orientation="vertical"
+                  aria-label="撤回邀请" disabled={busy}>
+                  <GlassButtonGroupItem onClick={()=>cancelRevoke(row.id)}>取消</GlassButtonGroupItem>
                   <GlassButtonGroupSeparator/>
                   <GlassButtonGroupItem onClick={()=>void submit({action:'revoke',id:row.id})}>确认撤回</GlassButtonGroupItem>
                 </GlassButtonGroup>:
-                  <button type="button" className="iv-trigger" disabled={busy||!!issued} onClick={()=>ask(row.id)}>撤回</button>}
+                  <GlassButton size="sm" className="iv-trigger iv-revoke" type="button" data-iv-revoke={row.id}
+                    disabled={busy||!!issued} onClick={()=>ask(row.id)}>撤回</GlassButton>}
               </div>}
             </div>
           })}

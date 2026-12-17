@@ -1,4 +1,5 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Toolbar, ToolbarButton } from '@ui-sdk/react/toolbar'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { Icon } from '../space/controls'
 import { Dialog } from '../space/preview'
@@ -217,23 +218,60 @@ const DateShortcuts=memo(function DateShortcuts({start,end}:{start:(v:string)=>v
   </GlassButtonGroup>
 })
 
-const Roster=memo(function Roster({roster,items,select}:{
-  roster:Map<string,Shelf['picks'][number]>;items:string[];select:(items:string[])=>void
+type SetOrder=React.Dispatch<React.SetStateAction<string[]>>
+
+// Keep the site's toolbar behavior and button group items, without a canvas per row.
+const OrderLine=memo(function OrderLine({id,title,index,count,select}:{
+  id:string;title:string;index:number;count:number;select:SetOrder
 }){
-  const shift=(i:number,j:number)=>{
-    const updated=items.slice()
-    updated.splice(j,0,updated.splice(i,1)[0]);select(updated)
+  const name=`第 ${index+1} 件 · ${title}`
+  const moved=useRef<HTMLButtonElement|null>(null)
+  useLayoutEffect(()=>{
+    // Moving the keyed row can detach the focused button. The toolbar keeps
+    // disabled items focusable, so reaching the boundary never flips direction.
+    const button=moved.current
+    moved.current=null
+    if(button?.isConnected){
+      button.focus({preventScroll:true})
+      button.scrollIntoView({block:'nearest',inline:'nearest'})
+    }
+  },[index])
+  const shift=(step:number,event:React.MouseEvent<HTMLButtonElement>)=>{
+    if(index+step<0||index+step>=count)return
+    if(event.detail===0)moved.current=event.currentTarget
+    select(items=>{
+      const from=items.indexOf(id),to=from+step
+      if(from<0||to<0||to>=items.length)return items
+      const updated=items.slice()
+      updated.splice(to,0,updated.splice(from,1)[0])
+      return updated
+    })
   }
+  return <div className="fe-line fe-order">
+    <b>{index+1}</b><span dir="auto">{title}</span>
+    <div className="fe-order-actions">
+      <Toolbar className="ops-toolbar fe-sort" aria-label={'排序 '+name}>
+        <GlassButtonGroupItem asChild className="ops-icon fe-up" aria-label={'上移 '+name} disabled={!index}
+          onClick={event=>shift(-1,event)}><ToolbarButton><Icon name="down"/></ToolbarButton></GlassButtonGroupItem>
+        <GlassButtonGroupSeparator/>
+        <GlassButtonGroupItem asChild className="ops-icon" aria-label={'下移 '+name} disabled={index===count-1}
+          onClick={event=>shift(1,event)}><ToolbarButton><Icon name="down"/></ToolbarButton></GlassButtonGroupItem>
+      </Toolbar>
+      <button type="button" className="fe-remove" aria-label={'移除 '+name}
+        onClick={()=>select(items=>items.filter(key=>key!==id))}><Icon name="close" size={16}/></button>
+    </div>
+  </div>
+})
+
+const Roster=memo(function Roster({roster,items,select}:{
+  roster:Map<string,Shelf['picks'][number]>;items:string[];select:SetOrder
+}){
   return <div className="pm-panel fe-roster">
     <h3>展示顺序 · {items.length} / 9</h3>
     <p>前 3 件会进入首页预览。使用箭头调整顺序。</p>
     {!items.length&&<None>从下方选择作品</None>}
-    {items.map((id,i)=><div className="fe-line" key={id}>
-      <b>{i+1}</b><span>{roster.get(id)?.title||'资源已不可用'}</span>
-      <button aria-label="上移" disabled={!i} onClick={()=>shift(i,i-1)}><Icon name="down" size={15}/></button>
-      <button aria-label="下移" disabled={i===items.length-1} onClick={()=>shift(i,i+1)}><Icon name="down" size={15}/></button>
-      <button aria-label="移除" onClick={()=>select(items.filter(key=>key!==id))}><Icon name="close" size={16}/></button>
-    </div>)}
+    {items.map((id,i)=><OrderLine key={id} id={id} index={i} count={items.length}
+      title={roster.get(id)?.title||'资源已不可用'} select={select}/>)}
     <div className="fe-choices">
       <div><b>从编辑精选添加</b><ViewLink href="/admin#manage/picks">维护精选</ViewLink></div>
       {Array.from(roster.values()).filter(p=>!items.includes(p.id)).map(p=><div className="fe-line" key={p.id}>

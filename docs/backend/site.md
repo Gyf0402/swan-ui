@@ -54,7 +54,13 @@ node backend/tools/fixture/run.mjs --site
 ```sh
 python -B -X utf8 -u tools/pilot/site/verify-browser.py
 python -B -X utf8 -u tools/pilot/site/verify-studio.py
+python -B -X utf8 -u tools/pilot/site/verify-commerce.py
+python -B -X utf8 -u tools/pilot/site/verify-wallet.py
 ```
+
+钱包演练会在同一页模拟首次开通和续费，先后送回两份购买前的旧账单。核对实付合计、订单行和有效期，再切换合成账号。旧页带原账号标识的读取应返回 409，新账号只显示自己的账单。未带账号标识的旧版读取仍按当前登录态返回。
+
+交易演练单独创建买家、作者和运营人员三个浏览器会话。连续点击两次确认只应产生一笔模拟支付。随后模拟一次刷新失败和一次过期订单回包，检查收据、焦点与已支付状态，再对照三端的退款、冻结、结算金额和本地日期。脚本不接入收款渠道。
 
 中文使用浅色桌面窗口，英、韩、日、土四语使用深色移动窗口。包括登录退出、两页目录、收藏、AI 请求中断后重试、下架和恢复。选项 `--screenshots` 在脚本旁另存六张**未登录**的画面。不要将临时目录或含账号的截图提交到仓库。
 

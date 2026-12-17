@@ -118,7 +118,18 @@
 .or-unset,
 .or-readonly { color: var(--muted-foreground) }
 .or-member-status[data-warning=true] { color: var(--kind-fixed) }
-.or-member-action .sn-button { min-height: 32px; padding: 5px 12px }
+/* The row trigger is the same small glass button the sheet exits with. Tinted on purpose: a page
+   of rows must not refract the table behind every button (one backdrop snapshot and one canvas
+   layer per row, repainted as the list scrolls). */
+.or-member-action .or-member-trigger {
+  min-height: 32px;
+  padding: 5px 13px;
+  font-size: var(--text-ui);
+  font-weight: 550;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, var(--surface));
+  border: 1px solid var(--border);
+}
 .or-pagination { justify-content: flex-end; border-top: 1px solid var(--border); font-size: var(--text-ui); padding-block: 14px }
 .or-loading,
 .or-empty,
@@ -182,6 +193,7 @@
   .or-member :is(.or-member-roles, .or-member-meta):nth-child(n) { padding-inline-start: 44px }
   .or-member-main { gap: 10px }
   .or-member-action { grid-area: 1 / 2; align-self: center }
+  .or-member-action .or-member-trigger { min-height: 34px; padding-inline: 12px }
   .or-member-status { align-self: center; text-align: end; font-size: var(--text-caption) }
   .or-member-meta { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--text-caption) }
   .or-member-meta:has(.or-unset),
