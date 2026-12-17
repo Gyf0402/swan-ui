@@ -19,10 +19,26 @@
 .fe-line{padding:10px 0;border-top:1px solid var(--ops-border);gap:5px}
 .fe-line>span{display:grid;flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;gap:3px}
 .fe-line b{color:var(--ops-accent);font-size:12px;margin-right:5px}
-.fe-line button{padding:8px;color:var(--ops-muted);border-radius:12px;background:var(--ops-bg)}
-.fe-line button[aria-label=上移]{rotate:180deg}
-.fe-line button:enabled:hover{background:var(--ops-wash);color:var(--ops-accent)}
-.fe-line button:disabled{opacity:.35}
+.fe-line>button{padding:8px;color:var(--ops-muted);border-radius:12px;background:var(--ops-bg)}
+.fe-line>button:enabled:hover{background:var(--ops-wash);color:var(--ops-accent)}
+.fe-line>button:disabled{opacity:.35}
+.fe-order{gap:6px;flex-wrap:wrap}
+.fe-order>span{flex-basis:auto;max-width:calc(100% - 26px)}
+.fe-order-actions{display:flex;align-items:center;gap:9px;margin-inline-start:auto}
+.fe-order>b{flex:none;text-align:center;min-width:20px;line-height:20px;margin:0;border-radius:6px;font-variant-numeric:tabular-nums;color:var(--ops-muted)}
+.fe-order:nth-child(-n+3 of .fe-order)>b{color:var(--ops-accent);background:color-mix(in srgb,var(--ops-accent) 10%,transparent)}
+.fe-order .fe-up svg{rotate:180deg}
+.fe-order .fe-sort{display:inline-flex;align-items:center;flex:none;padding:2px;border-radius:999px;background:var(--ops-bg);box-shadow:inset 0 0 0 1px var(--ops-border)}
+.fe-order .fe-sort .ops-icon{height:32px}
+.fe-order .fe-sort .ops-icon:focus-visible{box-shadow:none}
+.fe-order .fe-sort .ops-icon:not([aria-disabled=true]):hover{background:var(--ops-wash)}
+.fe-order .fe-remove{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;background:transparent}
+.fe-order .fe-remove:enabled:hover{background:color-mix(in srgb,var(--kind-removed) 8%,transparent);color:var(--kind-removed)}
+.fe-order .fe-remove:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+@media(pointer:coarse){
+  .fe-order{padding-block:8px}
+  .fe-order .fe-sort .ops-icon,.fe-order .fe-remove{width:44px;height:44px}
+}
 .fe-choices{margin-top:20px;max-height:365px;overflow-y:auto}
 .fe-choices>div:first-child{justify-content:space-between;font-size:13px;padding-block:12px;position:sticky;top:0;background:var(--ops-surface);flex-wrap:wrap}
 .fe-choices .pm-link{font-size:13px;width:fit-content}
