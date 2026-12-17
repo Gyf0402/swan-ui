@@ -308,7 +308,8 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
             if(event.relatedTarget&&event.relatedTarget!==menuButton.current&&!event.currentTarget.contains(event.relatedTarget)) toggle(false)
           }}>
           {groups.map(({label,items})=>items.length>0&&<div key={label} role="group" aria-label={label}>
-            {items.map(key=><a key={key} href={'#'+key} aria-current={page===key?'page':undefined} onClick={()=>toggle(false)}>
+            {items.map(key=><a key={key} href={'#'+key} tabIndex={showNav?0:undefined}
+              aria-current={page===key?'page':undefined} onClick={()=>toggle(false)}>
               <HugeiconsIcon size={17} icon={pages[key][1]} strokeWidth={1.6}/>{pages[key][0]}
             </a>)}
           </div>)}
