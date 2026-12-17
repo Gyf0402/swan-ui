@@ -3,6 +3,9 @@
 @import './site/controls/controls.css';
 @import './site/controls/fields.css';
 @import './site/native.css';
+/* Keep the login dialog's layout ready before its lazy module opens. A late
+   stylesheet can suspend WebKit layout while the first catalog page mounts. */
+@import './site/space/recovery.css';
 /* Keep the browser and server passes on the same inputs, even without a .gitignore. */
 @source './';
 @source '../scripts';

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { siteWrite } from '../write-policy.ts'
 import { privateMode, usePrivacy } from '../activity'
 import { usePublication } from '../publication'
 import type { Work } from './model'
@@ -9,7 +10,7 @@ import type { Work } from './model'
 function send(item:string,event:'copy'|'view'){
   if(privateMode()||document.visibilityState!=='visible'||window.self!==window.top||location.protocol==='file:')return false
   try{if(localStorage.getItem('swan:no-usage')==='1')return false}catch{return false}
-  void fetch('/api/work-event',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
+  void fetch('/api/work-event',{...siteWrite,method:'POST',credentials:'omit',keepalive:true,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({item,event})}).catch(()=>{})
   return true
 }
