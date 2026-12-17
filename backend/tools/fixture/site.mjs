@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { startDemo } from '../../../prototype/demo/admin.mjs';
 import { manifest } from '../../../tools/pilot/gallery/manifest.mjs';
 import { createPublisher, published } from './publisher.mjs';
+import { studioProcesses } from './studio-process.mjs';
 
 const host = '127.0.0.1';
 function base(port) { return 'http://' + host + ':' + port; }
@@ -23,10 +24,13 @@ async function stop(server) {
 
 export async function startSite(writer) {
   let project;
-  const siteBridge = { attach(read) { project = read; } };
   const catalog = JSON.stringify(manifest());
   const key = randomBytes(32).toString('hex');
-  const demo = await startDemo({ siteBridge });
+  const studio = studioProcesses();
+  const siteBridge = { compiler:studio.compiler, attach(read) { project = read; } };
+  let demo;
+  try { demo = await startDemo({ siteBridge }); }
+  catch (error) { await studio.close(); throw error; }
   const publisher = createPublisher(writer, () => project({ published }));
   const feed = createServer({ requestTimeout: 4000, headersTimeout: 3000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -44,7 +48,7 @@ export async function startSite(writer) {
     }
   });
   async function close() {
-    await Promise.all([stop(demo), stop(feed)]);
+    await Promise.all([stop(demo), stop(feed), studio.close()]);
   }
 
   try {
@@ -65,6 +69,9 @@ export async function startSite(writer) {
           await verifyPages(site, upstream);
           const { verifyRoutes } = await import('../../../tools/pilot/site/routes.mjs');
           await verifyRoutes({ site, upstream, verifySession: () => session(site) });
+          const { verifyStudio } = await import('../../../tools/pilot/site/studio.mjs');
+          await verifyStudio({site,stats:studio.stats});
+          console.log('Studio passed. Child compilation, cache scope, diagnostics, edits and sign-out verified.');
         }
       },
     };

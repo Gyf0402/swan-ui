@@ -170,12 +170,16 @@ function waitFor(task,signal){
 }
 
 const copyFiles=files=>files.map(({path,content})=>({path,content}))
-export function createCompileService(env=process.env,local=compileLocal){
-  const mode=env.SWAN_COMPILE_MODE==='worker'?'worker':'local'
+export function createCompileService(env=process.env,local=compileLocal,studioProcess){
+  const mode=studioProcess?'process':env.SWAN_COMPILE_MODE==='worker'?'worker':'local'
   const timeoutMs=number(env.SWAN_COMPILE_TIMEOUT_MS,30000,1,120000)
   const memoryMb=number(env.SWAN_COMPILE_MEMORY_MB,192,64,512)
   let losses=0,workerTasks=0,pool
   function run(kind,input,lookup,signal,isolated){
+    if(mode==='process'){
+      if(kind!=='studio')throw new CompileUnavailable('unavailable')
+      return studioProcess(input,signal)
+    }
     if(mode==='local'&&!isolated)return local(kind,input,lookup,signal)
     pool??=workerPool(memoryMb,()=>losses++)
     workerTasks++
@@ -194,7 +198,7 @@ export function createCompileService(env=process.env,local=compileLocal){
       signal?.throwIfAborted()
       // A caller may cancel its wait without cancelling another caller's
       // identical compile. Shared work remains subject to the same deadline.
-      // Generation checks always use a worker, even on a local preview
+      // Generation checks always use a worker or separate process, even on a local preview
       // deployment. Never let a local result satisfy that stronger request.
       const isolated=validateOnly&&mode==='local'
       return waitFor(projectCache(scope,{entry,files:copyFiles(files)},undefined,isolated),signal)

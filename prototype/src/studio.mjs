@@ -169,7 +169,7 @@ export function openStudio(db,ops,check,hooks={}) {
     slot.left--
     const {renderProject}=await import('./studio-runtime.mjs')
     const result=await renderProject(project,data.known,check,{
-      scope:previewScope+'/draft/'+actor.id,signal,validateOnly,
+      scope:previewScope+'/draft/'+actor.id,signal,validateOnly,compiler:hooks.studioCompiler,
     })
     signal?.throwIfAborted()
     const current=signed(recheck?recheck():actor)
@@ -183,7 +183,7 @@ export function openStudio(db,ops,check,hooks={}) {
     const project=studioProject(work.code,check)
     const {renderProject}=await import('./studio-runtime.mjs')
     const result=await renderProject(project,null,check,{
-      scope:previewScope+'/edition/'+work.id+'/'+work.published,
+      scope:previewScope+'/edition/'+work.id+'/'+work.published,compiler:hooks.studioCompiler,
     })
     // A queued task can outlive an edition, a session, or a paid entitlement.
     const latest=detail(work.id)
