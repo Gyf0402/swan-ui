@@ -4,6 +4,16 @@ import { resumeScroll } from '../src/site/collection/return-scroll.ts'
 
 const view = (top, height, viewport) => ({ top, height, viewport })
 
+test('慢回包把页底截到 2158 时只补已观察到的差值，主动移动后不抢位置', () => {
+  const saved = { scrollX: 0, scrollY: 2234 }
+  const clamped = 2158
+  assert.equal(resumeScroll(saved, { ...view(clamped, 3058, 900), clamped }), 'later')
+  assert.deepEqual(resumeScroll(saved, { ...view(clamped, 3134, 900), clamped }), { top: 2234, left: 0 })
+  assert.equal(resumeScroll(saved, { ...view(2157, 3134, 900), clamped }), undefined)
+  assert.equal(resumeScroll(saved, view(2158, 3134, 900)), undefined)
+  assert.equal(resumeScroll(saved, { ...view(2234, 3134, 900), clamped: 2234 }), undefined)
+})
+
 test('返回列表时补上被浏览器截断的滚动位置', () => {
   // The router asked for 500 before the cards gave the list its height, the
   // browser clamped it to 0 and the reader is looking at the top of the page.
