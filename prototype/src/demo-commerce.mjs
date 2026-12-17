@@ -877,6 +877,34 @@ export function openMarket(ctx) {
     return rows('SELECT * FROM ops.market_coupons ORDER BY active DESC,updated DESC').map(row => couponView(row))
   }
 
+  function checkPayments(add) {
+    // Older orders may have no payment event. Compare existing receipts with
+    // the original sale, never with the net amounts after a refund.
+    // MAX keeps a mismatched duplicate visible without repeating each alert.
+    const issues = rows(`SELECT p.orderId, count(*) AS n,
+        max(o.id IS NULL) AS orphan,
+        max(o.state NOT IN ('paid','refunding','refunded')) AS wrongState,
+        max(p.actor <> o.buyer) AS wrongActor, max(p.owner <> o.seller) AS wrongOwner,
+        max(p.amount <> o.price) AS wrongAmount, max(p.cut <> o.cut) AS wrongCut
+      FROM ops.market_ledger p LEFT JOIN ops.orders o ON p.orderId<>'' AND o.id=p.orderId
+      WHERE p.kind=? GROUP BY p.orderId
+      HAVING n>1 OR orphan OR wrongState OR wrongActor OR wrongOwner OR wrongAmount OR wrongCut
+      ORDER BY p.orderId`, 'order-paid')
+    for (const item of issues) {
+      const { orderId } = item
+      if (orderId && item.n > 1) add('error', 'duplicate_payment', '检测到重复支付流水。', orderId)
+      if (item.orphan) {
+        add('error', 'orphan_payment', '支付流水缺少订单编号或找不到对应订单。', orderId)
+        continue
+      }
+      if (item.wrongState) add('error', 'payment_state', '支付流水对应的订单尚未支付或已取消。', orderId)
+      if (item.wrongActor) add('error', 'payment_actor', '支付流水的付款人与订单买家不一致。', orderId)
+      if (item.wrongOwner) add('error', 'payment_owner', '支付流水的收益归属与订单卖家不一致。', orderId)
+      if (item.wrongAmount) add('error', 'payment_amount', '支付流水金额与原订单实付金额不一致。', orderId)
+      if (item.wrongCut) add('error', 'payment_cut', '支付流水的作者分成与原订单分成不一致。', orderId)
+    }
+  }
+
   function reconcile(demoMode = demo, now = Date.now()) {
     if (!demoMode) {
       return {
@@ -934,8 +962,7 @@ export function openMarket(ctx) {
       if (info.available < 0) add('warning', 'negative_balance', `创作者余额为 ${(info.available / 100).toFixed(2)} 元，将抵扣后续收益。`)
       totals.creatorDebt += Math.min(0, info.available)
     }
-    const paidEvents = rows("SELECT orderId,count(*) n FROM ops.market_ledger WHERE kind='order-paid' AND orderId<>'' GROUP BY orderId HAVING n>1")
-    for (const item of paidEvents) add('error', 'duplicate_payment', '检测到重复支付流水。', item.orderId)
+    checkPayments(add)
     const refundEvents = rows("SELECT orderId,sum(amount) amount,count(*) n FROM ops.market_ledger WHERE kind='refund-approved' AND orderId<>'' GROUP BY orderId")
     for (const item of refundEvents) {
       const order = orders.find(row => row.id === item.orderId)
