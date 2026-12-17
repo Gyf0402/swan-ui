@@ -14,10 +14,11 @@
 npm --prefix backend/services/compiler ci --ignore-scripts --no-audit --no-fund
 npm --prefix backend/tools/fixture ci --ignore-scripts --no-audit --no-fund
 go -C backend/apps/api mod download
+go -C backend/apps/api mod tidy -diff
 node backend/tools/check.mjs
 ```
 
-最后一步验证全站迁移清单、后端入库限制、协议、编译器、Go 格式、模块、静态分析、竞态和构建。然后在两个独立临时库里验证撤权和分页。检查失败时先修复首个失败项，不要把真实连接地址、请求正文或错误栈贴到 Issue。
+`mod tidy -diff` 补取测试依赖并核对模块文件，不写入源码。最后一步关闭 Go 模块下载，验证全站迁移清单、后端入库限制、协议、编译器、Go 格式、模块、静态分析、竞态和构建。然后在两个独立临时库里验证撤权和分页。检查失败时先修复首个失败项，不要把真实连接地址、请求正文或错误栈贴到 Issue。
 
 ## 亲手试一次
 

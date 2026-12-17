@@ -112,6 +112,8 @@ jobs:
           npm --prefix backend/services/compiler ci --ignore-scripts --no-audit --no-fund
           npm --prefix backend/tools/fixture ci --ignore-scripts --no-audit --no-fund
           go -C backend/apps/api mod download
+          # Tidy also fetches test-only dependencies omitted by mod download.
+          go -C backend/apps/api mod tidy -diff
           node backend/tools/check.mjs
           git diff --exit-code -- backend/apps/api/go.mod backend/apps/api/go.sum
       - name: Build and verify the release archive

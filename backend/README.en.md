@@ -14,10 +14,11 @@ From the repository root, use **Go 1.26.x and Node.js 24.16 or newer 24.x**. The
 npm --prefix backend/services/compiler ci --ignore-scripts --no-audit --no-fund
 npm --prefix backend/tools/fixture ci --ignore-scripts --no-audit --no-fund
 go -C backend/apps/api mod download
+go -C backend/apps/api mod tidy -diff
 node backend/tools/check.mjs
 ```
 
-The last command checks the migration map, backend intake rules, protocol, compiler, Go formatting, modules, vet, race detection and build. It then verifies revocation and pagination in two fresh databases. Start with the first failure. Keep connection details, request bodies and raw traces out of public reports.
+`mod tidy -diff` fetches test dependencies and checks the module files without modifying them. The last command disables module downloads and checks the migration map, backend intake rules, protocol, compiler, Go formatting, modules, vet, race detection and build. It then verifies revocation and pagination in two fresh databases. Start with the first failure. Keep connection details, request bodies and raw traces out of public reports.
 
 ## Try the isolated service
 
