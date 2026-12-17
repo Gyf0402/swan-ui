@@ -139,9 +139,13 @@ async function verifySite(site, upstream, feed) {
     '/api/roadmap', '/api/gallery', '/api/gallery?page=2', '/api/gallery?sort=latest',
     '/api/gallery?sort=popular', '/api/gallery?group=21st&preview=1', '/api/gallery?page=0',
     '/api/gallery?group=glass', '/api/gallery?page=1&page=2&category=invalid',
+    '/api/popular', '/api/popular?days=7&kind=site&group=invalid&page=0&limit=1&limit=0&extra=%zz',
   ];
+  let nodeRank;
   for (const [i, path] of pages.entries()) {
-    const [go, node] = await Promise.all([get(site + path), get(upstream + path)]);
+    const popular = path.split('?')[0] === '/api/popular';
+    const options = popular ? { headers:{ 'Accept-Encoding':'gzip' } } : {};
+    const [go, node] = await Promise.all([get(site + path, options), get(upstream + path, options)]);
     check(go.status === node.status && go.headers.get('x-swan-handler') === 'go' &&
       go.headers.get('cache-control') === 'no-store' && go.headers.get('x-content-type-options') === 'nosniff',
       'SITE_STATUS_' + i);
@@ -149,8 +153,22 @@ async function verifySite(site, upstream, feed) {
       'origin-agent-cluster', 'x-permitted-cross-domain-policies', 'x-xss-protection', 'permissions-policy']) {
       check(go.headers.has(name) && go.headers.get(name)===node.headers.get(name), 'SITE_HEADERS_' + i);
     }
+    if (popular) {
+      check(!node.headers.has('x-swan-handler'), 'SITE_POPULAR_UPSTREAM');
+      for (const { status, headers } of [go, node]) {
+        check(status === 200 && headers.get('content-type') === 'application/json; charset=utf-8' &&
+          headers.get('cache-control') === 'no-store' && !headers.has('set-cookie') &&
+          !headers.has('content-encoding') && !headers.has('vary'), 'SITE_POPULAR_HEADERS');
+      }
+    }
     const [a,b] = await Promise.all([go.json(), node.json()]);
-    if (Number.isInteger(a.refreshIn) && Number.isInteger(b.refreshIn)) {
+    if (popular) {
+      // Compare ordered IDs directly, including the unfiltered Node baseline.
+      check([a,b].every(ids => Array.isArray(ids) &&
+        ids.every(id => typeof id === 'string' && id.length > 0)), 'SITE_POPULAR_IDS');
+      nodeRank ??= b;
+      check(isDeepStrictEqual(b, nodeRank), 'SITE_POPULAR_QUERY');
+    } else if (Number.isInteger(a.refreshIn) && Number.isInteger(b.refreshIn)) {
       check(Math.abs(a.refreshIn - b.refreshIn) < 2000, 'SITE_REFRESH');
       delete a.refreshIn;
       delete b.refreshIn;
@@ -159,8 +177,10 @@ async function verifySite(site, upstream, feed) {
   }
   const llms = await get(site + '/llms.txt');
   check(llms.ok && !(await llms.text()).includes(upstream + '/'), 'SITE_LINKS');
-  const methods = await get(site + '/api/gallery', {method:'POST', headers:{ Origin:site }});
-  check(methods.status === 405 && methods.headers.get('x-swan-handler') === 'node', 'SITE_METHOD');
-  await methods.body.cancel();
-  console.log('Site comparison passed. Go roadmap and gallery, Node pages, policy and method handling.');
+  for (const path of ['/api/gallery', '/api/popular']) {
+    const methods = await get(site + path, {method:'POST', headers:{ Origin:site }});
+    check(methods.status === 405 && methods.headers.get('x-swan-handler') === 'node', 'SITE_METHOD');
+    await methods.body.cancel();
+  }
+  console.log('Site comparison passed. Go roadmap, gallery and popular IDs, Node pages, policy and method handling.');
 }

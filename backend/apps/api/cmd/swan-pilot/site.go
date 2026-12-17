@@ -124,6 +124,7 @@ func serveSite(ctx context.Context, f fixture, app pilot.App, cfg platform.Confi
 	bridge, err := sitebridge.New(int(f.node), map[string]http.Handler{
 		"/api/roadmap": secureRead(internal),
 		"/api/gallery": secureRead(gallery),
+		"/api/popular": secureRead(gallery),
 	})
 	if err != nil {
 		return err

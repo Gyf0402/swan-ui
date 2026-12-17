@@ -42,9 +42,9 @@ Explore working components, try full pages, then remix them in the live editor.
 
 ## Build Swan UI with us
 
-Find the Go service, PostgreSQL migrations and independent Node.js compiler in [backend/](backend/README.en.md). Synthetic records let you test the catalog, compilation, withdrawal and rollback locally. The existing site and demo keep their current entry points.
+Find the Go service, PostgreSQL migrations and independent Node.js compiler in [backend/](backend/README.en.md). Use synthetic data on the [local integrated site](docs/backend/site.en.md) to test the gallery, popularity rankings, compilation, withdrawal and rollback. The existing site and demo keep their current entry points.
 
-**[Architecture map](docs/architecture.en.md)**　·　[Backend progress](https://github.com/ithtelab/swan-ui/issues/167)　·　[First contributions](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[Claim a task](docs/actions.en.md)
+**[Architecture map](docs/architecture.en.md)**　·　[Backend progress](https://github.com/ithtelab/swan-ui/issues/196)　·　[First contributions](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[Claim a task](docs/actions.en.md)
 
 Start by clarifying a label or making a button easier to tap. Use **Improve this page** in the site footer to jump to the relevant source file.
 
