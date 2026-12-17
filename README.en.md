@@ -22,7 +22,7 @@ Explore working components, try full pages, then remix them in the live editor.
 
 <p align="center"><strong><a href="https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen">Find&nbsp;a&nbsp;task</a> · <a href="docs/develop.en.md">Run&nbsp;locally</a> · <a href="CONTRIBUTING.en.md">Contribute</a></strong></p>
 
-<p align="center">Contributor snapshot · <strong>16 Dec 2026 · Patch 1</strong> · <a href="docs/sync-2026-12-16.en.md">Sync and verify</a></p>
+<p align="center"><strong><a href="backend/README.en.md">Try the new backend</a></strong> · <a href="docs/backend/migration-map.en.md">Migration map</a> · <a href="docs/backend/review.en.md">Review and improve</a></p>
 
 ## Explore the site
 
@@ -42,7 +42,9 @@ Explore working components, try full pages, then remix them in the live editor.
 
 ## Build Swan UI with us
 
-**[Architecture map](docs/architecture.en.md)**　·　[Phase three](https://github.com/ithtelab/swan-ui/milestone/2)　·　[First contributions](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[Claim a task](docs/actions.en.md)
+Find the Go service, PostgreSQL migrations and independent Node.js compiler in [backend/](backend/README.en.md). Synthetic records let you test the catalog, compilation, withdrawal and rollback locally. The existing site and demo keep their current entry points.
+
+**[Architecture map](docs/architecture.en.md)**　·　[Backend progress](https://github.com/ithtelab/swan-ui/issues/167)　·　[First contributions](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[Claim a task](docs/actions.en.md)
 
 Start by clarifying a label or making a button easier to tap. Use **Improve this page** in the site footer to jump to the relevant source file.
 

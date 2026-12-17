@@ -2,7 +2,7 @@
 
 # 预览隔离的本机演练
 
-[任务 #180](https://github.com/ithtelab/swan-ui/issues/180) 只验证固定样例的浏览器行为。**编译成功后，未审作品仍须由审核员明确启动。** 打开审核页时不创建预览帧。作者编辑自己的作品时保留自动预览。公开演练独立于[现有工作台](../../liquid-glass/src/site/space/lab-frame.tsx)和[运行库](../../prototype/src/studio-runtime.mjs)，不接入私有 Go 服务。[传输协议](https://github.com/ithtelab/swan-ui/issues/177)另行验证。
+[任务 #180](https://github.com/ithtelab/swan-ui/issues/180) 只验证固定样例的浏览器行为。**编译成功后，未审作品仍须由审核员明确启动。** 打开审核页时不创建预览帧。作者编辑自己的作品时保留自动预览。公开演练独立于[现有工作台](../../liquid-glass/src/site/space/lab-frame.tsx)和[运行库](../../prototype/src/studio-runtime.mjs)，与 [Go 服务](../../backend/README.md)分开运行。[传输协议](https://github.com/ithtelab/swan-ui/issues/177)另行验证。
 
 ## 复测与回退
 

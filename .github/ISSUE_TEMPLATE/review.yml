@@ -1,0 +1,61 @@
+name: 后端审查与优化 · Backend review and optimization
+description: 复验一个行为、性能差异或等价替代方案 · Check behavior, compare performance or verify a replacement.
+title: "[审查] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [审查指南](https://github.com/ithtelab/swan-ui/blob/main/docs/backend/review.md) · [Review guide](https://github.com/ithtelab/swan-ui/blob/main/docs/backend/review.en.md)
+
+        先查 [Issue](https://github.com/ithtelab/swan-ui/issues) 和 [PR](https://github.com/ithtelab/swan-ui/pulls)。已有任务请回原帖协调。新任务先填范围和计划，提交后单独评论 `/claim` 或 `认领`，确认 **Assignees** 里有自己再开始。结果可在本帖追加，未发现问题也欢迎记录。
+
+        Search issues and PRs first. Coordinate on the existing issue or open one with your scope and plan. Comment with just `/claim` or `认领`. Start once you appear under **Assignees**. Append results here, including reviews with no findings.
+
+        **只用本地合成数据，勿接生产。** 不要贴账号、密钥、私稿、真实请求或原始日志。疑似安全问题请走站内私密反馈。
+        **Use local synthetic data only. Keep production disconnected.** Omit accounts, secrets, drafts, real requests and raw logs. Report security concerns privately through the site.
+  - type: dropdown
+    id: focus
+    attributes:
+      label: 本次重点 · Focus
+      options:
+        - 功能与回归 · Behavior and regression
+        - 性能对照 · Performance comparison
+        - 等价替代 · Replacement parity
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与已有工作 · Scope and related work
+      description: |
+        写出一个接口或相对路径、相关 Issue 或 PR，以及能复用的实现或测试。若需替代，说明现有缺口。
+        Name one endpoint or relative path, related issues or PRs and reusable code or tests. Explain any gap that calls for a replacement.
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: 合成用例与验收步骤 · Synthetic case and acceptance criteria
+      description: |
+        写出样本或种子、最短本地命令、预期结果和失败时应保持不变的状态。
+        Give a fixture or seed, the shortest local command, expected result and what should stay unchanged on failure.
+      placeholder: |
+        go -C backend/apps/api test -mod=readonly -count=1 -v -run '^TestPreviewFailsClosed$' ./internal/pilot
+        模拟编译超时，应返回 503 且不交付产物。
+        A simulated compile timeout should return 503 without the artifact.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: 复验结论 · Results
+      description: |
+        可稍后评论补充。写明提交号、环境、实测结果与未测项。性能对照注明负载、预热、轮次、样本数、延迟与错误率。等价替代列出行为差异、收益和成本。
+        You can comment later. Include commits, environment, results and gaps. For benchmarks, give load, warmup, runs, sample size, latency and error rate. For replacements, list differences, benefits and costs.
+  - type: textarea
+    id: regression
+    attributes:
+      label: 回归、回退与复查 · Regression, rollback and recheck
+      description: |
+        如适用，附最小稳定用例、修复前失败与修复后通过的摘要。记录回退条件、恢复结果和复查提交号。标明未验证的步骤。
+        Where applicable, summarize a minimal repeatable test failing before the fix and passing after it. Include rollback triggers, recovery results and the rechecked commit. Mark unverified steps.

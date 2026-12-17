@@ -28,6 +28,7 @@ liquid-glass/scripts/workspace.tsx
 !prototype/package-lock.json
 !prototype/roadmap.json
 !prototype/tests/*.test.mjs
+!prototype/tests/ai-publication-fixture.mjs
 !prototype/src/*.mjs
 !prototype/src/*.py
 !prototype/src/preview-*.jsx

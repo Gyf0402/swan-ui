@@ -4,6 +4,8 @@
 
 [Phase three](https://github.com/ithtelab/swan-ui/milestone/2)　·　[Available work](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3Aready+no%3Aassignee)　·　[Local development](develop.en.md)　·　[Claims and checks](actions.en.md)
 
+[Migration map](backend/migration-map.en.md) · [Isolated Go and PostgreSQL service](../backend/README.en.md) · [Review guide](backend/review.en.md)
+
 A spelling such as `denglu` can find the login example on the website and return nothing in MCP. The browser dictionary and the AI catalog handle the query separately. They can share vocabulary while each respects its own publication rules. Keep local browser queries on the device.
 
 ## How the site runs

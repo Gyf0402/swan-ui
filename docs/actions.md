@@ -24,7 +24,7 @@
 ### PR 的三个必需检查
 
 - **PR coordination** 读取基准分支上的规则，核对早于 PR 创建、仍开放且分配给作者的 Issue。提示同一任务或同一文件的改动，保留组件目录冲突拦截。维护者会把相关 PR 放在一起审。
-- **Content and components** 验证工作流语法、入库文件、内部文档链接、组件元数据、上游文件及交付归档。
+- **Content and components** 验证工作流语法、入库文件、内部文档链接、组件元数据、上游文件及交付归档。 同一项检查运行[后端本机验收](../backend/README.md)和[全站迁移清单](backend/migration-map.md)。CI 仅用合成数据，不接收部署参数。
 - **Site build and tests** 运行目录和路由清单测试，编译示例，检查前后端、AI 工具、站点构建、启动自检和静态链接。具体命令见[检查工作流](../.github/workflows/contributions.yml)。
 
 在仓库根目录用 Node.js 24 复查。仓库文件检查读取 Git 跟踪文件，新增文件请先暂存。试点测试需先按[共创指南](../CONTRIBUTING.md)安装依赖。

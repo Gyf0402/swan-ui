@@ -2,7 +2,7 @@
 
 # Local preview isolation rehearsal
 
-[Issue #180](https://github.com/ithtelab/swan-ui/issues/180) checks browser behavior with a fixed fixture. **A reviewer must explicitly start an unreviewed work even after it compiles.** Opening the review page creates no frame. Authors keep automatic preview while editing their own work. This public rehearsal runs independently of the [editor](../../liquid-glass/src/site/space/lab-frame.tsx) and [runtime](../../prototype/src/studio-runtime.mjs). It does not call the private Go service. [Transport](https://github.com/ithtelab/swan-ui/issues/177) has separate checks.
+[Issue #180](https://github.com/ithtelab/swan-ui/issues/180) checks browser behavior with a fixed fixture. **A reviewer must explicitly start an unreviewed work even after it compiles.** Opening the review page creates no frame. Authors keep automatic preview while editing their own work. This public rehearsal runs independently of the [editor](../../liquid-glass/src/site/space/lab-frame.tsx) and [runtime](../../prototype/src/studio-runtime.mjs). The [Go service](../../backend/README.en.md) runs separately. [Transport](https://github.com/ithtelab/swan-ui/issues/177) has separate checks.
 
 ## Run and roll back
 

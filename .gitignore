@@ -61,6 +61,17 @@ liquid-glass/skills/
 *.tsbuildinfo
 *.bak
 *.tmp
+backend/apps/api/swan-api
+backend/apps/api/swan-pilot
+backend/apps/api/swan-site
+backend/**/vendor/
+backend/**/bin/
+backend/**/*.exe
+backend/**/*.test
+backend/**/*.out
+backend/**/*.dump
+backend/**/.pgpass
+backend/**/secrets/
 .DS_Store
 Thumbs.db
 .idea/

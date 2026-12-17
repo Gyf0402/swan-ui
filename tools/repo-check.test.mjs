@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkRepository } from './repo-check.mjs'
+import { checkRepository, parseIndex } from './repo-check.mjs'
 
 const entry = (path, mode = '100644', stage = '0') => ({ path, mode, stage })
 
@@ -31,7 +31,7 @@ test('rejects restricted paths and index modes before opening any blobs', () => 
   }
 })
 
-test('the public repository rejects SQL before reading even correctly named private sources', () => {
+test('SQL outside the approved backend paths is refused before any content read', () => {
   const files = {
     'docs/backend/sql-review.md': 'Use synthetic examples for SQL review.',
     'apps/api/migrations/000001_create_samples.sql': '-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 2;',
@@ -39,15 +39,58 @@ test('the public repository rejects SQL before reading even correctly named priv
     'apps/api/migrations/invalid.SQL': '',
     'apps/api/internal/samples/queries/nested/private-marker.sQl': 'private-body',
     'private-marker.sql.gz': Buffer.from([0, 255]),
+    'private-marker.psql': '',
+    'private-marker.pgsql.bak': '',
+    'backend/apps/api/internal/samples/list.sql': '',
+    'backend/apps/api/migrations/000001_create_samples.SQL': '',
   }
   const errors = checkRepository(Object.keys(files).map(path => entry(path)), new Set(), entries => {
     assert.deepEqual(entries, [entry('docs/backend/sql-review.md')])
     return entries.map(({ path }) => ({ path, data: Buffer.from(files[path]) }))
   })
-  assert.equal(errors.length, 5)
-  for (const error of errors) assert.match(error, /SQL files are prohibited in this public repository/)
+  assert.equal(errors.length, Object.keys(files).length - 1)
+  for (const error of errors) assert.match(error, /SQL files are prohibited outside the approved backend paths/)
   assert.match(errors[0], /^Index entry 2 /)
   assert.doesNotMatch(errors.join('\n'), /apps|samples|private-marker|private-body|SELECT/i)
+})
+
+test('reads only full object IDs from complete UTF-8 Git index records', () => {
+  const path = 'backend/README.md'
+  for (const oid of ['a'.repeat(40), 'b'.repeat(64)]) {
+    const record = '100755 ' + oid + ' 0\t' + path + '\0'
+    assert.deepEqual(parseIndex(Buffer.from(record)), [{ ...entry(path, '100755'), oid }])
+    for (const invalid of [
+      record.slice(0, -1), record.replace(oid, '--bad'), record.replace(oid, 'ab'),
+      record.replace(' 0\t', ' 4\t'), record + '\0', Buffer.of(0xff, 0),
+    ]) assert.throws(() => parseIndex(Buffer.from(invalid)), /Git index/)
+  }
+})
+
+test('backend SQL exceptions retain Git mode, path and ignored-file checks', () => {
+  const path = 'backend/apps/api/migrations/000001_create_samples.sql'
+  const entries = [
+    entry(path, '120000'), entry(path, '160000'), entry(path, '100644', '2'),
+    entry(path.replace('api/', 'api/../api/')), entry(path),
+  ]
+  const errors = checkRepository(entries, new Set([path]), allowed => {
+    assert.deepEqual(allowed, [])
+    return []
+  })
+  assert.equal(errors.length, entries.length)
+  assert.match(errors.at(-1), /ignored/)
+  assert.doesNotMatch(errors.join('\n'), /backend\/apps|samples/)
+})
+
+test('backend handbook links and personal paths use redacted index positions', () => {
+  const errors = check({
+    'README.md': '[backend](backend/README.md)',
+    'backend/README.md': '[broken](private-marker.md)',
+    'backend/apps/api/opaque_marker.go': ['C:', 'Users', 'private-marker', 'file'].join('\\'),
+  })
+  assert.equal(errors.length, 2)
+  assert.match(errors[0], /^Index entry 2 - relative Markdown/)
+  assert.match(errors[1], /^Index entry 3 - replace personal path/)
+  assert.doesNotMatch(errors.join('\n'), /private.marker|opaque_marker|backend\//)
 })
 
 test('database files, exports and backups stay blocked with secondary extensions', () => {

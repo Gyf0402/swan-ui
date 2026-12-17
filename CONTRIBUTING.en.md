@@ -49,7 +49,7 @@ node tools/community.mjs check
 
 ## Develop and submit a change
 
-1. [Fork the repository](https://github.com/ithtelab/swan-ui/fork), clone your fork, and follow the [local development guide](docs/develop.en.md) to install the locked dependencies and start the demo. Use pnpm for the frontend in `liquid-glass` and npm for the backend in `prototype`.
+1. [Fork the repository](https://github.com/ithtelab/swan-ui/fork), clone your fork, and follow the [local development guide](docs/develop.en.md) to install the locked dependencies and start the demo. Use pnpm for the frontend in `liquid-glass` and npm for the current service in `prototype`. See the [separate backend guide](backend/README.en.md).
 2. Branch from the latest `main`. Keep each PR focused on one user problem and leave unrelated formatting, dependency updates, and pages out.
 3. Public pages support Chinese, English, Japanese, Korean, and Turkish. A translation correction can touch just the affected language. Provide all five translations for new interface text. The admin panel uses Chinese. Follow the site’s theme, control, focus, and scrollbar conventions. Use the [upstream update guide](deploy/上游更新.md) when working on the glass engine.
 4. Check interaction changes at 320, 390, 768, and 1440 pixels wide. Try light and dark themes, keyboard, touch, reduced motion, load failures, and empty results. Include before-and-after screenshots using sample data. For text-only edits, the path and a before-and-after comparison are enough.
@@ -58,6 +58,10 @@ node tools/community.mjs check
 **Every [PR description](.github/pull_request_template.md) must link an open issue in this repository assigned to the PR author.** Use `Closes #123` to close the issue on merge or `Refs #123` to keep it open. Replace the example number with the real one. The coordination check examines at most the first 12 distinct issue references.
 
 Each new component needs a linked open proposal with a `slug` matching its directory name. For multiple new components, open separate PRs or link a proposal for each.
+
+### Review backend and site migration work
+
+Check [ownership and rollback criteria](docs/backend/migration-map.en.md), then record reproducible evidence using the [review guide](docs/backend/review.en.md). Run `node backend/tools/check.mjs` for changes in `backend/`. Only [reviewed schema migrations and named queries](docs/backend/sql-review.en.md) are eligible SQL sources. Keep production configuration, databases, drafts and runtime logs outside the repository.
 
 ### Run checks from the repository root
 
