@@ -253,6 +253,44 @@ def ai_search(page, published, *, retry=False):
         expect(page.get_by_test_id("ai-delivery-studio")).to_be_visible()
 
 
+def setup_feedback(page):
+    # Keep the clipboard entirely in memory, even when the test fails.
+    page.evaluate("""() => {
+        window.writes = []
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+            writeText: () => new Promise((resolve, reject) => writes.push({resolve, reject})),
+        }})
+    }""")
+    page.locator(".sai-debug").click()
+    setup = page.locator(".sai-config")
+    copy = setup.locator(".sai-config-copy")
+    status = setup.locator('[role="status"]')
+    copy.click()
+    page.evaluate("writes[0].resolve()")
+    expect(status).not_to_have_text("")
+    page.evaluate("""() => {
+        const setup = document.querySelector('.sai-config')
+        window.stale = false
+        new MutationObserver(() => {
+            if (setup.querySelector('pre').textContent.includes('mcpServers') &&
+                setup.querySelector('[role=status]').textContent) stale = true
+        }).observe(setup, {childList:true, subtree:true, characterData:true})
+    }""")
+    codex = setup.get_by_role("radio", name="Codex")
+    cursor = setup.get_by_role("radio", name="Cursor")
+    codex.focus()
+    page.keyboard.press("ArrowRight")
+    expect(cursor).to_be_focused()
+    expect(status).to_have_text("")
+    assert not page.evaluate("stale"), "stale copy result on first Cursor render"
+    copy.click()
+    codex.click()
+    page.evaluate("writes[1].reject(new Error('simulated'))")
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    expect(status).to_have_text("")
+    page.evaluate("delete navigator.clipboard")
+
+
 def submit(page, control, path, method="POST"):
     with page.expect_response(lambda r: urlsplit(r.url).path == path and r.request.method == method) as info:
         control.click()
@@ -443,6 +481,7 @@ def run(origin, shots):
             popular_search(mobile, locale)
             mobile.context.close()
         ai_search(visitor, True, retry=True)
+        setup_feedback(visitor)
         print("PASS AI search and retry after an interrupted request")
         author = new_page(browser, origin, errors)
         creator(author)

@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { measure } from './activity'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowLeft02Icon, ArrowRight02Icon, ArrowUpRight01Icon, CopyIcon, Search01Icon } from '@hugeicons/core-free-icons'
@@ -10,6 +10,7 @@ import { aiLabels } from './ai-labels'
 import { Glyph, Mark } from './ai-handoff/icons'
 import { column } from './chrome'
 import { CopyButton, highlight } from './code'
+import { createPageCopy, type PageCopyStatus } from './copy-page'
 import { labels } from './collection/labels'
 import { localizedPath, type Locale } from './i18n'
 import { readerPages } from './ai-pages'
@@ -64,10 +65,17 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
   const preview = !stats.publicMcp && !debug
   const address = stats.publicMcp || (debug ? stats.mcp : 'https://{' + t.domain + '}/mcp')
   const [client,select] = useState<keyof typeof clients>('codex')
-  const [feedback,show] = useState('')
+  // Scope the message, not the controls. A configuration change clears
+  // both visual and spoken feedback on its first render without losing focus.
+  const config = useMemo(() => ({ locale, client, preview, address }), [locale, client, preview, address])
+  const [result, report] = useState<{ config: typeof config; status: PageCopyStatus }>()
+  const status = result?.config === config ? result.status : null
   const [inCommand,command] = useState(false)
-  const timer=useRef<number>(undefined)
-  useEffect(()=>()=>window.clearTimeout(timer.current),[])
+  const copier = useMemo(() => createPageCopy(next => {
+    report(next ? { config, status: next } : undefined)
+    if (next === 'copied') measure('setup')
+  }, 1700), [config])
+  const feedback = status === 'copied' ? UI[locale].code.copied : status ? labels(locale).copyFailed : ''
   const copyLabel=client==='url'?UI[locale].code.copy:t.copy
   const copyIcon=<Glyph name={!inCommand&&feedback===UI[locale].code.copied?'check':'copy'} size={14}/>
   const copyText=<span>{!inCommand&&feedback || copyLabel}</span>
@@ -77,22 +85,18 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
     claude: 'claude mcp add --transport http swan-ui ' + address,
     url: address,
   }[client]
-  async function copy(terminal=false) {
+  useLayoutEffect(() => copier.dispose, [copier])
+
+  function copy(terminal=false) {
     if (preview) return
     command(terminal)
-    window.clearTimeout(timer.current)
-    try {
-      await navigator.clipboard.writeText(terminal?'codex mcp add swan-ui --url '+address:value)
-      measure('setup')
-      show(UI[locale].code.copied)
-    } catch { show(labels(locale).copyFailed) }
-    timer.current=window.setTimeout(()=>show(''),1700)
+    void copier.copy(terminal ? 'codex mcp add swan-ui --url ' + address : value, navigator.clipboard)
   }
   return <section className="sai-setup">
     <div className="sai-section-heading">
       <h2>{t.setup}<span className="sai-tag">MCP</span></h2>
       {!stats.publicMcp && <GlassButton size="sm" material="tinted" className="sai-debug bg-surface text-foreground dark:bg-neutral-800" disabled={pending}
-        onClick={()=>{show('');setDebug(!debug)}}>
+        onClick={()=>setDebug(!debug)}>
         <Glyph name={debug?'back':'cli'} size={15}/>{debug ? t.online : t.local}
       </GlassButton>}
     </div>
@@ -105,7 +109,7 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
               <path d="m10 14 4-4m-6 1L6 13a4 4 0 0 0 5.7 5.7L14 16m2-3 2.3-2.3a4 4 0 0 0-5.7-5.7L10 7.6"/>
             </svg>:<Mark tool={key}/>,
           }))}
-          onValueChange={key=>{select(key);show('')}} />
+          onValueChange={select} />
       </div>
       <pre><code>{highlight(value,client==='claude'?'bash':client==='url'?'text':'tsx')}</code></pre>
       <div className="sai-config-footer">
