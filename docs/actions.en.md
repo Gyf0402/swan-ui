@@ -24,7 +24,7 @@ Reads get up to three attempts for transient network or GitHub service errors. B
 ### Three required checks
 
 - **PR coordination** uses the base branch rules. Link an open issue created before the PR and assigned to you. Shared work and overlapping paths are flagged for review. Conflicting new component directories block the check.
-- **Content and components** checks workflow syntax, tracked files, handbook links, component metadata, upstream integrity and release packaging.
+- **Content and components** checks workflow syntax, tracked files, handbook links, component metadata, upstream integrity and release packaging. The same job runs the [backend checks](../backend/README.en.md) and [migration map](backend/migration-map.en.md) using synthetic records and no deployment parameters.
 - **Site build and tests** runs catalog and roadmap manifest tests, compiles examples and checks the client, server, AI tools, production build, launch and static links. See [the workflow](../.github/workflows/contributions.yml).
 
 Use Node.js 24 at the repository root. Stage new files for the tracked-file checks. Follow the [setup guide](../CONTRIBUTING.en.md) before running the pilot tests.

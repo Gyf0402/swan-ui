@@ -1,17 +1,17 @@
+import { isUtf8 } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
 import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { backendMaxBytes, backendRoot, createBackendIntake, sqlFile } from './backend-intake.mjs'
 
 const maxBytes = 10 * 1024 * 1024
 const privateDirectory = /(?:^|\/)(?:\.data|\.tmp[^/]*|\.local|\.ssh|\.aws|\.gnupg|backups?|snapshots?|imports|uploads|node_modules|secrets?)(?:\/|$)/i
 const privateFile = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.gitcredentials|\.git-credentials|\.gitmodules|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|.*\.(?:key|pem|cer|crt|p12|pfx|ovpn|log|tmp|local|swan\.json|zip|7z|rar|tgz|tar(?:\.gz)?))$/i
-// Keep database sources and artifacts out of the public index, including compound extensions.
-const sqlFile = /\.sql(?:\.|$)/i
 const databaseFile = /\.(?:db(?:-.*)?|sqlite.*|dump|bak|backup|snapshot)(?:\.|$)/i
 const credentialFile = /(?:^|[._-])(?:credentials?|secrets?|service[-_]?account|private[-_]?key)(?:[._-]config)?\.(?:jsonc?|ya?ml|toml|ini|conf|env)$/i
 const runtimeConfig = /(?:^|[._-])(?:local|production|runtime|operations|ops)(?:[._-]config)?\.(?:jsonc?|ya?ml|toml|ini|conf|env)$/i
 const personalPath = /(?:\b[a-z]:[\\/]+(?:users|[^\\/\r\n]+[\\/]+(?:桌面|desktop))[\\/]+|(?:^|[\s"'=(])(?:file:\/\/)?\/(?:Users|home)\/[\w.-]+\/)/im
-const handbook = /^(?:(?:README|CONTRIBUTING)(?:\.en)?|(?:docs|components|content)\/.+)\.md$/i
+const handbook = /^(?:(?:README|CONTRIBUTING)(?:\.en)?|(?:docs|components|content|backend)\/.+)\.md$/i
 
 function pathIssue({ path, mode, stage }, ignored) {
   if (stage !== '0') return 'resolve the Git conflict'
@@ -19,7 +19,7 @@ function pathIssue({ path, mode, stage }, ignored) {
   if (/[<>:"|?*\\\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(path) ||
       path.split('/').some(part => !part || /[. ]$/.test(part))) return 'use a portable repository-relative path'
   const name = posix.basename(path)
-  if (sqlFile.test(name)) return 'SQL files are prohibited in this public repository'
+  if (sqlFile.test(name) && !backendRoot.test(path)) return 'SQL files are prohibited outside the approved backend paths'
   if (databaseFile.test(name)) return 'remove databases, dumps and backups'
   if (ignored.has(path)) return 'remove ignored file from the index'
   const workflow = /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path)
@@ -95,16 +95,27 @@ export function checkRepository(entries, ignored, readBlobs) {
   const errors = []
   const allowed = []
   const paths = new Set(['.'])
+  const backend = createBackendIntake()
+  const positions = new Map()
   for (const [i, entry] of entries.entries()) {
-    const issue = pathIssue(entry, ignored)
+    const scoped = backendRoot.test(entry.path)
+    const issue = pathIssue(entry, ignored) || (scoped && backend.pathIssue(entry.path))
     // A rejected path can itself contain private data. Use its one-based Git index position.
     if (issue) { errors.push('Index entry ' + (i + 1) + ' - ' + issue); continue }
+    if (scoped) positions.set(entry.path, i + 1)
     allowed.push(entry)
     paths.add(entry.path)
     for (let dir = posix.dirname(entry.path); dir !== '.'; dir = posix.dirname(dir)) paths.add(dir)
   }
   for (const { path, data } of readBlobs(allowed)) {
-    const report = (line, message) => errors.push(JSON.stringify(path) + (line ? ':' + line : '') + ' ' + message)
+    const index = positions.get(path)
+    const report = (line, message) => errors.push(index
+      ? 'Index entry ' + index + ' - ' + message
+      : JSON.stringify(path) + (line ? ':' + line : '') + ' ' + message)
+    if (index) {
+      const issue = backend.contentIssue(path, data)
+      if (issue) { report(0, issue); continue }
+    }
     if (!data) { report(0, 'file exceeds 10 MiB'); continue }
     if (data.includes(0)) continue
     const text = data.toString('utf8')
@@ -146,7 +157,7 @@ function* readIndexBlobs(entries) {
   for (const [i, entry] of entries.entries()) {
     const size = Number(sizes[i])
     if (!Number.isSafeInteger(size) || size < 0) throw new Error('Bad blob size')
-    if (size > maxBytes) { yield { path: entry.path }; continue }
+    if (size > (backendRoot.test(entry.path) ? backendMaxBytes : maxBytes)) { yield { path: entry.path }; continue }
     if (bytes + size > maxBytes || batch.length >= 1000) yield* flush()
     batch.push({ ...entry, size })
     bytes += size
@@ -154,14 +165,22 @@ function* readIndexBlobs(entries) {
   if (batch.length) yield* flush()
 }
 
+export function parseIndex(buffer) {
+  if (!isUtf8(buffer)) throw new Error('Invalid Git index encoding')
+  const records = buffer.toString().split('\0')
+  if (records.pop() !== '') throw new Error('Incomplete Git index')
+  return records.map(record => {
+    const fields = /^(\d{6}) ([a-f0-9]{40}|[a-f0-9]{64}) ([0-3])\t(.+)$/s.exec(record)
+    if (!fields) throw new Error('Invalid Git index entry')
+    const [, mode, oid, stage, path] = fields
+    return { mode, oid, stage, path }
+  })
+}
+
 if (import.meta.main) {
   try {
-    const list = args => git(['ls-files', '-z', ...args]).toString().split('\0').filter(Boolean)
-    const entries = list(['--stage']).map(record => {
-      const [, mode, oid, stage, path] = /^(\d+) ([a-f0-9]+) (\d)\t(.+)$/s.exec(record)
-      return { mode, oid, stage, path }
-    })
-    const ignored = new Set(list(['--cached', '--ignored', '--exclude-standard']))
+    const entries = parseIndex(git(['ls-files', '-z', '--stage']))
+    const ignored = new Set(git(['ls-files', '-z', '--cached', '--ignored', '--exclude-standard']).toString().split('\0'))
     const errors = checkRepository(entries, ignored, readIndexBlobs)
     if (!entries.length) errors.push('No tracked files. Stage the source files before checking.')
     for (const error of errors) console.error(error)

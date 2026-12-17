@@ -70,7 +70,7 @@ jobs:
   contribution:
     name: Content and components
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 16
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,6 +98,24 @@ jobs:
           node tools/community.mjs check
           node liquid-glass/scripts/upstream.mjs verify
           node --test tools/repo-check.test.mjs tools/pull-request.test.mjs tools/issue-claim.test.mjs
+      - name: Set up Go for the isolated backend
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Test the Go API, temporary PostgreSQL, compiler and migration map
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: "off"
+          GOENV: "off"
+        run: |
+          npm --prefix backend/services/compiler ci --ignore-scripts --no-audit --no-fund
+          npm --prefix backend/tools/fixture ci --ignore-scripts --no-audit --no-fund
+          go -C backend/apps/api mod download
+          # Tidy also fetches test-only dependencies omitted by mod download.
+          go -C backend/apps/api mod tidy -diff
+          node backend/tools/check.mjs
+          git diff --exit-code -- backend/apps/api/go.mod backend/apps/api/go.sum
       - name: Build and verify the release archive
         run: |
           trap 'printf "## 发布包检查失败\n\n请在仓库根目录用 python3 -B -X utf8 deploy/pack.py 打包，再复查失败命令。\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
@@ -134,7 +152,9 @@ jobs:
       - name: Test gallery manifest and roadmap routes
         run: |
           trap 'printf "## 目录与路由清单检查失败\n\n安装锁定依赖后，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
+          node tools/pilot/roadmap/contract.mjs --check
           node --test tools/pilot/gallery/*.test.mjs tools/pilot/roadmap/*.test.mjs
+          node --test tools/pilot/worker/*.test.mjs tools/pilot/static-release/*.test.mjs tools/pilot/log-safety/*.test.mjs tools/pilot/postgres/replay.test.mjs
       - name: Compile contributor examples and run unit tests
         run: |
           trap 'printf "## 组件编译或单元测试失败\n\n安装锁定依赖后，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
