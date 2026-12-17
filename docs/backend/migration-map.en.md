@@ -68,7 +68,13 @@ node tools/pilot/postgres/board-check.mjs
 node tools/pilot/postgres/drill.mjs
 ```
 
-The [role](../../tools/pilot/access/role-table.test.mjs) and [identity](../../tools/pilot/access/identity-cases.test.mjs) checks compare a role matrix and 16 synthetic responses from two Node readers. The Go reader needs a separate comparison. [Board import](../../tools/pilot/postgres/board-check.mjs) rejects six invalid fixtures. [Recovery](../../tools/pilot/postgres/drill.mjs) checks signed restore, replay and fresh login. Keep the original writer until the separate write cutover has been approved.
+The [role](../../tools/pilot/access/role-table.test.mjs) and [identity](../../tools/pilot/access/identity-cases.test.mjs) checks compare a role matrix and 16 synthetic responses from two Node readers. [Board import](../../tools/pilot/postgres/board-check.mjs) rejects six invalid fixtures. [Recovery](../../tools/pilot/postgres/drill.mjs) checks signed restore, replay and fresh login. Keep the original writer until the separate write cutover has been approved.
+
+### Compare identity fields independently
+
+Run `node --test tools/pilot/access/identity-go.test.mjs` after installing the [site dependencies](site.en.md). The [Go command](../../backend/apps/api/cmd/swan-identity/main.go) constructs its own in-memory input and uses a recorder with the [Go reader](../../backend/apps/api/internal/identityread/reader.go). There is no listener or input file. The [comparison](../../tools/pilot/access/identity-go.test.mjs) then generates the Node control group in temporary databases and checks all 16 observations in order. A changed status, missing field, stale avatar, reordered list or extra field fails the comparison. No raw payload is logged.
+
+The four current-user and twelve author reads exercise anonymous, member, owner and disabled views, including hidden and republished profiles. The Go tests separately exercise follows and identity or revision changes during a read. This assumes a trusted snapshot of effective roles, initial workspace state and an empty portfolio. Sessions, permission computation, nonempty portfolios and PostgreSQL-backed account data still require separate verification. The integrated site keeps dispatching both paths to Node.
 
 ## Site-wide acceptance records
 

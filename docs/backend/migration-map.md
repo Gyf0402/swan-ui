@@ -68,7 +68,13 @@ node tools/pilot/postgres/board-check.mjs
 node tools/pilot/postgres/drill.mjs
 ```
 
-[角色表](../../tools/pilot/access/role-table.test.mjs)与[身份样本](../../tools/pilot/access/identity-cases.test.mjs)检查动作权限，比较两套 Node 读法生成的 16 条合成响应。Go 身份读取需另做对照。[项目板导入](../../tools/pilot/postgres/board-check.mjs)验证六种错误关联全部回滚。[恢复演练](../../tools/pilot/postgres/drill.mjs)核对签名恢复、增量回放与重新登录。写入切换需另行确认。
+[角色表](../../tools/pilot/access/role-table.test.mjs)与[身份样本](../../tools/pilot/access/identity-cases.test.mjs)检查动作权限，比较两套 Node 读法生成的 16 条合成响应。[项目板导入](../../tools/pilot/postgres/board-check.mjs)验证六种错误关联全部回滚。[恢复演练](../../tools/pilot/postgres/drill.mjs)核对签名恢复、增量回放与重新登录。写入切换需另行确认。
+
+### 单独复查身份读取
+
+按[联调指南](site.md)装好依赖后，执行 `node --test tools/pilot/access/identity-go.test.mjs`。[Go 命令](../../backend/apps/api/cmd/swan-identity/main.go)独立构造内存数据，通过 HTTP 记录器调用[读取实现](../../backend/apps/api/internal/identityread/reader.go)，不开端口，不读样本文件。[对照测试](../../tools/pilot/access/identity-go.test.mjs)随后用临时库运行两套 Node 读法，按原顺序逐一核对 16 条观察结果。状态改变、字段缺失或增加、列表换序和头像版本过期都应报错。失败信息仅指出类别和样本位置。
+
+4 次本人资料与 12 次作者主页读取覆盖访客、会员、站长、停用、隐藏和重新公开。Go 单测另验关注关系、读取途中切换账号或版本。样本假定可信来源已核实有效角色，范围限于初始工作台和空作品集。真实会话、权限计算、非空作品集和 PostgreSQL 账号数据仍需分别验收。联调站这两个入口继续由 Node 处理。
 
 ## 全站验收记录
 
