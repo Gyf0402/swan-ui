@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { cpSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Client } from 'pg'
 import { host, port } from './inventory.mjs'
+import { linkPostgresLibraries } from '../../../backend/tools/fixture/postgres-files.mjs'
 
 // Use only the bundled binaries. Never resolve initdb or pg_ctl through PATH.
 export async function withPostgres(root, run) {
   const platform = process.platform === 'win32' ? 'windows' : process.platform
   const { initdb, pg_ctl } = await import('@embedded-postgres/' + platform + '-' + process.arch)
   const data = join(root, 'pgdata')
-  const options = { cwd: root, windowsHide: true, stdio: 'pipe', encoding: 'utf8' }
+  const options = { cwd: root, env: { ...process.env }, windowsHide: true, stdio: 'pipe', encoding: 'utf8', timeout: 45_000 }
+  linkPostgresLibraries(initdb, root, options.env)
   const password = randomBytes(32).toString('hex')
   const user = 'pilot_' + randomBytes(8).toString('hex')
   const passwordFile = join(root, 'init-password')
@@ -43,7 +45,7 @@ export async function withPostgres(root, run) {
     try {
       ctl('start', '-l', log, '-o', '-h ' + host + ' -p ' + port + ' -c unix_socket_directories= -c timezone=UTC')
     } catch (error) {
-      if (existsSync(log)) console.error(readFileSync(log, 'utf8').slice(-1000))
+      console.error('Temporary PostgreSQL startup failed.')
       throw error
     }
     const db = new Client({ host, port, user, password, database: 'postgres', ssl: false, connectionTimeoutMillis: 5000 })

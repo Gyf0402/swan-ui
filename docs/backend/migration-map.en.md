@@ -56,12 +56,28 @@ IDs match the allocation. Node includes the original service and its offline too
 | `recovery` | Node · RW+ | Paired stores, optional imports, signed manifests and offline copies. Restore writes a fresh directory | For PostgreSQL check table digests, relationships, delta order, trigger effects and recovery time | Freeze writes, preserve both copies, verify signatures and reconcile deltas | [Replay](../../tools/pilot/postgres/replay.test.mjs) |
 
 <a id="evidence"></a>
+## Replay contributor checks
+
+After installing the dependencies in the [site guide](site.en.md), run these from the repository root. The two database commands share loopback port 4556. Run them sequentially with an ordinary user and a free port. A missing C compiler prevents Go race detection.
+
+```sh
+npm --prefix tools/pilot/postgres ci --ignore-scripts --no-audit --no-fund
+node --test tools/pilot/access/*.test.mjs
+go -C tools/pilot/gallery test -race -count=1 ./...
+node tools/pilot/postgres/board-check.mjs
+node tools/pilot/postgres/drill.mjs
+```
+
+The [role and identity checks](../../tools/pilot/access/) compare a role matrix and 16 synthetic responses from two Node readers. The Go reader needs a separate comparison. [Board import](../../tools/pilot/postgres/board-check.mjs) rejects six invalid fixtures. [Recovery](../../tools/pilot/postgres/drill.mjs) checks signed restore, replay and fresh login. Keep the original writer until the separate write cutover has been approved.
+
 ## Site-wide acceptance records
 
 Start with the [CI configuration](../../.github/workflows/contributions.yml) and [workflow runs](https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml). Prepare dependencies using the [review guide](review.en.md), then run `node backend/tools/check.mjs` from the repository root. The [backend checks](../../backend/tools/check.mjs) run the inventory tests, check Go and the compiler, and start temporary synthetic exercises. The [database exercise](../pilot/56.md), [access comparison](../pilot/58.md), [preview isolation](preview-isolation.en.md) and [static release](static-release.en.md) have separate scopes. Append a row for each future rehearsal in both guides. Link the exact commit, sanitised report and specific CI run.
 
 | Revision and scope | Synthetic inputs, commands and run link | Comparison and gaps | Rollback and decision |
 | --- | --- | --- | --- |
-| [Integrated rehearsal #197](https://github.com/ithtelab/swan-ui/issues/197) | [Steps](site.en.md) · [CI runs](https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml) | Two direct Go reads, 117 Node methods, 119 dispatch and denial checks. Four page families tested separately. Ownership for 20 tasks | Stop the temporary listener and retain the Node site. Full writes, production dependencies and job handoff require separate verification |
+| [Integrated rehearsal #197](https://github.com/ithtelab/swan-ui/commit/a1b72796625dbb17d21687fd1aa57fa7fce25f90) | [Steps](site.en.md) · [CI runs](https://github.com/ithtelab/swan-ui/actions/runs/49979668970) | Two direct Go reads, 117 Node methods, 119 dispatch and denial checks. Four page families tested separately. Ownership for 20 tasks | Stop the temporary listener and retain the Node site. Full writes, production dependencies and job handoff require separate verification |
+| [Directory #220 · 0c9290a](https://github.com/ithtelab/swan-ui/commit/0c9290aa84c93f39e540cf5a841ff39b47387499) | `--check-site` · [CI](https://github.com/ithtelab/swan-ui/actions/runs/49981570804) | Withdrawals, missing grants, missing publication and generation mismatch. Failures return 503. The tested view contains only synthetic public summaries. | Restore the trial view or stop the listener. No account or business data moves. |
+| [Editor #225 · ced8d90](https://github.com/ithtelab/swan-ui/commit/ced8d9082e14e1739609bc5c9a4a785564596c97) | `--check-site` · [CI](https://github.com/ithtelab/swan-ui/actions/runs/49986033071) | Separate compilation, caller cache, diagnostics, edits and logout. Browser interaction and out-of-order delivery need the separate [Chromium check](site.en.md). | Stop the trial to release the children. Production isolation and traffic remain out of scope. |
 
 For allowed, denied, failed and recovered cases record status, headers, body, permissions, persisted differences, job counts and duration. Use synthetic data only. Omit request logs, credentials, source payloads and real operational data. On a read failure withdraw candidate reads. After new writes, freeze writes, drain tasks, preserve deltas, verify signatures, restore to a new directory and replay in order. Check relationships, entitlements, notifications, old session invalidation and fresh login. Keep writes frozen on discrepancies. Resume with one writer per data set.

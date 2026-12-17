@@ -56,12 +56,28 @@ node tools/pilot/roadmap/contract.mjs --check
 | `recovery` | Node · RW+ | 成对库、可选导入库、签名清单与离线副本。恢复写全新目录 | PostgreSQL 逐表核对摘要、关联、增量顺序、触发器效果及恢复耗时 | 停写保全两侧，验签恢复原库并复核增量 | [回放](../../tools/pilot/postgres/replay.test.mjs) |
 
 <a id="evidence"></a>
+## 复跑伙伴提交的检查
+
+按[整站指南](site.md)安装依赖。从仓库根目录用普通账号依次执行。两项独立数据库演练共用回环端口 4556，开始前请确认端口空闲。Go 竞态检测需要 C 编译器。
+
+```sh
+npm --prefix tools/pilot/postgres ci --ignore-scripts --no-audit --no-fund
+node --test tools/pilot/access/*.test.mjs
+go -C tools/pilot/gallery test -race -count=1 ./...
+node tools/pilot/postgres/board-check.mjs
+node tools/pilot/postgres/drill.mjs
+```
+
+[角色表与身份样本](../../tools/pilot/access/)检查动作权限，比较两套 Node 读法生成的 16 条合成响应。Go 身份读取需另做对照。[项目板导入](../../tools/pilot/postgres/board-check.mjs)验证六种错误关联全部回滚。[恢复演练](../../tools/pilot/postgres/drill.mjs)核对签名恢复、增量回放与重新登录。写入切换需另行确认。
+
 ## 全站验收记录
 
 [CI 配置](../../.github/workflows/contributions.yml)与[运行记录](https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml)是复查入口。按[复查指南](review.md)准备依赖后，在根目录执行 `node backend/tools/check.mjs`。[后端检查](../../backend/tools/check.mjs)会运行清单测试、Go 与编译器检查，并启动临时的合成演练。另有[数据库演练](../pilot/56.md)、[权限对照](../pilot/58.md)、[预览隔离](preview-isolation.md)和[静态发布](static-release.md)，各有独立范围。后续演练按域追加下表，同步更新英文版，附固定提交、脱敏报告和具体 CI 运行链接。
 
 | 版本与范围 | 合成输入、命令和运行链接 | 对照结果及缺口 | 回退结果和裁决 |
 | --- | --- | --- | --- |
-| [#197 联调](https://github.com/ithtelab/swan-ui/issues/197) | [合成演练步骤](site.md) · [CI 记录](https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml) | 2 个 Go 直读，117 个 Node 承接，119 项核路由和拒绝路径。4 类页面另测。20 项任务核归属 | 停止临时入口，原站保持 Node。全量写入、生产依赖和任务交接另验 |
+| [#197 联调](https://github.com/ithtelab/swan-ui/commit/a1b72796625dbb17d21687fd1aa57fa7fce25f90) | [合成演练步骤](site.md) · [CI 记录](https://github.com/ithtelab/swan-ui/actions/runs/49979668970) | 2 个 Go 直读，117 个 Node 承接，119 项核路由和拒绝路径。4 类页面另测。20 项任务核归属 | 停止临时入口，原站保持 Node。全量写入、生产依赖和任务交接另验 |
+| [目录 #220 · 0c9290a](https://github.com/ithtelab/swan-ui/commit/0c9290aa84c93f39e540cf5a841ff39b47387499) | `--check-site` · [CI](https://github.com/ithtelab/swan-ui/actions/runs/49981570804) | 临时公开摘要视图验证下架和恢复。撤销授权、缺少发布记录及版本错误均返回 503。 | 恢复临时视图或停用入口。未改账号和业务写入。 |
+| [工作台 #225 · ced8d90](https://github.com/ithtelab/swan-ui/commit/ced8d9082e14e1739609bc5c9a4a785564596c97) | `--check-site` · [CI](https://github.com/ithtelab/swan-ui/actions/runs/49986033071) | 独立编译、缓存范围、诊断、编辑与退出。交互和迟到响应需单跑 [Chromium 检查](site.md)。 | 停止联调回收子进程。生产隔离与切流需另验。 |
 
 每次记录允许、拒绝、故障与恢复四类样本的状态码、头、正文、权限、持久化差异、任务次数和耗时。只用合成数据，禁止附请求、凭证、源码或真实运营数据。读侧异常立即撤回候选读取。若已产生新写入，先停写并排空任务，保全增量，验签恢复到新目录，按序重放并核对关联、权益、通知、旧会话失效与重新登录。核对不通过则保持停写。恢复后每组数据仍只有一个写入方。

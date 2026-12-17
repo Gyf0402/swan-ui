@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { checkService, buildService } from './service.mjs';
+import { linkPostgresLibraries, removeCluster } from './postgres-files.mjs';
 
 const backend = join(import.meta.dirname, '..', '..');
 const host = '127.0.0.1';
@@ -37,15 +38,7 @@ function initialize(root, data, initdb, owner, options) {
     cpSync(join(native, 'share'), share, { recursive: true });
     args.push('-L', share);
   }
-  if (process.platform === 'linux') {
-    // npm ci --ignore-scripts omits library aliases. Keep them out of node_modules.
-    const links = JSON.parse(readFileSync(join(native, 'pg-symlinks.json'), 'utf8'));
-    for (const { source, target } of links) {
-      for (const name of [source, target]) assert.match(name, /^native\/lib\/lib[\w.]+$/);
-      symlinkSync(join(dirname(native), source), join(root, basename(target)));
-    }
-    options.env.LD_LIBRARY_PATH = root + ':' + join(native, 'lib');
-  }
+  linkPostgresLibraries(initdb, root, options.env);
   writeFileSync(file, owner.password + '\n', { flag: 'wx', mode: 0o600 });
   try {
     execFileSync(initdb, args, options);
@@ -246,11 +239,15 @@ async function main() {
   const options = { cwd: root, env: { ...process.env }, windowsHide: true, stdio: 'ignore', timeout: 45_000 };
   const control = (...args) => execFileSync(pg_ctl, ['-D', data, '-w', '-t', '30', ...args], options);
   function cleanup() {
+    const previous = step;
+    step = 'stopping the temporary PostgreSQL cluster';
     assert.equal(dirname(root), parent);
     assert.equal(realpathSync(root), root);
     if (existsSync(pid)) control('stop', '-m', 'fast');
     assert(!existsSync(pid));
-    rmSync(root, { recursive: true, maxRetries: 5 });
+    step = 'removing the stopped temporary cluster';
+    removeCluster(root);
+    step = previous;
   }
   const stop = new AbortController();
   const interrupt = () => {
