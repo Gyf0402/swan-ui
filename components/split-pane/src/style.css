@@ -82,10 +82,10 @@
 }
 .swp-grip i { height: 14px; width: 2px; background: var(--swp-knurl); border-radius: 2px; }
 .swp-grip i:nth-child(2) { height: 22px; }
-.swp-track[data-stacked="true"] .swp-handle { cursor: row-resize; }
-.swp-track[data-stacked="true"] .swp-handle::before { width: 100%; height: 1px; }
-.swp-track[data-stacked="true"] .swp-grip { position: absolute; transform: rotate(90deg); }
-.swp-track .swp-handle[aria-disabled="true"] { cursor: default; touch-action: auto; }
+.swp-track[data-stacked="true"] > .swp-handle { cursor: row-resize; }
+.swp-track[data-stacked="true"] > .swp-handle::before { width: 100%; height: 1px; }
+.swp-track[data-stacked="true"] > .swp-handle > .swp-grip { position: absolute; transform: rotate(90deg); }
+.swp-track > .swp-handle[aria-disabled="true"] { cursor: default; touch-action: auto; }
 .swp-handle[aria-disabled="true"] .swp-grip { opacity: .48; }
 .swp-handle:focus-visible { outline: none; }
 .swp-handle:focus-visible .swp-grip, .swp-buttons button:focus-visible {

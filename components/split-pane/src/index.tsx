@@ -58,8 +58,8 @@ export function SplitPane({
   useLayoutEffect(() => {
     const el = track.current!
     const bar = handle.current!
-    function measure() {
-      const vertical = el.clientWidth < 600
+    function measure(width: number) {
+      const vertical = width < 600
       const active = drag.current
       if (active && (vertical !== (el.dataset.stacked === 'true') ||
         available(el, bar, vertical) !== active.room)) {
@@ -68,8 +68,9 @@ export function SplitPane({
       }
       setStacked(vertical)
     }
-    measure()
-    const observer = new ResizeObserver(measure)
+    // Use fractional layout widths in CSS pixels, even inside a zoomed host.
+    measure(parseFloat(getComputedStyle(el).width))
+    const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width))
     observer.observe(el)
     // A quick release can start a browser fling that consumes the next tap.
     // Limit cancellation to moves on this bar while we own the pointer.

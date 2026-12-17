@@ -53,6 +53,11 @@ node tools/community.mjs preview split-pane
 
 Open `build/split-pane.html` or import only `src/` into Swan Studio with `index.tsx` as the entry. On a wide screen the illustration starts at 55%. Focus the separator and press Shift + Right to reach 65%. Scroll to the end of the article, select 均分 and narrow the container. The last paragraph should still be reachable. In the stacked layout, Home followed by Down should give 26%. Run again in Studio to return to 55%. Check touch, light and dark themes and reduced motion.
 
+### Breakpoint and nesting checks
+
+- Place the `Reader` above in a `601.75px` wide container. The two `1px` borders leave `599.75px` inside, so the panes should stack. Widen the container to `602px` to put the panes side by side, then shrink it to `601.5px` to stack them again.
+- Render an outer `SplitPane` in a `580px` wide container and pass `<div style={{ zoom: 0.9 }}><Reader /></div>` as its `primary`. The outer separator should be horizontal and move up and down. The inner separator and grip should be vertical, with a left-right resize cursor. Dragging the inner separator left or right should change only the inner share.
+
 ## Credit
 
 Original component, illustration and text by linlibot. MIT licensed.
