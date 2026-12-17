@@ -5,12 +5,13 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { parseArgs } from 'node:util'
+import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { createAccessReader } from '../../../prototype/src/access-pilot.mjs'
 import { termsVersion } from '../../../prototype/src/community-store.mjs'
 import { openOperations } from '../../../prototype/src/operations.mjs'
 import { routes } from '../roadmap/routes.mjs'
 import { batches } from './scenarios.mjs'
+import { fixtureAvatar, identityCases, IdentityCaseError, observeRead } from './identity-cases.mjs'
 
 // preview-assets resolves its scan directory at module load. Both isolated
 // servers run without any archive, so give it an unused path under the test root.
@@ -49,8 +50,9 @@ function normalizer() {
 const full = new Set(['/api/register', '/api/login', '/api/me', '/api/creator', '/api/community',
   '/api/board', '/api/inbox', '/api/admin/audit', '/api/admin/review', '/api/account', '/api/state', '/api/studio'])
 
-function harness(origin, options, observations) {
+function harness(origin, options, observations, exportCases) {
   const normalize = normalizer()
+  let collector
   function client(name) {
     const auth = { name, password: randomUUID() }
     let cookie = ''
@@ -61,13 +63,19 @@ function harness(origin, options, observations) {
       const headers = { origin, cookie }
       if (data !== undefined) headers['content-type'] = 'application/json'
       if (data !== undefined && account) headers['x-swan-account'] = account
-      const response = await fetch(origin + path, {
-        method, headers, body: JSON.stringify(data), redirect: 'error',
-      })
+      async function request() {
+        const response = await fetch(origin + path, {
+          method, headers, body: JSON.stringify(data), redirect: 'error',
+        })
+        const body = route === '/community' ? await response.text() : await response.json()
+        return { response, body }
+      }
+      const capture = collector && method === 'GET' && (route === '/api/me' || route === '/api/creator')
+      const { response, body } = capture ? await observeRead(options, request) : await request()
       const type = response.headers.get('content-type')
-      const body = route === '/community' ? await response.text() : await response.json()
       const label = `${name} ${method} ${route} ${data?.action ?? ''}`
-      assert.equal(response.status, expected, label + ' ' + (body.error ?? ''))
+      if (capture) collector.record(call, path, response.status, body)
+      assert.equal(response.status, expected, label)
       if (expected >= 400 && route !== '/community') assert.equal(typeof body.error, 'string', label)
       if (route === '/api/me' || route === '/api/creator') {
         assert.equal(response.headers.get('cache-control'), 'no-store')
@@ -106,19 +114,23 @@ function harness(origin, options, observations) {
     const disabled = await member('停用成员')
     const prior = await disabled('/api/network', { action: 'profile', nickname: '停用主页' })
     await owner('/api/admin/users', { id: disabled.id, disabled: true })
-    const { profile } = await author('/api/network', { action: 'profile', nickname: '蓝屿', theme: 'iris' })
-    return {
+    const { profile } = await author('/api/network', {
+      action: 'profile', nickname: '蓝屿', theme: 'iris', ...(exportCases && { avatar: fixtureAvatar() }),
+    })
+    const actors = {
       guest: client('访客'), author, other, owner, disabled, member, handle: profile.handle,
       disabledHandle: prior.profile.handle,
       expire: user => withDatabase(db => {
         assert.equal(db.prepare('UPDATE sessions SET expires=0 WHERE account=?').run(user.id).changes, 1)
       }),
     }
+    if (exportCases) collector = identityCases(actors)
+    return { actors, collector }
   }
   return provision
 }
 
-async function exercise(selected, reader, port) {
+async function exercise(selected, reader, port, exportCases) {
   const root = await mkdtemp(join(tmpdir(), 'swan-access-'))
   const observations = [], reads = { '/api/me': 0, '/api/creator': 0 }
   const options = {
@@ -148,26 +160,26 @@ async function exercise(selected, reader, port) {
     server = createSwanServer(options)
     server.listen(port, '127.0.0.1')
     await once(server, 'listening')
-    const provision = harness('http://127.0.0.1:' + server.address().port, options, observations)
-    const actors = await provision()
+    const provision = harness('http://127.0.0.1:' + server.address().port, options, observations, exportCases)
+    const { actors, collector } = await provision()
     for (const name of selected) await batches[name](actors)
     if (reader) for (const path of Object.keys(reads)) {
       const expected = observations.filter(row => row.method === 'GET' && row.route === path).length
       assert.equal(reads[path], expected, '未正确分发 ' + path)
     }
-    return { observations, reads }
+    return { observations, reads, cases: collector?.finish() }
   } finally {
     if (server) await new Promise(resolve => server.close(resolve))
     await rm(root, { recursive: true, force: true, maxRetries: 3 })
   }
 }
 
-export async function verifyAccess({ batch = 'all', baseline = false, port = 0 } = {}) {
+async function verify({ batch, baseline, port, exportCases }) {
   const selected = batch === 'all' ? Object.keys(batches) : [batch]
   for (const name of selected) assert.ok(Object.hasOwn(batches, name), '未知批次 ' + name)
   assert.ok(Number.isInteger(port) && port >= 0 && port <= 65535, '无效端口')
   // Each pass owns its entire lifecycle. No request is forwarded to a second writer.
-  const { observations } = await exercise(selected, null, port)
+  const { observations, cases } = await exercise(selected, null, port, exportCases)
   for (const row of observations) {
     if (!row.route.startsWith('/api/')) continue
     const entry = routes.find(r => r.path === row.route)
@@ -175,16 +187,35 @@ export async function verifyAccess({ batch = 'all', baseline = false, port = 0 }
     if (row.action) assert.ok(entry.actions.includes(row.action), '请核对 #53 的 action ' + row.label)
   }
   const summary = { batches: selected, requestsPerRun: observations.length, baseline }
+  if (exportCases) summary.cases = cases
   if (baseline) return summary
-  const candidate = await exercise(selected, createAccessReader, port)
+  const candidate = await exercise(selected, createAccessReader, port, exportCases)
+  if (!isDeepStrictEqual(candidate.cases, cases)) throw new IdentityCaseError('身份样本不一致')
   assert.equal(candidate.observations.length, observations.length)
-  observations.forEach((row, i) => assert.deepEqual(candidate.observations[i], row, row.label))
+  observations.forEach((row, i) => {
+    if (!isDeepStrictEqual(candidate.observations[i], row)) throw new Error('对照不一致，请求序号 ' + (i + 1))
+  })
   return { ...summary, reads: candidate.reads, differences: 0 }
+}
+
+export async function verifyAccess({ exportCases = false, batch = exportCases ? 'identity' : 'all',
+  baseline = false, port = 0 } = {}) {
+  if (exportCases && batch !== 'identity') throw new Error('身份样本仅支持 --batch=identity')
+  try {
+    return await verify({ batch, baseline, port, exportCases })
+  } catch (error) {
+    if (!exportCases || error instanceof IdentityCaseError) throw error
+    // Scenario assertions may contain raw HTTP values. Do not forward their diff or cause.
+    throw new Error('身份样本检查失败，请复查响应契约、状态码与只读边界')
+  }
 }
 
 if (import.meta.main) {
   const { values } = parseArgs({ options: {
     batch: { type: 'string' }, baseline: { type: 'boolean' }, port: { type: 'string' },
+    'identity-cases': { type: 'boolean' },
   } })
-  console.log(JSON.stringify(await verifyAccess({ ...values, port: Number(values.port ?? 0) })))
+  console.log(JSON.stringify(await verifyAccess({
+    ...values, exportCases: values['identity-cases'], port: Number(values.port ?? 0),
+  })))
 }
