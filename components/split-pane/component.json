@@ -1,0 +1,21 @@
+{
+  "slug": "split-pane",
+  "name": "SplitPane",
+  "title": "可调分栏",
+  "summary": "拖动分隔条、点按按钮或使用方向键调整两块内容的占比。窄容器自动上下排列，两侧可独立滚动。",
+  "category": "layout",
+  "tags": [
+    "分栏",
+    "分屏",
+    "分隔条",
+    "面板布局",
+    "拖动",
+    "键盘",
+    "split pane",
+    "resizable",
+    "splitter"
+  ],
+  "author": "linlibot",
+  "license": "MIT",
+  "entry": "index.tsx"
+}
