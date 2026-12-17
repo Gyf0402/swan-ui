@@ -14,7 +14,7 @@ import { creatorInsights } from '../src/creator-insights.mjs'
 // 只清理一次。窗口本身也从北京午夜起算，与清理边界严格对齐。
 //
 // 本文件只使用 mkdtemp 下的临时 SQLite，时钟通过 creatorInsights(ctx, now) 注入，
-// 时间戳全部写成带 +08:00 的绝对时刻，不读取 Date.now()/本机时区/网络/工作站数据库。
+// 事件时刻显式带 +08:00，日期连续性用 UTC 午夜核对，不依赖本机日期和时区。
 //
 // 未测场景（属实现外或需真实环境，另行覆盖）：真实 HTTP 路由与 DNT/GPC 头、
 // savedAt/remix/演示收益在窗口内的分桶、多进程并发清理、SQLite 文件损坏恢复、
@@ -40,11 +40,15 @@ function check(ok, message, status = 400) {
 
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'swan-creator-window-'))
-  const db = new DatabaseSync(join(dir, 'accounts.db'))
+  let db
   t.after(async () => {
-    db.close()
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+    try {
+      db?.close()
+    } finally {
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+    }
   })
+  db = new DatabaseSync(join(dir, 'accounts.db'))
   db.prepare('ATTACH DATABASE ? AS ops').run(join(dir, 'operations.db'))
   db.exec(`
     CREATE TABLE main.accounts(id TEXT PRIMARY KEY,state TEXT NOT NULL);
@@ -112,7 +116,7 @@ test('北京时间 23:59:59.999 与次日 00:00 分属相邻自然日，读取�
   assert.deepEqual(series.at(-1), point('2026-06-02', 1, 0))
   assert.ok(series.slice(0, -2).every(day => day.views === null && day.copies === null))
 
-  // 同一毫秒在北京时间仍属前一日：窗口按北京日期收尾，与 UTC 日期不同。
+  // 回拨一毫秒，北京时间从 6 月 2 日退回 6 月 1 日，UTC 日期始终是 6 月 1 日。
   f.at(lastMs)
   const before = f.read(WORK, 7)
   assert.equal(before.series.at(-1).day, '2026-06-01')

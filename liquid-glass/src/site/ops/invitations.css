@@ -22,9 +22,8 @@
 .iv-line{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) 84px;gap:12px;align-items:center;min-height:64px;overflow-wrap:anywhere;font-size:13px}
 .iv-line+.iv-line{border-top:1px solid var(--ops-border)}
 .iv-line>div{display:grid;gap:2px;justify-items:start;padding:8px 0}
-.iv-line>div:last-child:not(:nth-child(2)){justify-content:end;justify-items:end;padding-right:6px}
-/* The action cell keeps its height whether it holds the 撤回 button or the confirm group. */
-.iv-line>div.iv-actions{display:flex;align-items:center;justify-content:flex-end;min-height:66px;padding:0 6px 0 0}
+/* Keep row height stable and leave 8px for the glass canvas inside the scrollable list. */
+.iv-line>div.iv-actions{display:flex;align-items:center;justify-content:flex-end;min-height:66px;padding:0 8px 0 0}
 .iv-actions .iv-confirm{max-width:100%}
 .iv-line small{font-size:12px}
 @media(max-width:540px){

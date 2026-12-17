@@ -78,17 +78,24 @@ test('九件封顶，排序不修改输入，移出精选的条目仍能定位�
   assert.ok(available.add.every(action => !action.disabled))
 })
 
-test('键盘排序后焦点跟随同一件作品，抵达边界不再移动', () => {
-  const render = list(['0', '1', '2'])
-  let focused = 0
-  const target = { isConnected: true, focus() { focused++ }, scrollIntoView() {} }
-  const event = { detail: 0, currentTarget: target }
-  render().groups[1].children[0].onClick(event)
-  const first = render()
-  assert.equal(focused, 1)
-  assert.match(first.groups[0].children[0]['aria-label'], /上移.*作品 1/)
-  assert.ok(first.groups[0].children[0].disabled)
-  first.groups[0].children[0].onClick(event)
-  assert.deepEqual([...render().items], ['1', '0', '2'])
-  assert.equal(focused, 1)
-})
+for (const [label, direction, boundary, order] of [
+  ['上移', 0, 0, ['1', '0', '2']],
+  ['下移', 2, 2, ['0', '2', '1']],
+]) {
+  test(`键盘${label}后焦点跟随同一件作品，抵达边界不再移动`, () => {
+    const render = list(['0', '1', '2'])
+    let focused = 0
+    const target = { isConnected: true, focus() { focused++ }, scrollIntoView() {} }
+    const event = { detail: 0, currentTarget: target }
+    render().groups[1].children[direction].onClick(event)
+    const result = render()
+    assert.deepEqual([...result.items], order)
+    assert.equal(focused, 1)
+    const button = result.groups[boundary].children[direction]
+    assert.equal(button['aria-label'], `${label} 第 ${boundary + 1} 件 · 作品 1`)
+    assert.ok(button.disabled)
+    button.onClick(event)
+    assert.deepEqual([...render().items], order)
+    assert.equal(focused, 1)
+  })
+}

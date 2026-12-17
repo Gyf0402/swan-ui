@@ -22,6 +22,8 @@ node tools/pilot/postgres/role-check.mjs
 
 Expect a final JSON line with `tables=62`, `fullReplayDigest=true`, `events=4`, `members=2`, `revoked=3`, `concurrentWinners=1`, three successful rollbacks, `retryApplied=0` and `relogin=true`. Timings describe only this small run. Report OS, tool versions, exit status and those counts, or the failing stage. Keep temporary files and raw logs private.
 
+After the main check exits, run `node tools/pilot/postgres/role-reopen.mjs`. Both checks use the same loopback port. The second reopens the isolated SQLite pair and verifies rollback on lock contention and interrupted audit writes, zero writes on retry after success, and read-only audit access after a fresh login. Its last line should begin with `PASS paired database lock`.
+
 ## Acceptance criteria
 
 | Stage | Expected behavior |

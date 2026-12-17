@@ -87,7 +87,12 @@ function RoleSheet({member,catalog,account,trigger,onClose,onSaved,notify}:{
     }finally{ setBusy(false) }
   }
   return createPortal(
-    <div className="ops-page or-layer" onMouseDown={event=>{ if(event.target===event.currentTarget) dismiss() }}>
+    <div className="ops-page or-layer" onMouseDown={event=>{
+      if(event.target!==event.currentTarget) return
+      // Keep the browser's default mousedown focus from undoing the return to the row.
+      event.preventDefault()
+      dismiss()
+    }}>
       <div ref={sheet} className="or-sheet" role="dialog" aria-modal="true" aria-labelledby="or-sheet-title" aria-describedby="or-sheet-hint" onKeyDown={keyDown}>
         <header className="or-sheet-head">
           <h2 id="or-sheet-title">编辑 {member.name} 的团队权限</h2>

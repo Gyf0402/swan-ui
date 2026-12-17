@@ -370,7 +370,10 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
       const member=()=>{
         const account=who.get(hash,Date.now())
         check(account&&!ops.disabled(account.id),'登录已过期，请重新登录',401)
-        if (req.method!=='GET') check(req.headers['x-swan-account']===account.id,'当前账号已改变，请刷新工作台',409)
+        const expected=req.headers['x-swan-account']
+        if (req.method!=='GET'||(path==='/api/market'&&expected!==undefined)) {
+          check(expected===account.id,'当前账号已改变，请刷新工作台',409)
+        }
         return account
       }
       if (path==='/api/generation') {

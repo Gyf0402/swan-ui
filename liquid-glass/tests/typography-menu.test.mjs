@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { transformWithOxc } from 'vite'
-import { FONT_FAMILIES, FONT_SIZES, LOCALES } from '../src/site/i18n.ts'
+import { FONT_FAMILIES, FONT_KEY, FONT_SIZES, FONT_SIZE_KEY, LOCALES, fontFamilyFrom, fontSizeFrom } from '../src/site/i18n.ts'
+import { headScript } from '../src/site/head-script.ts'
 import { UI } from '../src/site/ui.ts'
 
 const source = readFileSync(new URL('../src/site/typography-menu.tsx', import.meta.url), 'utf8')
@@ -106,7 +107,9 @@ test('点击与方向键都只切换一组的一个选项，Home/End 到两端�
   const [reloaded] = collect(panel.render('en'), (node) => node.role === 'radiogroup')
   assert.deepEqual(radios(reloaded).map((radio) => radio['aria-checked']), FONT_FAMILIES.map((item) => item === 'serif'))
 
-  const key = (name) => ({ key: name, defaultPrevented: false, preventDefault() { this.defaultPrevented = true } })
+  const key = (name) => ({ key: name, nativeEvent: {}, defaultPrevented: false, preventDefault() { this.defaultPrevented = true } })
+  const focused = []
+  fontItems.forEach((item, index) => item.ref({ focus: () => focused.push(index) }))
   const forward = key('ArrowRight')
   fontItems.at(-1).onKeyDown(forward)
   assert.equal(forward.defaultPrevented, true)
@@ -121,9 +124,25 @@ test('点击与方向键都只切换一组的一个选项，Home/End 到两端�
   fontItems[1].onKeyDown(ignored)
   assert.equal(ignored.defaultPrevented, false)
   assert.equal(panel.state.font, FONT_FAMILIES[0])
+  assert.deepEqual(focused, [0, fontItems.length - 1, fontItems.length - 1, 0])
 
   radios(sizes)[2].onClick()
   assert.deepEqual(panel.picks.at(-1), ['size', 'comfortable'])
+})
+
+test('不拦截组合键、输入法或已经处理的按键，也不写入偏好或移动焦点', async () => {
+  const panel = await fixture()
+  for (const group of collect(panel.render('zh'), (node) => node.role === 'radiogroup')) {
+    const items = radios(group)
+    for (const item of items) item.ref({ focus: () => assert.fail('focus moved') })
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']) {
+      for (const flag of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'defaultPrevented', 'isComposing']) {
+        items[0].onKeyDown({ key, [flag]: true, nativeEvent: { isComposing: flag === 'isComposing' },
+          preventDefault: () => assert.fail(`${flag} + ${key}`) })
+      }
+    }
+  }
+  assert.deepEqual(panel.picks, [])
 })
 
 // The stored key and <html data-*> are what a reload reads before paint.
@@ -136,36 +155,45 @@ test('切换后写入共享存储与根属性，刷新时按同一键恢复，�
   const attrs = new Map()
   const store = new Map()
   const html = {
+    style: {},
     getAttribute: (name) => attrs.get(name) ?? null,
     setAttribute: (name, value) => attrs.set(name, value),
     removeAttribute: (name) => attrs.delete(name),
   }
   const scope = {
-    document: { documentElement: html },
+    document: { documentElement: html, addEventListener() {} },
+    location: { pathname: '/dashboard' },
+    matchMedia: () => ({ matches: false }),
+    sessionStorage: { getItem: () => null },
     localStorage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: (key) => store.delete(key) },
     window: { addEventListener() {} },
     useSyncExternalStore: (_subscribe, read) => read(),
     FONT_FAMILIES,
     FONT_SIZES,
-    FONT_KEY: 'swan-ui-font',
-    FONT_SIZE_KEY: 'swan-ui-font-size',
-    fontFamilyFrom: (value) => (FONT_FAMILIES.includes(value) ? value : 'default'),
-    fontSizeFrom: (value) => (FONT_SIZES.includes(value) ? value : 'default'),
+    FONT_KEY,
+    FONT_SIZE_KEY,
+    fontFamilyFrom,
+    fontSizeFrom,
   }
   const api = runInNewContext(code.replace(/^export /gm, '') + '\n({ setFontFamily, setFontSize, useFontFamily, useFontSize })', scope)
   api.setFontFamily('serif')
   api.setFontSize('comfortable')
   assert.equal(attrs.get('data-font'), 'serif')
   assert.equal(attrs.get('data-font-size'), 'comfortable')
-  assert.equal(store.get('swan-ui-font'), 'serif')
-  assert.equal(store.get('swan-ui-font-size'), 'comfortable')
-  // A reload applies the stored keys to <html> again, and the hook reads them back.
-  html.setAttribute('data-font', scope.fontFamilyFrom(store.get('swan-ui-font')))
-  html.setAttribute('data-font-size', scope.fontSizeFrom(store.get('swan-ui-font-size')))
+  assert.equal(store.get(FONT_KEY), 'serif')
+  assert.equal(store.get(FONT_SIZE_KEY), 'comfortable')
+  // Exercise the actual before-paint script on an empty document.
+  attrs.clear()
+  runInNewContext(headScript(), scope)
   assert.equal(api.useFontFamily()[0], 'serif')
   assert.equal(api.useFontSize()[0], 'comfortable')
   api.setFontFamily('default')
   api.setFontSize('default')
   assert.equal(attrs.has('data-font'), false)
-  assert.equal(store.has('swan-ui-font'), false)
+  assert.equal(attrs.has('data-font-size'), false)
+  assert.equal(store.has(FONT_KEY), false)
+  assert.equal(store.has(FONT_SIZE_KEY), false)
+  runInNewContext(headScript(), scope)
+  assert.equal(api.useFontFamily()[0], 'default')
+  assert.equal(api.useFontSize()[0], 'default')
 })

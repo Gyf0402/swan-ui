@@ -182,10 +182,11 @@ test('相邻命令共用一个堆叠玻璃命令组，组件卡片和整页案�
     assert.deepEqual(rows.map(item => glyph(item)), ['copy', 'save', 'cli'])
     assert.deepEqual(rows.map(item => text(item)), [words('zh').quick, words('zh').saveLibrary, words('zh').cli])
     assert.deepEqual(rows.map(item => item.props.disabled), [false, false, false])
-    // A card's popup keeps its own toolbar; a full-page case is already one.
-    if (grouped) {
-      assert.ok(find(tree, 'Toolbar').some(bar => kids(bar).some(child => child?.type === 'GlassButtonGroup')))
-    }
+    // A grouped trigger's context crosses the portal. The outer Toolbar owns
+    // aria-orientation and arrow keys when the glass body becomes a group.
+    const bars = find(tree, 'Toolbar')
+    assert.deepEqual(bars.map(bar => bar.props.orientation), grouped ? ['vertical', 'horizontal'] : [])
+    for (const bar of bars) assert.equal(kids(bar)[0].props.orientation, bar.props.orientation)
     // No row draws a canvas of its own.
     assert.equal(find(tree, 'GlassButton').length, 0)
     assert.doesNotMatch(source, /<GlassButton\b/)
@@ -280,6 +281,16 @@ test('方向键、Home、End 跳过禁用行并首尾相接，其他键不拦截
   const ignored = key('a')
   assert.equal(ignored.defaultPrevented, false)
   assert.equal(key('ArrowDown', new view.HTMLTextAreaElement()).defaultPrevented, false)
+  const file = new view.HTMLElement()
+  for (const arrow of ['ArrowLeft', 'ArrowRight']) {
+    file.matches = () => false
+    assert.equal(key(arrow, file).stopped, false, 'the enabled file toolbar handles horizontal navigation')
+    file.matches = selector => selector.includes('[aria-disabled=true]')
+    const blocked = key(arrow, file)
+    assert.equal(blocked.stopped, true, 'the SDK must not move focus among disabled files')
+    assert.equal(blocked.defaultPrevented, true)
+    assert.equal(key(arrow, new view.HTMLTextAreaElement()).defaultPrevented, false)
+  }
 })
 
 test('请求未返回时连点只发出一次，回来后再点才发第二次', async () => {
@@ -295,7 +306,7 @@ test('请求未返回时连点只发出一次，回来后再点才发第二次',
   assert.equal(view.calls.sourced, 1, 'one read for two presses')
   // While it runs every row is disabled, so the next press has nothing to reach.
   const waiting = view.render()
-  assert.equal(items(find(waiting, 'GlassButtonGroup')[0]).every(item => item.props.disabled === true), true)
+  assert.equal(find(waiting, 'GlassButtonGroup').flatMap(items).every(item => item.props.disabled === true), true)
   assert.equal(nodes(waiting).filter(node => String(node.props?.className ?? '').includes('ah-tool')).every(node => node.props.disabled === true), true)
   release('export const GlassButton = 1\n')
   await tick()
@@ -354,7 +365,9 @@ test('手动复制、预览图与重试落在同一行样式里，裁剪与逐�
   // The tray keeps the sheet width and the scrolling body that stop a row being cut off.
   assert.match(css, /\.ah-panel\[data-sheet\] \{\s*width:min\(420px,calc\(100vw - 24px\)\)/)
   assert.match(css, /\.ah-panel \.ah-scroll \{[^}]*max-height:[^}]*overflow-y:auto/s)
-  assert.match(css, /\.ah-commands > button \{[^}]*overflow-wrap:anywhere/s)
+  assert.match(css, /\.ah-commands > button \{[^}]*height:auto[^}]*overflow-wrap:anywhere/s)
+  // GlassSwap wraps a changed icon in a span after the first successful save.
+  assert.match(css, /\.ah-commands > button\[data-saved\] svg:first-child \{[^}]*color:var\(--kind-new\)/)
   // Esc unwinds one layer at a time and hands focus back to the entry.
   assert.match(source, /onEscapeKeyDown=\{e=>\{if\(files\|\|manual\|\|photo\)\{e\.preventDefault\(\);reset\(\)\}\}\}/)
   assert.match(source, /onCloseAutoFocus=\{e=>\{e\.preventDefault\(\);if\(refocus\.current&&anchor\.isConnected\)anchor\.focus/)

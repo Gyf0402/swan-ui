@@ -54,7 +54,10 @@ Install Python and Playwright with Chromium. The check runs locally and manages 
 ```sh
 python -B -X utf8 -u tools/pilot/site/verify-browser.py
 python -B -X utf8 -u tools/pilot/site/verify-studio.py
+python -B -X utf8 -u tools/pilot/site/verify-commerce.py
 ```
+
+The commerce check creates separate buyer, author and operator sessions. Two clicks must submit one demo payment. A failed refresh and a stale order response exercise receipt identity, keyboard focus and paid state. The check then reconciles refunds, holds, payouts and local dates across the three views. No payment provider is involved.
 
 The check covers Chinese in a light desktop window and English, Korean, Japanese and Turkish in dark mobile windows. It exercises two gallery pages, sign-in and sign-out, saves, AI retries, withdrawal and recovery. The optional `--screenshots` flag keeps six signed-out public views in a temporary directory next to the script. Do not commit the directory or account screenshots.
 

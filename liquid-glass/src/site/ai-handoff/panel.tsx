@@ -53,20 +53,28 @@ function manager():PackageManager {
 // One body of glass for the commands that sit together: the file toolbar, and a
 // stacked one for the delivery commands. A row is never its own lens.
 function FileActions({grouped,label,vertical,children}:{grouped?:boolean;label:string;vertical?:boolean;children:ReactNode}){
-  const group=<GlassButtonGroup orientation={vertical?'vertical':'horizontal'} aria-label={label} size="sm"
+  const orientation=vertical?'vertical':'horizontal'
+  const group=<GlassButtonGroup orientation={orientation} aria-label={label} size="sm"
     className={'ah-actions '+(vertical?'ah-commands ':'')+'bg-surface text-foreground dark:bg-neutral-800'}>
     {children}
   </GlassButtonGroup>
-  // Portals retain React context. Give a grouped trigger's popup a separate
-  // toolbar so its items don't join the trigger's roving focus order.
-  return grouped?<Toolbar aria-label={label}>{group}</Toolbar>:group
+  // A grouped trigger's context crosses the portal. The glass body becomes a
+  // ToolbarGroup, so the enclosing toolbar must own its orientation and focus.
+  return grouped?<Toolbar orientation={orientation} aria-label={label}>{group}</Toolbar>:group
 }
 // Rows disabled while a request runs stay out of the arrow keys and Home/End.
-const actions=':is(.ah-command,.ah-option,.ah-icon):not(:disabled,[aria-disabled=true]),a[href]'
+const disabled=':disabled,[aria-disabled=true]'
+const actions=`:is(.ah-command,.ah-option,.ah-icon):not(${disabled}),a[href]`
 // The panel walks its own rows in the capture phase: a glass toolbar's roving
 // focus would otherwise move onto a disabled item before this runs.
 function keyboard(e:KeyboardEvent) {
   if(e.defaultPrevented||!(e.target instanceof HTMLElement)||e.target instanceof HTMLTextAreaElement||e.ctrlKey||e.metaKey||e.altKey)return
+  // The SDK keeps disabled buttons focusable. Let it move along the file
+  // toolbar only while its commands are available.
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    if(e.target.matches(disabled)){e.preventDefault();e.stopPropagation()}
+    return
+  }
   if(e.key!=='ArrowUp'&&e.key!=='ArrowDown'&&e.key!=='Home'&&e.key!=='End')return
   const buttons=[...e.currentTarget.querySelectorAll<HTMLElement>(actions)]
   e.preventDefault()

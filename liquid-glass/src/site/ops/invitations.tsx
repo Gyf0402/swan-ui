@@ -57,6 +57,7 @@ function Manager({account,close}:{account:string;close:()=>void}) {
     finally{sending.current=false;lock(false)}
   }
   function cancelRevoke(id:string) {
+    if(sending.current||busy)return
     back.current=id
     ask('')
   }

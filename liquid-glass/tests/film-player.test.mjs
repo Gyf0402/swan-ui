@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
@@ -13,9 +14,9 @@ const { code } = await transformWithOxc(source, 'film-player.tsx', { jsx: { runt
 function fixture(initial = 'zh') {
   const slots = [], pending = []
   let cursor = 0, dirty = false, tree, locale = initial
-  const tracks = LOCALES.map(language => ({ language, mode: 'disabled', activeCues: [{ text: `synthetic ${language}` }],
-    listeners: new Set(), addEventListener(name, fn) { this.listeners.add(fn) },
-    removeEventListener(name, fn) { this.listeners.delete(fn) } }))
+  const tracks = LOCALES.map(language => Object.assign(new EventTarget(), {
+    language, mode: 'disabled', activeCues: [],
+  }))
   const video = { textTracks: tracks }
   const player = { current: video }
   const scope = {
@@ -57,55 +58,87 @@ function fixture(initial = 'zh') {
     return [node, ...node.children.flatMap(child => nodes(child))]
   }
   const control = () => nodes().find(node => node.props.className === 'film-cc')
-  const selected = () => tracks.filter(track => track.mode === 'hidden').map(track => track.language)
+  function checkTracks(language) {
+    for (const track of tracks) {
+      const active = track.language === language
+      assert.equal(track.mode, active ? 'hidden' : 'disabled')
+      assert.equal(getEventListeners(track, 'cuechange').length, active ? 1 : 0)
+    }
+  }
+  function cue(language, ...lines) {
+    const track = tracks.find(item => item.language === language)
+    track.activeCues = lines.map(text => ({ text }))
+    track.dispatchEvent(new Event('cuechange'))
+    render()
+  }
   function key(options = {}) {
-    const { blocked = '', ...overrides } = options
-    const event = { key: 'c', target: { closest: selector => blocked && selector.includes(blocked) ? {} : null },
+    const { path = ['button'], ...overrides } = options
+    const event = { key: 'c', target: { closest: selector => selector.split(',').some(part => path.includes(part.trim())) ? {} : null },
       preventDefault() { this.prevented = true }, ...overrides }
     tree.props.onKeyDown(event); render()
     return event
   }
   render()
-  return { render, key, control, selected, tracks,
-    select(value) { control().props.onValueChange(value); render() },
+  return { key, control, checkTracks, cue,
+    select(value) {
+      assert(nodes(control()).some(node => node.type === 'option' && node.props.value === value))
+      control().props.onValueChange(value)
+      render()
+    },
     changeLocale(next) { locale = next; render() },
     line: () => nodes().find(node => node.props.className === 'film-sub')?.children[0].children[0],
-    dispose() { for (const slot of slots) slot?.cleanup?.() },
+    dispose() {
+      for (const slot of slots) slot?.cleanup?.()
+      assert(tracks.every(track => getEventListeners(track, 'cuechange').length === 0))
+    },
   }
 }
 
 test('C 开关及菜单关闭均恢复最近选择，字幕选项、文本和无障碍名称一致', () => {
   const player = fixture()
   assert.equal(player.control().props.value, 'zh')
+  player.checkTracks('zh')
   for (const language of ['ja', 'en']) {
     player.select(language)
+    player.checkTracks(language)
+    player.cue(language, `synthetic ${language}`)
     assert.equal(player.line(), `synthetic ${language}`)
-    assert.deepEqual(player.selected(), [language])
+    player.cue('zh', 'inactive')
+    assert.equal(player.line(), `synthetic ${language}`)
     assert.equal(player.key().prevented, true)
     assert.equal(player.control().props.value, '')
+    player.checkTracks('')
+    player.cue(language, 'while off')
     assert.equal(player.line(), undefined)
-    assert.deepEqual(player.selected(), [])
     player.key()
+    player.checkTracks(language)
     assert.equal(player.control().props.value, language)
     assert.match(player.control().props['aria-label'], new RegExp(LANGUAGE_NAMES[language]))
-    assert.equal(player.line(), `synthetic ${language}`)
+    assert.equal(player.line(), 'while off')
+    player.cue(language, 'first', 'second')
+    assert.equal(player.line(), 'first\nsecond')
+    player.cue(language)
+    assert.equal(player.line(), undefined)
     player.select('')
+    player.checkTracks('')
     player.key({ key: 'C' })
     assert.equal(player.control().props.value, language)
+    player.checkTracks(language)
   }
   player.dispose()
-  assert(player.tracks.every(track => track.listeners.size === 0))
 })
 
 test('输入和字幕下拉控件、已处理事件及所有修饰键不会被 C 劫持', () => {
   const player = fixture()
   player.select('ja')
-  for (const options of [{ blocked: 'input' }, { blocked: 'select' }, { blocked: 'textarea' },
-    { blocked: 'contenteditable' }, { blocked: 'combobox' }, { blocked: 'listbox' },
-    { defaultPrevented: true }, { altKey: true }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
+  for (const options of [{ path: ['input'] }, { path: ['select'] }, { path: ['textarea'] },
+    { path: ['span', '[contenteditable]'] }, { path: ['span', '[role=combobox]'] }, { path: ['[role=option]', '[role=listbox]'] },
+    { defaultPrevented: true }, { altKey: true }, { ctrlKey: true }, { metaKey: true }, { key: 'C', shiftKey: true }]) {
     assert.equal(player.key(options).prevented, undefined, JSON.stringify(options))
     assert.equal(player.control().props.value, 'ja')
   }
+  assert.equal(player.key({ path: ['button', '[role=toolbar]'] }).prevented, true)
+  player.checkTracks('')
   player.dispose()
 })
 

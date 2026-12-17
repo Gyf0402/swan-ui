@@ -97,15 +97,16 @@
   gap:10px;
   width:100%;
   min-width:0;
+  height:auto;
   padding-inline:10px;
   border-radius:12px;
   text-align:start;
   white-space:normal;
   overflow-wrap:anywhere;
 }
-.ah-panel .ah-commands > button > svg:first-child { color:var(--muted-foreground); margin-inline:1px }
-/* Kept, not toggled: the icon alone shows it, and the status line says it in words. */
-.ah-panel .ah-commands > button[data-saved] > svg:first-child { color:var(--kind-new) }
+/* GlassSwap wraps the icon in a span when the save action changes to a check. */
+.ah-panel .ah-commands > button svg:first-child { color:var(--muted-foreground); margin-inline:1px }
+.ah-panel .ah-commands > button[data-saved] svg:first-child { color:var(--kind-new) }
 .ah-panel .ah-actions [data-glass-in] { min-width:0 }
 .ah-panel .ah-actions bdi { font:500 12px/1.5 var(--font-mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .ah-panel .ah-icon {

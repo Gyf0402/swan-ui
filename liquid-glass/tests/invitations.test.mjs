@@ -83,7 +83,8 @@ async function fixture() {
     return tree
   }
   async function settle(value) {
-    requests.at(-1).resolve(value)
+    if (value instanceof Error) requests.at(-1).reject(value)
+    else requests.at(-1).resolve(value)
     await new Promise(resolve => setImmediate(resolve))
     return render()
   }
@@ -106,7 +107,19 @@ async function opened() {
   return app
 }
 
-test('首次点击只展开确认组，取消不发请求，确认只按当前批次提交一次', async () => {
+function escapeRow(app, id) {
+  const row = app.all('div').find(el => el['data-batch'] === id)
+  let prevented = false, stopped = false
+  row.onKeyDown({
+    key:'Escape',
+    preventDefault() { prevented = true },
+    stopPropagation() { stopped = true },
+  })
+  assert.ok(prevented && stopped, 'Esc 应留在当前行，避免关闭管理弹窗')
+  app.render()
+}
+
+test('撤回只提交一次，请求期间按 Esc 保留确认组，成功后移除该行入口', async () => {
   const app = await opened()
   assert.equal(app.requests.length, 1)
   assert.deepEqual(app.triggers().map(el => el['data-iv-revoke']), ['usable-a', 'usable-b'])
@@ -139,10 +152,39 @@ test('首次点击只展开确认组，取消不发请求，确认只按当前�
   app.render()
   assert.equal(app.group().disabled, true)
   assert.ok(app.triggers().every(el => el.disabled === true))
+  const focusCount = app.focus.length
+  escapeRow(app, 'usable-a')
+  assert.equal(app.group()?.disabled, true)
+  assert.equal(app.trigger('usable-a'), undefined)
+  assert.equal(app.focus.length, focusCount)
 
   await app.settle(base([batch('usable-a', { revoked:now }), batch('usable-b')]))
   assert.equal(app.group(), undefined)
   assert.equal(app.trigger('usable-a'), undefined)
+  assert.equal(app.trigger('usable-b').disabled, false)
+  assert.equal(app.focus.length, focusCount)
+  assert.equal(app.requests.filter(row => row.body?.action === 'revoke').length, 1)
+})
+
+test('确认后立即按 Esc 不收起确认组，撤回失败后可按 Esc 取消并回焦', async () => {
+  const app = await opened()
+  app.trigger('usable-b').onClick()
+  app.render()
+  app.item('确认撤回').onClick()
+  // The request has started but React has not yet rendered the disabled toolbar.
+  escapeRow(app, 'usable-b')
+  assert.equal(app.group()?.disabled, true)
+  assert.equal(app.trigger('usable-b'), undefined)
+  assert.deepEqual(app.focus.at(-1), { batch:'usable-b', selector:'.iv-confirm button' })
+
+  await app.settle(new Error('撤回失败'))
+  assert.equal(app.all('p').find(el => el.role === 'alert')?.children[0], '撤回失败')
+  assert.equal(app.group()?.disabled, false)
+  assert.equal(app.trigger('usable-b'), undefined)
+  escapeRow(app, 'usable-b')
+  assert.equal(app.group(), undefined)
+  assert.equal(app.trigger('usable-b').disabled, false)
+  assert.deepEqual(app.focus.at(-1), { batch:'usable-b', selector:'[data-iv-revoke]' })
   assert.equal(app.requests.filter(row => row.body?.action === 'revoke').length, 1)
 })
 
@@ -159,9 +201,7 @@ test('快速切换批次仍只有一个确认组，焦点跟随新批次，取�
 
   // Escape on the open row collapses it without a request and restores focus.
   app.render()
-  const openRow = app.all('div').find(el => el['data-batch'] === 'usable-b')
-  openRow.onKeyDown({ key:'Escape', preventDefault() {}, stopPropagation() {} })
-  app.render()
+  escapeRow(app, 'usable-b')
   assert.equal(app.group(), undefined)
   assert.equal(app.requests.length, 1)
   assert.deepEqual(app.focus.at(-1), { batch:'usable-b', selector:'[data-iv-revoke]' })
@@ -197,7 +237,8 @@ test('只有可使用批次有入口：已满、已过期、已撤回不出现�
 
 test('操作格固定高度、窄屏不挤压，撤回入口与刷新同为小型玻璃按钮', () => {
   assert.match(css, /\.iv-line\{[^}]*84px[^}]*\}/)
-  assert.match(css, /\.iv-line>div\.iv-actions\{[^}]*display:flex[^}]*min-height:66px[^}]*padding:0 6px 0 0[^}]*\}/)
+  assert.match(css, /\.iv-line>div\.iv-actions\{[^}]*display:flex[^}]*min-height:66px[^}]*padding:0 8px 0 0[^}]*\}/)
+  assert.doesNotMatch(css, /\.iv-line>div:last-child[^{]*\{[^}]*padding-right:6px/)
   assert.match(css, /@media\(max-width:540px\)\{[\s\S]*\.iv-line \.iv-confirm button\{[^}]*font-size:12px[^}]*\}/)
   assert.match(source, /<GlassButton size="sm" className="iv-trigger iv-revoke"/)
   assert.match(source, /<GlassButtonGroup className="iv-confirm ops-toolbar" size="sm" tempo="quick" orientation="vertical"/)

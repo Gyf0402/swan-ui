@@ -205,7 +205,73 @@ def check_business(desk, sold, totals):
         desk.locator(".pc-tabs button").filter(has_text="退款审核").click()
 
 
-def check(desk, income, wallet, admin, seller, buyer, sku, base):
+def check_receipt(wallet, sale, initial, errors):
+    """Use a real demo payment. Only the two subsequent wallet reads are simulated."""
+    mode = "normal"
+    payments = 0
+
+    def intercept(route):
+        nonlocal payments, mode
+        req = route.request
+        if req.method == "POST" and req.post_data_json.get("action") == "pay":
+            payments += 1
+        if req.method == "GET" and mode != "normal":
+            fault, mode = mode, "normal"
+            if fault == "offline":
+                return route.fulfill(status=503, json={"error": "Fixture temporarily offline"})
+            return route.fulfill(status=200, json=initial)
+        return route.fallback()
+
+    def read(status):
+        return wallet.expect_response(lambda r: r.url.endswith(MARKET)
+                                      and r.request.method == "GET" and r.status == status)
+
+    wallet.route("**/api/market", intercept)
+    try:
+        site["open_page"](wallet, "/dashboard?lang=zh#wallet")
+        wallet.bring_to_front()
+        row = wallet.locator(".wallet-entry").filter(has_text="#" + sale[-8:])
+        pay = row.get_by_role("button", name="确认模拟支付", exact=True)
+        pay.click()
+        confirm = wallet.locator(".sp-checkout .sp-confirm")
+        expect(confirm).to_be_enabled()
+        with wallet.expect_response(lambda r: r.url.endswith(MARKET) and r.request.method == "POST") as paid:
+            confirm.evaluate("b => { b.click(); b.click() }")
+        assert paid.value.status == 200
+        expect(wallet.locator(".wallet-total dd")).to_contain_text(money(1999))
+        done = wallet.locator(".wallet-result-action button")
+        expect(done).to_be_focused()
+        receipt = wallet.locator(".wallet-receipt").element_handle()
+        assert not errors
+        mode = "offline"
+        with read(503):
+            wallet.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(wallet.locator(".swan-wallet .uc-pending button")).to_be_attached()
+        assert mode == "normal" and errors == ["unexpected 503 on fetch"]
+        errors.pop()  # The fixture's one deliberately failed read.
+        assert receipt.evaluate("node => node.isConnected")
+        with read(200):
+            wallet.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(row.locator(".wallet-state")).to_have_attribute("data-state", "paid")
+        assert receipt.evaluate("node => node === document.querySelector('.wallet-receipt')")
+        expect(done).to_be_focused()
+        mode = "stale"
+        with read(200) as stale:
+            done.click()
+        assert stale.value.json() == initial and mode == "normal"
+        wallet.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        expect(wallet.locator(".wallet-receipt")).to_have_count(0)
+        expect(row.locator(".wallet-state")).to_have_attribute("data-state", "paid")
+        expect(pay).to_have_count(0)
+        expect(wallet.locator(".sp-numbers > div:first-child dd")).to_have_text(money(1999))
+        expect(wallet.locator(".sp-numbers > div:last-child dd")).to_have_text(money(1999))
+        assert payments == 1
+    finally:
+        wallet.unroute("**/api/market", intercept)
+    print("PASS one payment and one receipt across retry and stale wallet reads")
+
+
+def check(desk, income, wallet, admin, seller, buyer, sku, base, errors):
     def order():
         result = buyer(MARKET, action="order", sku=sku, expected=1999)
         same(result, demo=True, price=1999, cut=1599)
@@ -221,8 +287,8 @@ def check(desk, income, wallet, admin, seller, buyer, sku, base):
     assert one(initial["orders"], sale)["state"] == "pending"
     assert initial["spending"]["spent"] == seller(MARKET)["balance"]["earned"] == 0
     assert admin(BUSINESS)["reconciliation"]["totals"] == base
-    for _ in range(2):
-        buyer(MARKET, action="pay", id=sale, confirmDemo=True)
+    check_receipt(wallet, sale, initial, errors)
+    buyer(MARKET, action="pay", id=sale, confirmDemo=True)  # Server-side idempotence.
 
     def compare(refunded=0, hold=0, pending=0, settled=0):
         # Round twice in fen. A 1599 share on 1999 paid reverses 1599 * 505 // 1999 = 403.
@@ -304,7 +370,7 @@ def run(origin):
         assert operator["role"] == "owner" and not customer["staff"]
         sku, base = publish(admin, seller, income)
         print("PASS fresh author and approved demo work")
-        check(desk, income, wallet, admin, seller, buyer, sku, base)
+        check(desk, income, wallet, admin, seller, buyer, sku, base, errors)
         for send in (buyer, seller, admin):
             send("/api/logout")
         assert not errors

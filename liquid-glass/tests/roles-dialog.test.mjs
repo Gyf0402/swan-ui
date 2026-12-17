@@ -52,6 +52,11 @@ function render() {
   runInNewContext(`${strip(code)}\n;this.MemberRow = MemberRow;`, context)
   return {
     context,
+    rerenderSheet(props) {
+      cursor = 0
+      effects.length = 0
+      return context.RoleSheet(props)
+    },
     runEffects() { for (const fn of effects) fn() },
     cleanup() { const cleanups = effects.map(fn => fn()); return () => cleanups.forEach(fn => fn?.()) },
   }
@@ -124,6 +129,49 @@ test('Esc 与取消都只关闭弹层，关闭后焦点回到原行按钮', () =
   assert.deepEqual(closed, ['close', 'close'], '取消同样只关闭')
   cleanup()
   assert.deepEqual(focused, ['row'], '关闭后焦点回到触发的行按钮')
+})
+
+test('从弹层拖到遮罩不关闭，按下遮罩时阻止默认聚焦并回到原行', () => {
+  const events = []
+  const runtime = render()
+  const layer = runtime.context.RoleSheet({
+    member: member(), catalog: [role], account: 'owner',
+    trigger: { isConnected: true, focus() { events.push('focus') } },
+    onClose: () => events.push('close'), onSaved: () => assert.fail('不应保存'), notify() {},
+  })
+  const cleanup = runtime.cleanup()
+  const dialog = nodes(layer).find(node => node.props?.role === 'dialog')
+  const backdrop = { button: 0, target: layer, currentTarget: layer, preventDefault() { events.push('prevent') } }
+  layer.props.onMouseDown({ ...backdrop, target: dialog })
+  layer.props.onMouseUp?.(backdrop)
+  layer.props.onClick?.(backdrop)
+  assert.deepEqual(events, [])
+  layer.props.onMouseDown(backdrop)
+  cleanup()
+  assert.deepEqual(events, ['prevent', 'close', 'focus'])
+})
+
+test('保存过程中点击遮罩、按 Esc 或取消均不能提前退出', async () => {
+  const pending = Promise.withResolvers()
+  const runtime = render()
+  runtime.context.api = () => pending.promise
+  const events = []
+  const props = {
+    member: member({ legacyEditor: true }), catalog: [role], account: 'owner',
+    onClose: () => events.push('close'), onSaved: () => events.push('save'), notify() {},
+  }
+  const initial = runtime.context.RoleSheet(props)
+  nodes(initial).find(node => node.props?.className === 'or-primary').props.onClick()
+  const busy = runtime.rerenderSheet(props)
+  const controls = nodes(busy).filter(node => node.type === 'GlassButton' || node.type === 'input')
+  assert.ok(controls.length && controls.every(node => node.props.disabled))
+  busy.props.onMouseDown({ button: 0, target: busy, currentTarget: busy, preventDefault() {} })
+  nodes(busy).find(node => node.props?.role === 'dialog').props.onKeyDown({ key: 'Escape', preventDefault() {} })
+  controls.find(node => text(node) === '取消').props.onClick()
+  assert.deepEqual(events, [])
+  pending.resolve({})
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(events, ['save'])
 })
 
 test('本人、受保护成员和只读用户只保留原文本，不出现新的可操作入口', () => {

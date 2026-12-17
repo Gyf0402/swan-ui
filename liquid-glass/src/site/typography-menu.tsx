@@ -164,6 +164,8 @@ function OptionGroup<T extends string>({ label, value, options, onValueChange, c
             tabIndex={index === at ? 0 : -1}
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => {
+              if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+                  event.nativeEvent.isComposing) return
               if (event.key === 'ArrowRight' || event.key === 'ArrowDown') move(event, index + 1)
               else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') move(event, index - 1)
               else if (event.key === 'Home') move(event, 0)

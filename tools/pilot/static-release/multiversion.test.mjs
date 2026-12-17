@@ -12,8 +12,10 @@ import {
 
 function httpGet(baseUrl, path, headers = {}) {
   return new Promise((resolve, reject) => {
-    const req = request(`${baseUrl}${path}`, { method: 'GET', headers }, (res) => {
+    const options = { method: 'GET', headers, agent: false, signal: AbortSignal.timeout(5000) };
+    const req = request(`${baseUrl}${path}`, options, (res) => {
       const chunks = [];
+      res.on('error', reject);
       res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => {
         resolve({
@@ -26,10 +28,6 @@ function httpGet(baseUrl, path, headers = {}) {
     req.on('error', reject);
     req.end();
   });
-}
-
-function isConnectionRefused(error) {
-  return /ECONNREFUSED|ECONNRESET|ECONNABORTED/.test(error?.code ?? error?.message ?? '');
 }
 
 /**
@@ -45,12 +43,15 @@ async function withReleaseEnv(run) {
     return await run({ store, server });
   } finally {
     try {
-      await server?.close();
+      if (server) {
+        await server.close();
+        // Ask the same Node server about its state. Another process may already own the port.
+        await assert.rejects(server.close(), { code: 'ERR_SERVER_NOT_RUNNING' });
+      }
     } finally {
       store.cleanup();
+      assert.equal(existsSync(root), false, 'temporary release directory must be released');
     }
-    assert.equal(existsSync(root), false, 'temporary release directory must be released');
-    if (server) await assert.rejects(httpGet(server.baseUrl, '/'), isConnectionRefused);
   }
 }
 

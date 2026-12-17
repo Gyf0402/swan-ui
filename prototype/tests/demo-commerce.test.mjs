@@ -43,8 +43,10 @@ async function fixture(t, demo = true, createCreator = true) {
     let cookie = ''
     const call = async (path, body, status = 200, headers = {}) => {
       const method = body === undefined ? 'GET' : path.startsWith('/api/admin/') || path === '/api/desk' ? 'PATCH' : 'POST'
+      const requestHeaders = { 'content-type': 'application/json', origin: base, cookie, 'x-swan-account': call.id || '', ...headers }
+      if (requestHeaders['x-swan-account'] === undefined) delete requestHeaders['x-swan-account']
       const response = await fetch(base + path, {
-        method, headers: { 'content-type': 'application/json', origin: base, cookie, 'x-swan-account': call.id || '', ...headers },
+        method, headers: requestHeaders,
         body: JSON.stringify(body)
       })
       if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0]
@@ -93,6 +95,18 @@ async function fixture(t, demo = true, createCreator = true) {
 
 const desk = '/api/admin/business'
 const market = '/api/market'
+
+test('钱包读取校验当前工作台账号，兼容未声明账号的旧读取客户端', async t => {
+  const { admin, creator } = await fixture(t)
+  const old = admin.id
+  const current = await creator(market)
+  assert.notEqual(creator.id, old)
+  const conflict = await creator(market, undefined, 409, { 'x-swan-account': old })
+  assert.deepEqual(Object.keys(conflict), ['error'])
+  const legacy = await creator(market, undefined, 200, { 'x-swan-account': undefined })
+  assert.deepEqual(legacy.orders, current.orders)
+  assert.deepEqual(legacy.spending, current.spending)
+})
 
 test('演示商业 · 优惠码、限时活动、服务端重算、并发额度与幂等预留', async t => {
   const { admin, signup } = await fixture(t)
