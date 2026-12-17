@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Fixed preview</title>
+<button type="button">
+  <img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='5' fill='green'/%3E%3C/svg%3E">
+  <span></span>
+</button>
+<script nonce="__NONCE__">
+  const fields = new URLSearchParams(location.hash.slice(1))
+  const notice = {
+    channel: 'pilot',
+    task: Number(fields.get('task')),
+    revision: Number(fields.get('revision')),
+    token: fields.get('token')
+  }
+  const component = document.querySelector('button')
+  component.querySelector('span').textContent = 'Sample r' + notice.revision
+  const scenario = fields.get('scenario')
+  if (scenario === 'quota') component.append(document.createElement('span'))
+  if (scenario !== 'hold') {
+    const type = component.childElementCount > 2 ? 'quota' : 'ready'
+    parent.postMessage({...notice, type}, '__HOST__')
+  }
+</script>
+</html>
