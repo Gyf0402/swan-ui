@@ -320,6 +320,17 @@ def check_detail(page, published, name):
 
 
 def folded_navigation(admin):
+    def visible_focus(link):
+        expect(link).to_be_focused()
+        expect(link).to_be_in_viewport(ratio=1)
+        assert link.evaluate("""link => {
+            const menu = link.closest('nav').getBoundingClientRect()
+            const row = link.getBoundingClientRect()
+            const style = getComputedStyle(link)
+            const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+            return row.top - ring >= menu.top && row.bottom + ring <= menu.bottom
+        }"""), "menu link or focus ring clipped"
+
     current = admin.locator('#ops-navigation a[href="#settings"]')
     current.click()
     expect(admin.locator(".ops-config")).to_be_visible()
@@ -331,15 +342,7 @@ def folded_navigation(admin):
         offset = admin.evaluate("() => { scrollTo({top: 120, behavior: 'instant'}); return scrollY }")
         assert offset > 0
         admin.keyboard.press("Enter")
-        expect(current).to_be_focused()
-        # The last row can have focus while its label or focus ring is clipped.
-        assert current.evaluate("""link => {
-            const menu = link.closest('nav').getBoundingClientRect()
-            const row = link.getBoundingClientRect()
-            const style = getComputedStyle(link)
-            const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
-            return row.top - ring >= menu.top && row.bottom + ring <= menu.bottom
-        }"""), "current menu link or focus ring clipped"
+        visible_focus(current)
         assert admin.evaluate("scrollY") == offset
         admin.keyboard.press("Escape")
         expect(trigger).to_be_focused()
@@ -349,14 +352,28 @@ def folded_navigation(admin):
         admin.set_viewport_size({"width": 390, "height": 844})
         admin.keyboard.press("Space")
         expect(current).to_be_focused()
-        admin.keyboard.press("Shift+Tab")
-        audit = admin.locator('#ops-navigation a[href="#audit"]')
-        expect(audit).to_be_focused()
+        # Select a different row. The last two links share one grid row.
+        for _ in range(4):
+            admin.keyboard.press("Shift+Tab")
+        middle = admin.locator('#ops-navigation a[href="#quality"]')
+        visible_focus(middle)
+        admin.set_viewport_size({"width": 667, "height": 220})
+        visible_focus(middle)
+        assert admin.evaluate("scrollY") == offset
+        # Repeated tiny resizes used to move the document up one pixel each.
         admin.set_viewport_size({"width": 667, "height": 320})
-        expect(audit).to_be_in_viewport(ratio=1)
-        expect(audit).to_be_focused()
+        for _ in range(5):
+            admin.keyboard.press("Shift+Tab")
+        first = admin.locator('#ops-navigation a[href="#overview"]')
+        visible_focus(first)
+        for height in (319, 318, 317, 312):
+            admin.set_viewport_size({"width": 667, "height": height})
+            admin.evaluate("() => new Promise(resolve => requestAnimationFrame(resolve))")
+            visible_focus(first)
+            assert admin.evaluate("scrollY") == offset, "resizing moved the page"
         admin.keyboard.press("Escape")
         expect(trigger).to_be_focused()
+        assert admin.evaluate("scrollY") == offset
     finally:
         admin.set_viewport_size(desktop)
 

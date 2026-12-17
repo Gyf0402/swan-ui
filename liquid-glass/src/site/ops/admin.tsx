@@ -260,10 +260,20 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
     if (!showNav) return
     const menu = document.getElementById('ops-navigation')
     if (!menu) return
-    // The focused link may have changed since opening the menu.
+    // Only move this scroller. Scrolling the sticky header's ancestors can
+    // shift the document on every resize when the root has scroll padding.
     const reveal = () => {
       if (menu.scrollHeight <= menu.clientHeight) return
-      menu.querySelector('a:focus')?.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'})
+      const focused = menu.querySelector('a:focus')
+      if (!focused) return
+      const row = focused.getBoundingClientRect()
+      const top = menu.getBoundingClientRect().top + menu.clientTop
+      const inset = Math.min(parseFloat(getComputedStyle(menu).scrollPaddingTop) || 0,
+        Math.max(0, (menu.clientHeight - row.height) / 2))
+      const above = row.top - top - inset
+      const below = row.bottom - (top + menu.clientHeight - inset)
+      if (above < 0) menu.scrollTop += Math.floor(above)
+      else if (below > 0) menu.scrollTop += Math.ceil(below)
     }
     menu.querySelector<HTMLAnchorElement>('a[aria-current]')?.focus({preventScroll:true})
     reveal()
