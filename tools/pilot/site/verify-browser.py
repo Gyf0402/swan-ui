@@ -319,6 +319,65 @@ def check_detail(page, published, name):
     assert "switch" in ids
 
 
+def folded_navigation(admin):
+    def visible_focus(link):
+        expect(link).to_be_focused()
+        expect(link).to_be_in_viewport(ratio=1)
+        assert link.evaluate("""link => {
+            const menu = link.closest('nav').getBoundingClientRect()
+            const row = link.getBoundingClientRect()
+            const style = getComputedStyle(link)
+            const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+            return row.top - ring >= menu.top && row.bottom + ring <= menu.bottom
+        }"""), "menu link or focus ring clipped"
+
+    current = admin.locator('#ops-navigation a[href="#settings"]')
+    current.click()
+    expect(admin.locator(".ops-config")).to_be_visible()
+    desktop = admin.viewport_size
+    try:
+        admin.set_viewport_size({"width": 768, "height": 320})
+        trigger = admin.get_by_role("button", name="展开菜单", exact=True)
+        trigger.focus()
+        offset = admin.evaluate("() => { scrollTo({top: 120, behavior: 'instant'}); return scrollY }")
+        assert offset > 0
+        admin.keyboard.press("Enter")
+        visible_focus(current)
+        assert admin.evaluate("scrollY") == offset
+        admin.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        assert admin.evaluate("scrollY") == offset, "closing the menu moved the page"
+
+        # After rotation, reveal the focused link without returning to the current page.
+        admin.set_viewport_size({"width": 390, "height": 844})
+        admin.keyboard.press("Space")
+        expect(current).to_be_focused()
+        # Select a different row. The last two links share one grid row.
+        for _ in range(4):
+            admin.keyboard.press("Shift+Tab")
+        middle = admin.locator('#ops-navigation a[href="#quality"]')
+        visible_focus(middle)
+        admin.set_viewport_size({"width": 667, "height": 220})
+        visible_focus(middle)
+        assert admin.evaluate("scrollY") == offset
+        # Repeated tiny resizes used to move the document up one pixel each.
+        admin.set_viewport_size({"width": 667, "height": 320})
+        for _ in range(5):
+            admin.keyboard.press("Shift+Tab")
+        first = admin.locator('#ops-navigation a[href="#overview"]')
+        visible_focus(first)
+        for height in (319, 318, 317, 312):
+            admin.set_viewport_size({"width": 667, "height": height})
+            admin.evaluate("() => new Promise(resolve => requestAnimationFrame(resolve))")
+            visible_focus(first)
+            assert admin.evaluate("scrollY") == offset, "resizing moved the page"
+        admin.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        assert admin.evaluate("scrollY") == offset
+    finally:
+        admin.set_viewport_size(desktop)
+
+
 def publication(admin, visitor):
     open_page(admin, "/admin")
     submit(admin, admin.get_by_role("button", name="以演示站长身份体验"), "/api/login")
@@ -345,6 +404,7 @@ def publication(admin, visitor):
             hidden_total, hidden_revision = data["total"], data["revision"]
         ai_search(visitor, published)
         check_detail(visitor, published, name)
+    folded_navigation(admin)
     logout(admin, ".ops-profile")
     expect(admin.get_by_role("button", name="以演示站长身份体验")).to_be_visible()
     print("PASS operator demo, unpublish and restore across Go catalog, AI search and public detail")
