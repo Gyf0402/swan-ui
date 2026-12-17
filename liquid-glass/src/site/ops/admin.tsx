@@ -258,10 +258,26 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
   },[])
   useEffect(()=>{
     if (!showNav) return
-    document.querySelector<HTMLAnchorElement>('#ops-navigation [aria-current]')?.focus({preventScroll:true})
-    const close = (e:KeyboardEvent) => { if(e.key==='Escape'){toggle(false);menuButton.current?.focus()} }
+    const menu = document.getElementById('ops-navigation')
+    if (!menu) return
+    // The focused link may have changed since opening the menu.
+    const reveal = () => {
+      if (menu.scrollHeight <= menu.clientHeight) return
+      menu.querySelector('a:focus')?.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'})
+    }
+    menu.querySelector<HTMLAnchorElement>('a[aria-current]')?.focus({preventScroll:true})
+    reveal()
+    const close = (e:KeyboardEvent) => {
+      if (e.key!=='Escape') return
+      toggle(false)
+      menuButton.current?.focus({preventScroll:true})
+    }
     window.addEventListener('keydown',close)
-    return ()=>window.removeEventListener('keydown',close)
+    window.addEventListener('resize',reveal)
+    return ()=>{
+      window.removeEventListener('keydown',close)
+      window.removeEventListener('resize',reveal)
+    }
   },[showNav])
   const groups = navigation.map(({label,items})=>({label,items:items.filter(key=>allowed(key,user))}))
   async function logout() {
