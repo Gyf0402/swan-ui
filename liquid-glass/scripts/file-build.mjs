@@ -28,8 +28,15 @@ const configuration = (entry, name, plugins) => ({
     // from this single-file build instead of inlining them as data URLs.
     name: 'offline-glass-demos',
     load(id) {
-      if (id.replaceAll('\\', '/').endsWith('/site/collection/glass-posters/index.ts')) {
-        return 'export function glassPoster() {}'
+      const file = id.replaceAll('\\', '/')
+      if (file.endsWith('/site/collection/glass-posters/index.ts')) {
+        return 'export function glassPoster() {} export function renderPosterSource() { return true }'
+      }
+      if (file.endsWith('/site/collection/card-entry.tsx')) return 'export const deviceEntry = ""'
+      // Standalone device previews boot the inlined app from srcdoc. There
+      // is no external module URL to resolve in this IIFE.
+      if (file.endsWith('/site/collection/device-entry.tsx')) {
+        return readFileSync(id, 'utf8').replace('export const deviceEntry = import.meta.url', 'export const deviceEntry = ""')
       }
     },
   }, ...plugins],

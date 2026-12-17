@@ -56,10 +56,13 @@ python -B -X utf8 -u tools/pilot/site/verify-browser.py
 python -B -X utf8 -u tools/pilot/site/verify-studio.py
 python -B -X utf8 -u tools/pilot/site/verify-commerce.py
 python -B -X utf8 -u tools/pilot/site/verify-wallet.py
+python -B -X utf8 -u tools/pilot/site/verify-hover.py --browser chromium
 python -B -X utf8 -u tools/pilot/site/verify-session.py --browser chromium
 ```
 
-**Browser compatibility**　Install the desired Playwright browsers and replace `chromium` in the last command with `firefox` or `webkit`. Each run starts a fresh fixture. Separate sessions exercise registration, login, favorites, the workspace, site settings, landscape navigation and logout. No existing site or saved request data is needed. A WebKit result covers the tested engine only.
+**Glass cards**　`verify-hover.py` checks first hover, cancellation, popup boundaries, keyboard focus, search text and reduced motion. Device previews on detail pages stay interactive. Only the reviewed list of bundled examples plays automatically. User submissions and imported works keep their separate preview boundaries.
+
+**Browser compatibility**　Install the desired Playwright browsers and replace `chromium` in the last two commands with `firefox` or `webkit`. Each run starts a fresh fixture. Separate sessions exercise registration, login, favorites, the workspace, site settings, landscape navigation and logout. No existing site or saved request data is needed. A WebKit result covers the tested engine only.
 
 Pages retain `Referrer-Policy: no-referrer`. Site writes are same-origin only, reject redirects and explicitly select the site root as their referrer. This preserves Origin while excluding paths, query strings and fragments from Referer. The preview policy, credential-free measurements and server-side origin checks are unchanged. See [the Fetch rules for appending Origin](https://fetch.spec.whatwg.org/#append-a-request-origin-header).
 

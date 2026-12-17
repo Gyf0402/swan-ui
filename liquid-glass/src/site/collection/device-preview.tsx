@@ -14,12 +14,12 @@ type Props = {
 }
 const skeleton = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="swan-device-root"></main></body></html>'
 
-export function DevicePreview({ locale, kind, demo, title, onExit }: Props) {
+export type FramePhase = 'loading' | 'ready' | 'error'
+type FrameProps = Omit<Props, 'onExit'> & { card?: boolean; report: (phase: FramePhase) => void }
+
+export function ExampleFrame({ locale, kind, demo, title, card = false, report }: FrameProps) {
   const [doc, setDoc] = useState<Document | null>(null)
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [attempt, setAttempt] = useState(0)
   const frame = useRef<HTMLIFrameElement>(null)
-  const t = labels(locale)
   useEffect(() => {
     const element = frame.current
     if (!doc || !element || element.contentDocument !== doc) return
@@ -30,17 +30,24 @@ export function DevicePreview({ locale, kind, demo, title, onExit }: Props) {
       if (ended) return
       ended = true
       clearTimeout(timer)
-      setPhase(state)
+      report(state)
     }
     const ready = () => finish('ready')
     const fail = () => finish('error')
     const timer = window.setTimeout(fail, 15000)
     element.addEventListener('swan-ready', ready)
+    element.addEventListener('swan-error', fail)
     const root = doc.documentElement
     root.lang = locale
     doc.title = title
     host.dataset.kind = kind
     host.dataset.demo = demo
+    if (card) {
+      host.dataset.card = ''
+      // Inertness on the outer poster does not cross frames. Portals
+      // (including dialogs) must not steal focus from the catalog search.
+      root.inert = true
+    }
     const theme = () => {
       root.dataset.theme = document.documentElement.dataset.theme || 'light'
       root.style.colorScheme = root.dataset.theme
@@ -51,7 +58,7 @@ export function DevicePreview({ locale, kind, demo, title, onExit }: Props) {
 
     async function mount(child: Document) {
       const offline = document.querySelector<HTMLScriptElement>('#swan-offline-app')
-      const module = offline ? null : await import('./device-entry')
+      const module = offline ? null : card ? await import('./card-entry') : await import('./device-entry')
       if (ended) return
       // Stylesheets are local, already fetched by the parent. Wait for them so
       // the glass engine measures the final layout on its first render.
@@ -89,16 +96,26 @@ export function DevicePreview({ locale, kind, demo, title, onExit }: Props) {
       observer.disconnect()
       clearTimeout(timer)
       element.removeEventListener('swan-ready', ready)
+      element.removeEventListener('swan-error', fail)
     }
-  }, [doc, demo, kind, locale, title])
+  }, [doc, demo, kind, locale, title, card, report])
+  return <iframe data-swan-device={card ? undefined : ''} ref={frame} title={title} width="390" height="844"
+    className={card ? 'sw-sample sw-preview-live' : undefined}
+    data-swan-card={card ? '' : undefined} tabIndex={card ? -1 : undefined}
+    srcDoc={skeleton} onLoad={event => setDoc(event.currentTarget.contentDocument)} />
+}
+
+export function DevicePreview({ locale, kind, demo, title, onExit }: Props) {
+  const [phase, setPhase] = useState<FramePhase>('loading')
+  const [attempt, setAttempt] = useState(0)
+  const t = labels(locale)
   return <div className="sw-device-area" data-phase={phase} aria-busy={phase === 'loading'}>
     <div className="sw-device">
-      <iframe key={attempt} data-swan-device="" ref={frame} title={title} width="390" height="844"
-        srcDoc={skeleton} onLoad={event => setDoc(event.currentTarget.contentDocument)} />
+      <ExampleFrame key={attempt} {...{ locale, kind, demo, title }} report={setPhase} />
       {phase === 'loading' && <span className="sw-device-loading" aria-hidden />}
       {phase === 'error' && <div role="alert" className="sw-device-error">
         <GlassButtonGroup orientation="vertical" size="sm" tempo="quick" className="bg-surface text-foreground" aria-label={t.phone}>
-          <GlassButtonGroupItem onClick={() => { setPhase('loading'); setDoc(null); setAttempt(n => n + 1) }}>{t.retryDevice}</GlassButtonGroupItem>
+          <GlassButtonGroupItem onClick={() => { setPhase('loading'); setAttempt(n => n + 1) }}>{t.retryDevice}</GlassButtonGroupItem>
           <GlassButtonGroupSeparator />
           <GlassButtonGroupItem onClick={onExit}>{t.wide}</GlassButtonGroupItem>
         </GlassButtonGroup>
