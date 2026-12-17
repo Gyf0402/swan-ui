@@ -1,0 +1,20 @@
+{
+  "slug": "easing-editor",
+  "name": "EasingEditor",
+  "title": "缓动曲线编辑器",
+  "summary": "拖动两个控制点或输入坐标，对照匀速轨迹试播回弹效果，复制 CSS 三次贝塞尔时间函数。",
+  "category": "effects",
+  "tags": [
+    "缓动曲线",
+    "贝塞尔",
+    "动效",
+    "控制点",
+    "cubic-bezier",
+    "easing",
+    "timing function",
+    "motion"
+  ],
+  "author": "linlibot",
+  "license": "MIT",
+  "entry": "index.tsx"
+}
