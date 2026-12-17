@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { measure } from './activity'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowLeft02Icon, ArrowRight02Icon, ArrowUpRight01Icon, CopyIcon, Search01Icon } from '@hugeicons/core-free-icons'
@@ -65,12 +65,16 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
   const preview = !stats.publicMcp && !debug
   const address = stats.publicMcp || (debug ? stats.mcp : 'https://{' + t.domain + '}/mcp')
   const [client,select] = useState<keyof typeof clients>('codex')
-  const [status, setStatus] = useState<PageCopyStatus>(null)
+  // Scope the message, not the controls. A configuration change clears
+  // both visual and spoken feedback on its first render without losing focus.
+  const config = useMemo(() => ({ locale, client, preview, address }), [locale, client, preview, address])
+  const [result, report] = useState<{ config: typeof config; status: PageCopyStatus }>()
+  const status = result?.config === config ? result.status : null
   const [inCommand,command] = useState(false)
-  const [copier] = useState(() => createPageCopy(next => {
-    setStatus(next)
+  const copier = useMemo(() => createPageCopy(next => {
+    report(next ? { config, status: next } : undefined)
     if (next === 'copied') measure('setup')
-  }, 1700))
+  }, 1700), [config])
   const feedback = status === 'copied' ? UI[locale].code.copied : status ? labels(locale).copyFailed : ''
   const copyLabel=client==='url'?UI[locale].code.copy:t.copy
   const copyIcon=<Glyph name={!inCommand&&feedback===UI[locale].code.copied?'check':'copy'} size={14}/>
@@ -81,10 +85,7 @@ function Setup({locale, stats, pending}: {locale:Locale; stats:Stats; pending:bo
     claude: 'claude mcp add --transport http swan-ui ' + address,
     url: address,
   }[client]
-  useEffect(() => {
-    setStatus(null)
-    return copier.dispose
-  }, [copier, locale, preview, value])
+  useLayoutEffect(() => copier.dispose, [copier])
 
   function copy(terminal=false) {
     if (preview) return
