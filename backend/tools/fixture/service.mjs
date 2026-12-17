@@ -86,7 +86,7 @@ async function manual(port, input, closed, stop, site) {
 }
 
 export async function checkService(options) {
-  const suite = options.site && await (await import('./site.mjs')).startSite();
+  const suite = options.site && await (await import('./site.mjs')).startSite(options.publisher);
   try {
     await runService(options, suite);
   } finally {
@@ -94,7 +94,7 @@ export async function checkService(options) {
   }
 }
 
-async function runService({ db, binary, port, login, backend, interactive, stop }, suite) {
+async function runService({ db, binary, port, login, backend, interactive, stop, writerName }, suite) {
   stop.throwIfAborted();
   const app = spawn(binary, [], {
     cwd: backend, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'],
@@ -126,6 +126,10 @@ async function runService({ db, binary, port, login, backend, interactive, stop 
     await request('/readyz');
     if (suite) await suite.verify(apiPort, !interactive);
     else assert.deepEqual(await request('/api/roadmap'), [{ name: '试点', status: 'active' }]);
+    if (suite && !interactive) {
+      const { verifyFailures } = await import('./gallery.mjs');
+      await verifyFailures(db, apiPort, login.user, writerName);
+    }
     await request('/pilot/catalog?limit=101', 400);
     const listing = await request('/pilot/catalog');
     assert.deepEqual(listing.items, [{ id: 'alpha', title: 'Alpha', revision: 1 }]);

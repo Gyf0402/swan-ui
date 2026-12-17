@@ -11,10 +11,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ithtelab/swan-ui/backend/apps/api/internal/galleryread"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/pilot"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/platform"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/sitebridge"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/sitegallery"
+	"github.com/jackc/pgx/v5"
 )
 
 var unavailable = errors.New("local publication unavailable")
@@ -22,7 +24,7 @@ var unavailable = errors.New("local publication unavailable")
 // The demo parent provides a single-purpose, loopback-only public projection.
 // No request fields, cookies, hostnames or destinations come from the browser.
 func (f fixture) publication(ctx context.Context, client *http.Client, manifest bool) ([]byte, error) {
-	path, limit := "/state", int64(2<<20)
+	path, limit := "/state", int64(1024)
 	if manifest {
 		path, limit = "/manifest", 4<<20
 	}
@@ -67,7 +69,26 @@ func secureRead(h http.Handler) http.Handler {
 	})
 }
 
-func serveSite(ctx context.Context, f fixture, app pilot.App, cfg platform.Config, ping platform.Probe, logger *slog.Logger) error {
+func checkSiteReader(parent context.Context, conn *pgx.Conn) error {
+	if err := checkReader(parent, conn); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
+	defer cancel()
+	var limited bool
+	err := conn.QueryRow(ctx, `SELECT
+        has_table_privilege('swan.published_gallery','SELECT')
+        AND NOT has_table_privilege('swan.published_gallery','INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN')
+        AND NOT has_any_column_privilege('swan.published_gallery','INSERT, UPDATE, REFERENCES')
+        AND NOT has_table_privilege('swan.gallery_release','SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN')
+        AND NOT has_any_column_privilege('swan.gallery_release','SELECT, INSERT, UPDATE, REFERENCES')`).Scan(&limited)
+	if err != nil || !limited {
+		return unavailable
+	}
+	return nil
+}
+
+func serveSite(ctx context.Context, f fixture, app pilot.App, cfg platform.Config, ping platform.Probe, logger *slog.Logger, store *galleryread.Store) error {
 	client := &http.Client{
 		Transport:     &http.Transport{DisableCompression: true, MaxConnsPerHost: 8, IdleConnTimeout: 15 * time.Second},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -79,7 +100,11 @@ func serveSite(ctx context.Context, f fixture, app pilot.App, cfg platform.Confi
 		return err
 	}
 	gallery, err := sitegallery.New(manifest, func(c context.Context) ([]byte, error) {
-		return f.publication(c, client, false)
+		stamp, err := f.publication(c, client, false)
+		if err != nil {
+			return nil, unavailable
+		}
+		return store.Read(c, stamp)
 	})
 	if err != nil {
 		return err

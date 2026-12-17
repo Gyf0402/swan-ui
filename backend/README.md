@@ -26,6 +26,8 @@ node backend/tools/check.mjs
 
 ## 亲手试一次
 
+整站演练里的 `/api/gallery` 使用 PostgreSQL 公开目录视图。下方独立试点使用另一份固定的可编译样本。两类数据与正式账号、投稿和订单均隔离。查看[目录发布、撤销与恢复](../docs/backend/site.md#postgresql-目录演练)。
+
 ```sh
 node backend/tools/fixture/run.mjs --serve
 ```
