@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
 import { dashboardPath, localizedPath, type Locale } from '../i18n'
 import { useAccount } from '../account'
-import { api, useData, type Work } from './model'
+import { ApiIssue, api, useData, type Work } from './model'
 import { copyFor } from './lex'
 import { words } from './words'
 import { Dialog } from './preview'
@@ -10,6 +10,7 @@ import { Icon } from './controls'
 import { Action, DialogActions, PortalInput, State, fields, money, shortDate, useTask, type Area } from './portal'
 import { Income } from './income'
 import { incomeWords, yuan, type Statement } from './income-model'
+import { confirmPayment, type Receipt } from './wallet-result'
 import './wallet.css'
 
 type StateKey='paid'|'pending'|'cancelled'|'refunding'|'refunded'
@@ -27,7 +28,7 @@ export type Market={
 }
 type Offer={id:string;sku:string;title:string;kind:string;price:number;listPrice:number;campaignDiscount:number;couponDiscount:number;discount:number;couponCode:string;startAt?:number;startsAt?:number;endsAt:number;currentUntil:number;change:string}
 type Pending=Offer&{startsAt:number;endsAt:number;currentUntil:number;change:string}
-type Checkout={locale:Locale;account:string;refresh:()=>void;initial?:Pending}
+type Checkout={locale:Locale;account:string;scope:string;refresh:()=>void}
 
 const commercial={
   zh:{days:'天',list:'原价',campaign:'活动优惠',couponOff:'优惠码优惠',total:'实付金额',demoPay:'演示支付 · 不会扣款',coupon:'优惠码',couponHint:'应用后由服务器重新核算，优惠只写入演示账目。',apply:'应用优惠码',current:'当前有效期',period:'本次时段',projected:'续期后到期',renewal:'续期',upgrade:'升级为',downgrade:'改为',newPlan:'开通',start:'生效',end:'到期',frozen:'冻结中',pendingSettle:'待结算',finance:'资金明细',netSales:'净成交额',platform:'平台分成',reversed:'退款冲回',netSpent:'净消费',spent:'累计实付',refundedTotal:'累计退款',pendingRefund:'待退',customPayout:'按金额申请',amount:'申请金额（元）',note:'备注（选填）',refundAmount:'退款金额（元）',refundable:'最多可退',demoRefund:'退款与结算仅更新演示账目，不会产生真实资金往来。'},
@@ -64,35 +65,173 @@ function itemName(item:Pick<Order,'kind'|'title'|'sku'|'startsAt'|'endsAt'>,loca
   return 'Swan Pro · '+planLabel(locale,item.sku==='yearly'?'yearly':'monthly',days)
 }
 
-function useCheckout({locale,account,refresh}:Checkout){
-  const couponId=useId()
+const receiptText={
+  zh:{title:'模拟支付成功',unlocked:'组件已解锁',active:'会员已生效',scheduled:'新时段待生效',check:'请在订单中核对权益',done:'完成',
+    timeout:'支付确认超时，请先查看订单状态。',unknown:'暂时无法确认支付结果，请先查看订单状态。',changed:'订单已失效或状态有变，请重新核对。',session:'登录状态已变更，请重新登录并查看订单。'},
+  en:{title:'Demo payment complete',unlocked:'Component unlocked',active:'Membership active',scheduled:'New period scheduled',check:'Check access in your orders',done:'Done',
+    timeout:'Payment confirmation timed out. Check your orders first.',unknown:'Payment could not be confirmed. Check your orders first.',changed:'This order expired or changed. Review it again.',session:'Your session changed. Sign in again to check your orders.'},
+  ko:{title:'모의 결제 완료',unlocked:'컴포넌트 잠금 해제됨',active:'멤버십 사용 중',scheduled:'새 이용 기간 시작 예정',check:'주문 내역에서 이용 권한을 확인하세요',done:'완료',
+    timeout:'결제 확인 시간이 초과되었습니다. 먼저 주문 내역을 확인하세요.',unknown:'결제 결과를 확인할 수 없습니다. 먼저 주문 내역을 확인하세요.',changed:'주문이 만료되었거나 변경되었습니다. 다시 확인하세요.',session:'로그인 상태가 변경되었습니다. 다시 로그인하여 주문 내역을 확인하세요.'},
+  ja:{title:'デモ決済完了',unlocked:'コンポーネントのロックを解除しました',active:'メンバーシップは有効です',scheduled:'次の期間は開始待ちです',check:'注文履歴で利用権をご確認ください',done:'完了',
+    timeout:'決済の確認がタイムアウトしました。先に注文履歴をご確認ください。',unknown:'決済結果を確認できません。先に注文履歴をご確認ください。',changed:'注文が期限切れまたは変更されました。もう一度ご確認ください。',session:'ログイン状態が変わりました。再度ログインして注文履歴をご確認ください。'},
+  tr:{title:'Demo ödeme tamamlandı',unlocked:'Bileşene erişim açıldı',active:'Üyelik etkin',scheduled:'Yeni dönem planlandı',check:'Erişiminizi siparişlerinizden kontrol edin',done:'Tamam',
+    timeout:'Ödeme onayı zaman aşımına uğradı. Önce siparişlerinizi kontrol edin.',unknown:'Ödeme doğrulanamadı. Önce siparişlerinizi kontrol edin.',changed:'Siparişin süresi doldu veya durumu değişti. Yeniden kontrol edin.',session:'Oturumunuz değişti. Siparişlerinizi kontrol etmek için tekrar giriş yapın.'},
+} as const
+
+function ResultAction({label,description,close}:{label:string;description:string;close:()=>void}){
+  const footer=useRef<HTMLElement>(null)
+  useLayoutEffect(()=>{footer.current?.querySelector('button')?.focus()},[])
+  return <footer ref={footer} className="wallet-result-action">
+    <GlassButton type="button" size="sm" className="uc-primary" material="tinted" tempo="quick" aria-describedby={description} onClick={close}>{label}</GlassButton>
+  </footer>
+}
+
+type PaidView=Receipt&{from?:DOMRect}
+
+function PaymentReceipt({locale,receipt,close}:{locale:Locale;receipt:PaidView;close:()=>void}){
+  const {order,access}=receipt
+  const x=commercialFor(locale),r=receiptText[locale]
+  const summary=useId()
+  const mark=useRef<HTMLSpanElement>(null)
+  // Keep the light inside the dialog. No page snapshots, GL context or change callback.
+  useLayoutEffect(()=>{
+    const badge=mark.current,from=receipt.from
+    if(!badge||!from||document.hidden||document.activeViewTransition||document.documentElement.hasAttribute('data-sweep')||
+      typeof document.startViewTransition!=='function'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    const to=badge.getBoundingClientRect()
+    badge.style.setProperty('--wallet-x',from.left-to.left+(from.width-to.width)/2+'px')
+    badge.style.setProperty('--wallet-y',from.top-to.top+(from.height-to.height)/2+'px')
+    const clear=()=>{delete badge.dataset.shine}
+    badge.addEventListener('animationend',clear,{once:true})
+    badge.addEventListener('animationcancel',clear,{once:true})
+    badge.dataset.shine='true'
+    return ()=>{
+      badge.removeEventListener('animationend',clear)
+      badge.removeEventListener('animationcancel',clear)
+    }
+  },[receipt])
+  return <div className="sp-form wallet-form wallet-result">
+    <div id={summary} className="wallet-receipt" role="status" aria-atomic="true">
+      <div className="wallet-confirmed">
+        <span aria-hidden ref={mark}><Icon name="check" size={24}/></span>
+        <div>
+          <b><bdi>{itemName(order,locale)}</bdi></b>
+          <p>{r[access]}</p>
+        </div>
+      </div>
+      <dl className="wallet-breakdown">
+        {(access==='scheduled'||access==='active')&&<div>
+          <dt>{x.period}</dt><dd>{new Date(order.startsAt!).toLocaleDateString(locale)} → {new Date(order.endsAt!).toLocaleDateString(locale)}</dd>
+        </div>}
+        <div className="wallet-total"><dt>{x.total}</dt><dd>{yuan(order.price)}</dd></div>
+      </dl>
+      <p className="wallet-note" role="note"><Icon name="wallet" size={16}/>{x.demoPay}</p>
+    </div>
+    <ResultAction close={close} description={summary} label={r.done}/>
+  </div>
+}
+
+function useCheckout({locale,account,scope,refresh}:Checkout){
+  const couponId=useId(),problemId=useId()
   const [current,select]=useState<Pending>()
   const [couponInput,setCouponInput]=useState('')
-  const t=copyFor(locale),w=words(locale),x=commercialFor(locale)
-  const {run,message,busy,clear}=useTask(locale)
+  const [receipt,show]=useState<PaidView>()
+  const [problem,fail]=useState('')
+  const form=useRef<HTMLDivElement>(null)
+  const pending=useRef<AbortController|null>(null)
+  const opener=useRef<HTMLElement|null>(null)
+  const origin=useRef<Element|null>(null)
+  const restore=useRef<HTMLElement|null>(null)
+  const t=copyFor(locale),w=words(locale),x=commercialFor(locale),r=receiptText[locale]
+  const {run:task,message,busy,clear}=useTask(locale)
+
+  useLayoutEffect(()=>{
+    select(undefined);show(undefined);fail('');clear()
+    return ()=>{
+      pending.current?.abort()
+      pending.current=null
+      origin.current=opener.current=restore.current=null
+    }
+  },[account,scope])
+  useLayoutEffect(()=>{
+    if(current){
+      origin.current=opener.current?.closest('.wallet-entry')||form.current?.closest('.uc-actions, .swan-wallet')||null
+    }else{
+      restore.current?.focus()
+      restore.current=null
+    }
+  },[current])
   useEffect(()=>{setCouponInput(current?.couponCode||'')},[current?.id,current?.couponCode])
-  const create=(sku:string,plan=false,couponCode='',actor=account)=>void run(async()=>{
-    const quote=await api<{offer:Offer}>('/api/market',{action:plan?'planQuote':'quote',sku,...(couponCode?{couponCode}:{})},actor).catch(error=>{refresh();throw error})
+
+  // The ref also guards a second activation before disabled reaches the DOM.
+  const run=(request:(job:AbortController)=>Promise<void>)=>{
+    if(busy||pending.current||receipt||problem)return
+    const job=new AbortController()
+    pending.current=job
+    void task(async()=>{
+      try{await request(job)}
+      catch(error){if(!job.signal.aborted){refresh();throw error}}
+      finally{if(pending.current===job)pending.current=null}
+    })
+  }
+  const close=()=>{
+    if(pending.current&&!receipt&&!problem)return
+    const trigger=opener.current
+    // Unlocking replaces the purchase / pending order control. Keep focus in its action group.
+    const fallback=origin.current?.querySelector<HTMLElement>('.wallet-state, .sp-plans button:enabled, .uc-actions > a[href], .uc-actions > [role=toolbar] button:enabled')
+    restore.current=trigger?.isConnected&&trigger!==document.body&&(!receipt||trigger.closest('.sp-plans'))?trigger:fallback||null
+    select(undefined);show(undefined);fail('');clear()
+    // Refresh after dismissal so a slow or failed background read cannot replace the receipt.
+    refresh()
+  }
+  const create=(sku:string,plan=false,couponCode='',actor=account)=>run(async({signal})=>{
+    opener.current=document.activeElement as HTMLElement
+    const quote=await api<{offer:Offer}>('/api/market',{action:plan?'planQuote':'quote',sku,...(couponCode?{couponCode}:{})},actor,signal)
+    if(signal.aborted)return
     const offer=quote.offer
-    const order=await api<Pending>('/api/market',{action:plan?'planOrder':'order',sku,expected:offer.price,...(couponCode?{couponCode}:{})},actor).catch(error=>{refresh();throw error})
+    const order=await api<Pending>('/api/market',{action:plan?'planOrder':'order',sku,expected:offer.price,...(couponCode?{couponCode}:{})},actor,signal)
+    if(signal.aborted)return
     select({...order,title:offer.title,kind:offer.kind,listPrice:offer.listPrice,campaignDiscount:offer.campaignDiscount,couponDiscount:offer.couponDiscount,discount:offer.discount,couponCode:offer.couponCode,
       startsAt:offer.startsAt??offer.startAt??order.startsAt,endsAt:offer.endsAt??order.endsAt??0,currentUntil:offer.currentUntil??0,change:offer.change||''})
   })
-  const applyCoupon=()=>void run(async()=>{
+  const applyCoupon=()=>run(async({signal})=>{
     if(!current)return
     const code=couponInput.trim()
-    const preview=await api<{offer:Offer}>('/api/market',{action:current.kind==='plan'?'planQuote':'quote',sku:current.sku,couponCode:code},account).catch(error=>{refresh();throw error})
-    const order=await api<Pending>('/api/market',{action:'reprice',id:current.id,couponCode:code,expected:preview.offer.price},account).catch(error=>{refresh();throw error})
+    const preview=await api<{offer:Offer}>('/api/market',{action:current.kind==='plan'?'planQuote':'quote',sku:current.sku,couponCode:code},account,signal)
+    if(signal.aborted)return
+    const order=await api<Pending>('/api/market',{action:'reprice',id:current.id,couponCode:code,expected:preview.offer.price},account,signal)
+    if(signal.aborted)return
     select({...order,title:preview.offer.title,kind:preview.offer.kind,currentUntil:preview.offer.currentUntil??current.currentUntil,change:preview.offer.change||current.change})
     refresh()
   })
-  const finish=(action:'cancel'|'pay')=>void run(async()=>{
-    await api('/api/market',{action,id:current!.id,confirmDemo:action==='pay'},account).catch(error=>{refresh();throw error})
+  const cancel=()=>run(async({signal})=>{
+    if(!current)return
+    await api('/api/market',{action:'cancel',id:current.id,confirmDemo:false},account,signal)
+    if(signal.aborted)return
+    restore.current=opener.current?.closest('.wallet-entry')?.querySelector<HTMLElement>('.wallet-state')||opener.current
     select(undefined);refresh()
   })
+  const pay=()=>run(async job=>{
+    if(!current)return
+    const {signal}=job
+    const from=form.current?.querySelector('.sp-confirm')?.getBoundingClientRect()
+    try{
+      const paid=await confirmPayment(current,job,
+        ()=>api<Market>('/api/market',{action:'pay',id:current.id,confirmDemo:true},account,signal),
+        ()=>fail(r.timeout))
+      if(signal.aborted)return
+      if(!paid){fail(r.unknown);return}
+      show({...paid,from})
+    }catch(error){
+      if(signal.aborted)return
+      const status=error instanceof ApiIssue?error.status:0
+      fail(error instanceof ApiIssue&&locale==='zh'&&status>=400&&status<500?error.message:
+        status===401||status===403?r.session:status===409||status===404?r.changed:r.unknown)
+    }
+  })
   const canApply=!!current && !busy && couponInput.trim()!==(current.couponCode||'')
-  const dialog=current?<Dialog title={t.buy} onClose={()=>{if(!busy){select(undefined);clear();refresh()}}}>
-    <div className="sp-form sp-checkout wallet-form">
+  const dialog=current?<Dialog title={receipt?r.title:t.buy} onClose={close}>
+    {receipt?<PaymentReceipt locale={locale} receipt={receipt} close={close}/>:<div ref={form} className="sp-form sp-checkout wallet-form">
       <div className="wallet-item">
         <b>{current.kind==='plan'&&planAction(locale,current.change)+' '}{itemName(current,locale)}</b>
       </div>
@@ -101,7 +240,7 @@ function useCheckout({locale,account,refresh}:Checkout){
         <div><dt>{x.period}</dt><dd>{new Date(current.startsAt).toLocaleDateString(locale)} → {new Date(current.endsAt).toLocaleDateString(locale)}</dd></div>
         <div><dt>{x.projected}</dt><dd>{new Date(current.endsAt).toLocaleDateString(locale)}</dd></div>
       </dl>}
-      <div className="wallet-code">
+      {!problem&&<div className="wallet-code">
         <label htmlFor={couponId}>{x.coupon}</label>
         <div>
           <PortalInput id={couponId} value={couponInput} maxLength={24} autoComplete="off" placeholder="SWAN10"
@@ -110,7 +249,7 @@ function useCheckout({locale,account,refresh}:Checkout){
           <Action plain disabled={!canApply} click={applyCoupon}>{x.apply}</Action>
         </div>
         <p>{x.couponHint}</p>
-      </div>
+      </div>}
       <dl className="wallet-breakdown" aria-live="polite" aria-atomic="true">
         {current.listPrice>current.price&&<>
           <div><dt>{x.list}</dt><dd>{money(current.listPrice)}</dd></div>
@@ -120,21 +259,28 @@ function useCheckout({locale,account,refresh}:Checkout){
         <div className="wallet-total"><dt>{x.total}</dt><dd>{money(current.price)}</dd></div>
       </dl>
       <p className="wallet-note" role="note"><Icon name="wallet" size={16}/>{x.demoPay}</p>
-      {message}
-      <footer>
-        <DialogActions label={t.buy} disabled={busy} secondary={w.cancel} onSecondary={()=>finish('cancel')}
-          primary={t.pay} onPrimary={()=>finish('pay')}/>
-      </footer>
-    </div>
+      {problem?<Fragment>
+        <p role="alert" id={problemId} className="sp-feedback sp-bad">{problem}</p>
+        <ResultAction close={close} description={problemId} label={w.close}/>
+      </Fragment>:<Fragment>
+        {message}
+        <footer>
+          <DialogActions label={t.buy} disabled={busy} secondary={w.cancel} onSecondary={cancel} primary={t.pay} onPrimary={pay}/>
+        </footer>
+      </Fragment>}
+    </div>}
   </Dialog>:message
-  const resume=(order:Order)=>select({...order,startsAt:order.startsAt||order.paid||order.created,endsAt:order.endsAt||order.ends||0,currentUntil:order.currentUntil||0,change:order.change||''})
+  const resume=(order:Order,trigger:HTMLElement)=>{
+    opener.current=trigger
+    select({...order,startsAt:order.startsAt||order.paid||order.created,endsAt:order.endsAt||order.ends||0,currentUntil:order.currentUntil||0,change:order.change||''})
+  }
   return {create,select:resume,busy,dialog}
 }
 
 export function usePurchase(locale:Locale,work:Work|undefined,reload:()=>void){
   const {profile,enter}=useAccount()
   const t=copyFor(locale)
-  const {create,busy,dialog}=useCheckout({account:profile?.user.id||'',locale,refresh:reload})
+  const {create,busy,dialog}=useCheckout({account:profile?.user.id||'',scope:work?.id||'',locale,refresh:reload})
   const intent=useRef<{owner:string;id:string;price:number}|null>(null)
   // When a guest signs in the public detail is replaced by the member version.
   // Only resume once we know the member still needs this exact offer.
@@ -146,15 +292,17 @@ export function usePurchase(locale:Locale,work:Work|undefined,reload:()=>void){
       create(work.id)
     }
   },[profile,work,create])
-  if(!work?.price||work.unlocked)return null
+  if(!work?.price)return null
   const price=work.price
-  return <div className="sp-purchase">
-    <Action disabled={busy} click={()=>profile?create(work.id):enter(actor=>{
-      intent.current={owner:actor.user.id,id:work.id,price}
-    })}>{t.buy} · {money(price)}</Action>
-    <small data-swan-hint={t.previewOnly}>{t.demo}{work.included&&<> · <a className="sp-link" href={dashboardPath(locale,'wallet')}>{t.included}<Icon name="out" size={13}/></a></>}</small>
+  return <>
+    {!work.unlocked&&<div className="sp-purchase">
+      <Action disabled={busy} click={()=>profile?create(work.id):enter(actor=>{
+        intent.current={owner:actor.user.id,id:work.id,price}
+      })}>{t.buy} · {money(price)}</Action>
+      <small data-swan-hint={t.previewOnly}>{t.demo}{work.included&&<> · <a className="sp-link" href={dashboardPath(locale,'wallet')}>{t.included}<Icon name="out" size={13}/></a></>}</small>
+    </div>}
     {dialog}
-  </div>
+  </>
 }
 
 export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
@@ -166,7 +314,7 @@ export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
   const {busy,run,message,clear}=useTask(locale)
   const t=copyFor(locale),w=words(locale),x=commercialFor(locale)
   const reload=()=>{status.retry();void refresh()}
-  const checkout=useCheckout({account:desk.user.id,locale,refresh:reload})
+  const checkout=useCheckout({account:desk.user.id,scope:income?'income':'wallet',locale,refresh:reload})
   if(!data)return <State locale={locale} {...status}/>
   const {balance:b,settings,orders,memberUntil}=data
   const membership=data.membership||{active:false,currentUntil:memberUntil,currentPlan:'',futureStart:0,latestEnd:memberUntil}
@@ -265,11 +413,11 @@ export function Wallet({locale,desk,income,refresh}:Area&{income:boolean}){
       {orders.length?orders.map(o=><div className="sp-row wallet-entry" key={o.id}>
         {purchaseInfo(o)}
         <strong>{money(o.price)}</strong>
-        <span className="wallet-state" data-state={o.state}>{t[o.state]}</span>
+        <span className="wallet-state" tabIndex={-1} data-state={o.state}>{t[o.state]}</span>
         <div className="sn-actions">
           {o.state==='pending'&&<>
             <GlassButtonGroupItem disabled={busy} onClick={()=>act({action:'cancel',id:o.id})}>{w.cancel}</GlassButtonGroupItem>
-            <GlassButtonGroupItem disabled={checkout.busy} onClick={()=>checkout.select(o)}>{t.pay}</GlassButtonGroupItem>
+            <GlassButtonGroupItem disabled={checkout.busy} onClick={event=>checkout.select(o,event.currentTarget)}>{t.pay}</GlassButtonGroupItem>
           </>}
           {(o.state==='paid'||o.state==='refunding')&&o.kind==='component'&&<a className="sp-link" href={localizedPath('/community?item='+o.sku,locale)}>{t.go}<Icon name="out" size={13}/></a>}
           {o.state==='paid'&&!o.refused&&o.price>o.refunded&&<GlassButtonGroupItem onClick={()=>{clear();choose(o)}}>{t.refund}</GlassButtonGroupItem>}
