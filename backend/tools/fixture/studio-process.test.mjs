@@ -86,6 +86,65 @@ test('FIFO dispatch admits two active jobs and two waiters, rejecting overflow w
   assert.deepEqual(suite.stats(),{started:4,completed:4,lost:0,active:0});
 });
 
+for (const cancelAll of [false,true]) {
+  test(`FIFO survives cancelling ${cancelAll ? 'all' : 'one of two'} callers of both running and queued work`,async t=>{
+    const stub=standIn();
+    const suite=studioProcesses(stub.launch);
+    t.after(()=>suite.close());
+    const run=(name,signal)=>suite.compiler.project(sample(name),{signal});
+    const first=new AbortController();
+    const second=new AbortController();
+    const a=run('a',first.signal), b=run('b');
+    const c=run('c',first.signal), d=run('d');
+    const peers=[run('a',second.signal),run('c',second.signal)];
+    const cancelled=tasks=>Promise.all(tasks.map(task=>assert.rejects(task,{name:'AbortError'})));
+
+    const stopped=cancelled([a,c]);
+    first.abort();
+    await stopped;
+    if (cancelAll) {
+      const rest=cancelled(peers);
+      second.abort();
+      await rest;
+    }
+    // Cancelling a caller ends its wait. It does not reclaim the underlying
+    // compilation or let a newer submission jump ahead of the two waiters.
+    await assert.rejects(run('e'),{status:429,reason:'busy'});
+    assert.equal(stub.frames.length,2);
+    stub.finish(1);
+    await b;
+    assert.equal(stub.frames.length,3);
+    stub.finish(0);
+    await tick();
+    assert.deepEqual(stub.frames.map(({line})=>line.project),['a','b','c','d'].map(sample));
+    stub.finish(2);
+    stub.finish(3);
+    assert.deepEqual(await d,diagnostic);
+    if (!cancelAll) assert.deepEqual(await Promise.all(peers),[diagnostic,diagnostic]);
+    assert.deepEqual(suite.stats(),{started:4,completed:4,lost:0,active:0});
+  });
+}
+
+test('clean stdout EOF retires a busy child and dispatches the oldest waiter without replay',async t=>{
+  const stub=standIn();
+  const suite=studioProcesses(stub.launch);
+  t.after(()=>suite.close());
+  const [a,b,c,d]=['a','b','c','d'].map(key=>suite.compiler.project(sample(key)));
+  const rejected=assert.rejects(a,lost);
+  stub.frames[0].child.stdout.end();
+  await rejected;
+  assert.equal(stub.children.length,3);
+  assert(stub.frames[2].child===stub.children[2]);
+  assert.deepEqual(stub.frames[2].line.project,sample('c'));
+  stub.finish(1);
+  assert.deepEqual(await b,diagnostic);
+  assert.deepEqual(stub.frames.map(({line})=>line.project),['a','b','c','d'].map(sample));
+  stub.finish(2);
+  stub.finish(3);
+  assert.deepEqual(await Promise.all([c,d]),[diagnostic,diagnostic]);
+  assert.deepEqual(suite.stats(),{started:4,completed:3,lost:1,active:0});
+});
+
 test('a broken stream, invalid reply or stale task never delivers a result or retries in process',async t=>{
   const stub=standIn();
   const suite=studioProcesses(stub.launch);
@@ -160,4 +219,33 @@ test('the real child compiles separately, caches by caller and exits cleanly',as
   await suite.close();
   assert.equal((await children[0].exit)[0],0);
   await assert.rejects(suite.compiler.project(project,{scope:'a'}),lost);
+});
+
+test('shutdown drains a full queue and a fresh pair can serve work after a syntax error',async t=>{
+  const exits=[];
+  const start=()=>studioProcesses((...args)=>{
+    const child=spawn(...args);
+    exits.push(once(child,'close'));
+    return child;
+  });
+  const first=start();
+  t.after(()=>first.close());
+  const stopped=['a','b','c','d'].map(key=>assert.rejects(first.compiler.project(sample(key)),lost));
+  assert.equal(exits.length,2);
+  await Promise.all([...stopped,first.close()]);
+  await Promise.all(exits);
+  assert.deepEqual(first.stats(),{started:2,completed:0,lost:2,active:0});
+
+  const next=start();
+  t.after(()=>next.close());
+  const broken=sample();
+  broken.files[0].content='export default () => <b>';
+  const labels=['RetryB','RetryC','RetryD'];
+  const projects=[broken,...labels.map(sample)];
+  const [error,...results]=await Promise.all(projects.map(p=>next.compiler.project(p)));
+  assert.equal(error.issue.kind,'syntax');
+  results.forEach((result,i)=>assert(result.bundle.modules[0].code.includes(labels[i])));
+  assert.deepEqual(next.stats(),{started:4,completed:4,lost:0,active:0});
+  await next.close();
+  assert.deepEqual((await Promise.all(exits.slice(2))).map(([code])=>code),[0,0]);
 });
