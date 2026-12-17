@@ -2,7 +2,7 @@ import { FeedbackLink } from '../space/feedback-link'
 import { useSearchMeasure } from '../activity'
 import { arranged, useDiscovery } from '../space/discovery'
 import { SwanSelect } from '@/site/controls/choice'
-import { useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
+import { useElementScrollRestoration, useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { GlassButton, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
 import { buildGrid, groups, pageSize, unavailableSources, type Filter, type Result } from './grid'
@@ -16,6 +16,7 @@ import { CatalogPager, FacetTabs, useCompactFilters } from './catalog-controls'
 import { siteWords } from './site-words'
 import { GlassCredit } from './glass-credit'
 import { labels, type Section } from './labels'
+import { resumeScroll } from './return-scroll'
 import { categories, type Category } from './classify'
 import { useSnapshot } from './snapshot'
 import { words as communityWords } from '../space/words'
@@ -55,6 +56,10 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const compact = useCompactFilters()
   const sourceLabel = siteWords(locale).sources
   const hydrated = useHydrated()
+  // The entry's own offset, kept by the router. Reading it is also how we know
+  // this render is a return to a list the reader had already scrolled.
+  const savedScroll = useElementScrollRestoration({ getElement: () => window })
+  const scrollKey = useLocation({ select: l => l.state?.__TSR_key || l.href })
   const groupName = (key:Filter) => key === '21st' ? '21st' : key==='creator'?communityText.creator:t[key]
   const locatedSearch = useLocation({ select: l => l.search }) as Record<string, unknown>
   // Static pages are rendered without query parameters. Keep the hydration
@@ -221,6 +226,53 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const partialFacts=advancedActive&&declared.failed&&unknownSnapshots
   const pendingFacts=factsLoading&&!advancedOpen
   const loading=!!((isLibrary && (!hydrated||remote.loading||staleSource)) || (pending&&!cards.length))
+  // Freeze the requested position. A scroll event from a short placeholder
+  // can otherwise replace it in the router's history cache before data arrives.
+  const returning = useRef<{ target: { scrollX: number; scrollY: number }; clamped?: number } | null>(null)
+  useEffect(() => {
+    if (!hydrated || !savedScroll || !(savedScroll.scrollY > 0)) return
+    returning.current = { target: { ...savedScroll } }
+    return () => { returning.current = null }
+  }, [scrollKey, hydrated])
+  useEffect(() => {
+    const pending = returning.current
+    if (!pending) return
+    const root = document.documentElement
+    const intent = new AbortController()
+    const stop = () => {
+      returning.current = null
+      intent.abort()
+    }
+    for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+      window.addEventListener(event, stop, { passive: true, capture: true, signal: intent.signal })
+    }
+    const restore = () => {
+      if (returning.current !== pending) return
+      const top = window.scrollY, height = root.scrollHeight, viewport = window.innerHeight
+      const bottom = Math.max(0, height - viewport)
+      if (loading) {
+        if (pending.target.scrollY > bottom && Math.abs(top - bottom) <= 1) pending.clamped = top
+        return
+      }
+      const next = resumeScroll(pending.target, { top, height, viewport, clamped: pending.clamped })
+      if (next === 'later') return
+      stop()
+      if (next) window.scrollTo({ top: next.top, left: next.left, behavior: 'instant' })
+    }
+    restore()
+    if (intent.signal.aborted) return
+    const observer = new ResizeObserver(restore)
+    observer.observe(document.body)
+    const frame = requestAnimationFrame(restore)
+    const timeout = loading ? undefined : window.setTimeout(stop, 1500)
+    const cleanup = () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      clearTimeout(timeout)
+    }
+    intent.signal.addEventListener('abort', cleanup, { once: true })
+    return () => intent.abort()
+  }, [scrollKey, hydrated, loading, cards.length])
   const partial=!!((loading&&!remote.previous)||pending||failed||partialFacts)
   const filteredView = isLibrary ? !!category||group!=='all'||preview||advancedActive : platform!=='allScenes'
   const relaxComplete = isLibrary && hydrated && wantsLocal && !!deferred && deferred === q.trim() &&
