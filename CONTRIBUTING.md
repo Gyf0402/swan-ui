@@ -49,7 +49,7 @@ node tools/community.mjs check
 
 ## 开发与提交
 
-1. [Fork 仓库](https://github.com/ithtelab/swan-ui/fork)，克隆自己的 Fork。按[本地开发说明](docs/develop.md)安装锁定依赖并启动模拟站点。前端在 `liquid-glass` 用 pnpm，后端在 `prototype` 用 npm。
+1. [Fork 仓库](https://github.com/ithtelab/swan-ui/fork)，克隆自己的 Fork。按[本地开发说明](docs/develop.md)安装锁定依赖并启动模拟站点。前端在 `liquid-glass` 用 pnpm，现站服务在 `prototype` 用 npm。新后端单独按[启动指南](backend/README.md)安装。
 2. 从最新的 `main` 创建分支。一个 PR 解决一个用户问题，避免夹带格式化、依赖更新或无关页面。
 3. 公共页面支持中、英、日、韩、土耳其语。改已有译文可只改正确的语言文件，新增界面文案须补齐五种语言。运营后台使用中文。沿用站内主题、控件、焦点和滚动条。不要直接覆盖上游玻璃引擎，参见[上游更新](deploy/上游更新.md)。
 4. 交互改动用 320、390、768、1440 像素宽度复核。检查浅色、暗色、键盘、触屏、减少动态效果、加载失败和空结果。用合成数据附上前后截图。纯文字修改可只附路径和改前改后对照。
@@ -58,6 +58,10 @@ node tools/community.mjs check
 **每个 PR 都必须在[描述](.github/pull_request_template.md)中关联本仓库仍开放且指派给 PR 作者的 Issue。** 用 `Closes #123` 在合并时关闭任务，或用 `Refs #123` 保持开放。请换成实际编号。协作检查最多核对前 12 个不同的关联编号。
 
 每个新增组件都要关联对应的开放提案，提案中的 `slug` 应与组件目录名一致。一次新增多个组件时，建议分开提 PR，或逐一关联提案。
+
+### 复查后端与全站迁移
+
+先查[当前服务方和回退条件](docs/backend/migration-map.md)，按[审查指南](docs/backend/review.md)留下可复现的证据。改动 `backend/` 时从根目录运行 `node backend/tools/check.mjs`。只允许提交[受审的结构迁移和命名查询](docs/backend/sql-review.md)。生产配置、数据库、私稿与运行日志请留在仓库之外。
 
 ### 在仓库根目录检查改动
 

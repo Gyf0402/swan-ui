@@ -2,28 +2,36 @@
 
 # SQL 入库与审查
 
-**公开仓库拒绝所有 `.sql` 文件。** 即使目录、编号和内容符合下方的私有规范，[入库检查](../../tools/repo-check.mjs)也会在读取文件内容前拒绝。扩展名不区分大小写，`.SQL`、`.sql.gz` 等同样被拦截。公开测试使用内存中的合成样例。
+**默认拒绝 SQL 文件。** [仓库检查](../../tools/repo-check.mjs)只接受下表两类后端源码。按仓库根目录填写路径，模块名、描述和主题用小写 `snake_case`。其他目录、嵌套子目录、大小写变体和 `.sql.gz` 等复合后缀都会在读取正文前被拒绝。
 
-## 私有 Go 核心的审查范围
-
-仅在私有仓库中，以下两类 UTF-8 文本可以提交审查。路径从仓库根目录算起，用 `/` 分隔，目录层级固定。模块名、描述和主题使用小写 `snake_case`。
-
-| 用途 | 私有仓库相对路径 | 格式要求 |
+| 用途 | 仓库相对路径 | 审查要求 |
 | --- | --- | --- |
-| Goose 迁移 | `apps/api/migrations/<编号>_<描述>.sql` | 六位编号从 `000001` 到 `999999`，不可重复。单独成行的 `-- +goose Up` 和 `-- +goose Down` 各出现一次，按此顺序排列，两段都要有语句。 |
-| sqlc 查询 | `apps/api/internal/<模块>/queries/<主题>.sql` | 每条查询以命名注释开头，例如 `-- name: ListSamples :many`。名称使用 `PascalCase`，命令限 `:one`、`:many`、`:exec` 或 `:execrows`。 |
+| Goose 结构迁移 | `backend/apps/api/migrations/<编号>_<描述>.sql` | 六位编号从 `000001` 到 `999999`，递增且不重复。先写 `-- +goose Up`，再写 `-- +goose Down`，各自单独成行且仅出现一次。两段都需包含以分号结束的结构变更。 |
+| sqlc 命名查询 | `backend/apps/api/internal/<模块>/queries/<主题>.sql` | 每条语句使用独立的命名注释。名称在模块内唯一，采用 `PascalCase`。命令限 `:one`、`:many`、`:exec` 或 `:execrows`。每条查询都要有实际参数，并以分号结束。 |
 
-两边都禁止提交数据库、导出物、备份、凭证、私有目录和真实运营数据。路径和格式只能辅助审查。维护者还需逐项复核数据读写或删除的范围、新增权限及回退方案，并在隔离环境中用合成数据验证回退。
+查询以 `SELECT`、`INSERT INTO`、`UPDATE` 或 `DELETE FROM` 开头。参数从 `$1` 开始连续编号，可重复使用。注释、字符串和带引号的标识符里的占位符不计入参数。写入语句中的字符串和数字须通过参数传入，禁止批量插入多行。下面的例子只使用合成表名。
 
-## 在公开仓库复查
-
-在仓库根目录用 Node.js 24 运行以下命令。第一条运行[内存测试](../../tools/repo-check.test.mjs)，第二条检查 Git 索引，新增文件需要先暂存。
-
-```sh
-node --test tools/repo-check.test.mjs
-node tools/repo-check.mjs
+```sql
+-- name: FindSample :one
+SELECT id FROM samples WHERE id = $1;
 ```
 
-路径或 Git 模式被拒绝时，检查只报告 `Index entry N` 和原因。可在本地用 `git ls-files --stage` 查看第 N 条记录，从 1 开始计数。切勿把私有路径或内容贴到公开日志中。符号链接、子模块、被忽略的文件和超过 10 MiB 的文件仍会被拒绝。
+迁移只描述结构变化。禁止导入或导出数据、填充业务记录、创建运营账号和执行临时脚本。触发器函数的美元引号函数体应放在配对的 `-- +goose StatementBegin` 与 `-- +goose StatementEnd` 中。检查会单独查找函数体中的写入和动态 SQL。
 
-[部署打包脚本](../../deploy/pack.py)和[构建白名单](../../.dockerignore)保持原有范围，未纳入 `apps/api/` 或 Go 部署物。交付范围变更需另行评审。
+## 提交前复查
+
+1. 只暂存已逐项审阅的源码。在仓库根目录用 Node.js 24 运行以下两条命令。第一条运行[后端](../../tools/backend-intake.test.mjs)和[仓库](../../tools/repo-check.test.mjs)的合成回归，第二条检查 Git 索引中的对象。未暂存的修改不会改变检查结果。
+
+   ```sh
+   node --test tools/backend-intake.test.mjs tools/repo-check.test.mjs
+   node tools/repo-check.mjs
+   ```
+
+2. 若出现 `Index entry N`，在本地用 `git ls-files --stage` 从 1 开始数到第 N 条记录。后端报错只包含序号和原因。不要向公开日志粘贴文件路径、连接串、索引清单或正文。
+3. 用 `git diff --cached` 逐项复核读写范围、权限变化、函数逻辑和回退方案。在隔离环境中用合成数据验证迁移、查询和回退。[后端检查](../../tools/backend-intake.mjs)只做静态筛查，不执行 SQL，也无法证明数据来源或业务权限正确。
+
+## 后端文件边界
+
+`backend/` 只接收受审的说明文件、Go 源码与模块清单、上表两类 SQL、编译器和合成演练脚本及其锁定的 Node 依赖清单，以及指定的检查脚本。单个文件须为不超过 1 MiB 的 UTF-8 文本。符号链接、子模块、被忽略的文件、二进制文件和 Git LFS 指针均被拒绝。
+
+严禁提交真实业务数据、数据库、导出物、备份、生产配置、凭证、私钥、依赖目录和构建产物。源码获准入库不改变[发布包](../../deploy/pack.py)或[镜像构建范围](../../.dockerignore)，后端部署需另行评审。

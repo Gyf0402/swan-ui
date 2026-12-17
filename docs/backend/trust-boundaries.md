@@ -4,9 +4,11 @@
 
 作品上线后，作者把新版存为草稿，并取消了新版的 AI 授权。此时作者能预览新稿，访客只能看到已审核的旧版，AI 能否读取仍取决于旧版的许可。新版通过审核后，AI 再次请求时就应拿不到源码，即使上次请求命中了缓存。这个过程可用[工作台测试](../../prototype/tests/studio.test.mjs#L399)复查。
 
-**当前基线**　[公开仓库](https://github.com/ithtelab/swan-ui/tree/1bbbf1588fba2b8d3af9e69f41941f0887d701a2)保留 [Node 演示](../../prototype/server.mjs)、[接口契约](../pilot/53.md)和可独立运行的合成演练。Node 与 SQLite 独占演示业务写入。[权限对照](../pilot/58.md)只替换两项读取，[预览编译](../pilot/54.md)默认在进程内运行，可选工作线程。现有浏览器沙盒与工作线程不能证明独立部署已完成。
+**当前基线**　[Node 演示](../../prototype/server.mjs)与 SQLite 仍负责全部演示业务写入。[权限对照](../pilot/58.md)只替换两项读取，[预览编译](../pilot/54.md)默认在进程内运行，可选工作线程。[整站许可](../../LICENSE)适用于公开的 [Go 服务与 Node 编译器源码](../../backend/README.md)。默认的 `swan-api` 只提供健康检查，`swan-pilot` 用于本地合成演练。
 
-**迁移目标**　新的 Go 生产核心服务在独立私有仓库开发，目标主库为 PostgreSQL。下图和控制项用于[迁移评审](https://github.com/ithtelab/swan-ui/issues/170)。外部 PR 按不可信输入处理。公开演练只使用合成数据与隔离环境，不接生产、不镜像私人请求、不发送真实邮件或发起真实交易。
+**生产隔离**　下图是[迁移评审](https://github.com/ithtelab/swan-ui/issues/170)的目标架构，目标主库为 PostgreSQL。源码公开和本地测试通过都不能证明已完成生产隔离或切流。外部 PR 按不可信输入处理。测试只用隔离环境与合成数据，禁用生产连接、真实凭证、私有请求镜像、邮件发送和真实交易。
+
+从[迁移清单](migration-map.md)选一个接口，按[审查流程](review.md)复查下表中的相关行。进度见[迁移总任务 #167](https://github.com/ithtelab/swan-ui/issues/167)和[源码公开与审查 #190](https://github.com/ithtelab/swan-ui/issues/190)。
 
 ## 一次请求经过哪些边界
 
@@ -33,7 +35,7 @@ flowchart LR
 
 ## 每个迁移 PR 要证明什么
 
-按改动选取相关行。前三个行为列是验收要求。最后一列链接现有演示测试或独立演练，**缺口**标明这些证据尚未覆盖的目标场景。
+按改动选取相关行。前三个行为列是验收要求。最后一列链接现有测试或独立演练，**缺口**标明这些证据尚未覆盖的目标场景。
 
 | 控制项与责任模块 | 允许 | 拒绝 | 失败处理 | 现有证据与缺口 |
 | --- | --- | --- | --- | --- |
@@ -44,7 +46,7 @@ flowchart LR
 | **付费源码**<br>权益与交付 | 公开摘要。作者或有对应权益者按许可访问 | 仅凭后台角色、分享或 AI 请求取得源码 | 权益不明时隐藏源码，拒绝预览和下载。全退后重算其他权益 | [演示商品](../../prototype/tests/platform.test.mjs#L276) · [版本模型](../../prototype/tests/entitlement-pilot.test.mjs#L155)<br>**缺口**　成交版留存规则与实际下载 |
 | **AI 读取**<br>目录与 MCP | 获准来源内允许 AI 的免费公开版 | 私稿、付费版、未获准的来源或文件 | 搜索移除条目，详情和工具结果均不含受限字段 | [HTTP 来源](../../prototype/tests/ai-api.test.mjs#L77) · [MCP 工具](../../prototype/tests/ai-mcp.test.mjs)<br>**缺口**　同一次撤权后的跨端对照 |
 | **下架后的缓存**<br>发布与目录 | 按授权范围和发布版本复用结果 | 用旧缓存继续展示下架作品 | 预热后下架，列表、分享板和推荐移除条目，详情返回 404。版本不明时停止交付 | [预热场景](../../tools/pilot/access/scenarios.mjs#L95) · [HTTP 对照](../../prototype/tests/access-migration.test.mjs)<br>**缺口**　多实例缓存失效 |
-| **编译产物**<br>任务调度与编译 | 按作者隔离私稿，按版本隔离公开产物 | 跨账号复用私稿产物、撤权后交付或采纳迟到结果 | 队满返回 429，工作台超时返回 503。丢弃失败结果，限制重试次数 | [调度](../../prototype/tests/compile-service.test.mjs) · [交付复查](../../prototype/tests/compile-studio.test.mjs#L68)<br>**缺口**　持久队列重放与撤权 |
+| **编译产物**<br>任务调度与编译 | 按作者隔离私稿，按版本隔离公开产物 | 跨账号复用私稿产物、撤权后交付或采纳迟到结果 | 队满返回 429，工作台超时返回 503。丢弃失败结果，限制重试次数 | [调度](../../prototype/tests/compile-service.test.mjs) · [交付复查](../../prototype/tests/compile-studio.test.mjs#L68) · [Go 演练](../../backend/apps/api/internal/pilot/pilot_test.go) · [编译器协议](../../backend/services/compiler/compiler.test.mjs)<br>**缺口**　持久队列重放与撤权 |
 | **独立预览**<br>预览运行时 | 沙盒只执行获准产物，限制资源用量 | 主站凭证、任意外联、在主站执行投稿 | 超限即终止，显示通用错误，保持隔离 | [预览策略](../../prototype/tests/preview-security.test.mjs) · [失败页面](../../prototype/tests/compile-studio.test.mjs#L87)<br>**缺口**　独立来源与进程限额 |
 | **模拟结算**<br>演示账本 | 合成事件按业务编号去重，逐单核对退款与余额 | 重复入账、超额结算、真实收付或导入正式账本 | 事件缺失或冲突时拒绝整批，修复后重放对账 | [演示交易](../../prototype/tests/demo-commerce.test.mjs) · [内存重放](../../prototype/tests/entitlement-pilot.test.mjs#L30)<br>**缺口**　持久账本的并发逐单对账 |
 | **备份恢复**<br>备份与迁移 | 停写后成对签名备份，恢复到新目录并重新登录 | 混批、签名无效、旧会话或覆盖原库 | 摘要、关联或增量不符时维持停写，保全两侧副本 | [恢复测试](../../prototype/tests/platform.test.mjs#L554) · [单笔回放](../../tools/pilot/postgres/drill.mjs)<br>**缺口**　跨表增删改回放与恢复耗时 |
