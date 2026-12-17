@@ -86,7 +86,7 @@ async function manual(port, input, closed, stop, site) {
 }
 
 export async function checkService(options) {
-  const suite = options.site && await (await import('./site.mjs')).startSite(options.publisher);
+  const suite = options.site && await (await import('./site.mjs')).startSite(options.publisher, !options.interactive);
   try {
     await runService(options, suite);
   } finally {

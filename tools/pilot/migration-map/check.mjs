@@ -134,11 +134,16 @@ export function checkSite(routes, tasks, source = read) {
   equalSet(plan.map(([name]) => name), ['disabled','offline','node'], 'Site task categories changed')
   const rows = plan.flatMap(([mode, names]) => names.map(name => [name, mode]))
   equalSet(rows.map(([name]) => name), tasks.map(row => row.name), 'Missing, repeated or stale site task')
+  // The automated exercise adds a local generator with its own expiry timer.
+  // Keep the interactive rehearsal's task inventory unchanged.
+  const regular = Object.fromEntries(rows)
+  assert.equal(regular['mock job expiry'], 'disabled')
   return {
     methods: routes.flatMap(({ path, methods }) => methods.map(method => ({
       path, method, handler: method === 'GET' && direct.includes(path) ? 'go' : 'node',
     }))),
-    tasks: Object.fromEntries(rows),
+    tasks: regular,
+    checkTasks: { ...regular, 'mock job expiry': 'node' },
   }
 }
 

@@ -22,12 +22,21 @@ async function stop(server) {
   }
 }
 
-export async function startSite(writer) {
+export async function startSite(writer, actionChecks = false) {
   let project;
   const catalog = JSON.stringify(manifest());
   const key = randomBytes(32).toString('hex');
   const studio = studioProcesses();
-  const siteBridge = { compiler:studio.compiler, attach(read) { project = read; } };
+  const siteBridge = {
+    compiler:studio.compiler, attach(read) { project = read; },
+    // Keep manual sync offline too. No imported data, network, or user URLs.
+    async directory(id) {
+      if (!actionChecks || id !== 'shadcn') throw new Error('No synthetic directory');
+      return [{source:'https://ui.shadcn.com/docs/components/radix/swan-check-local',
+        title:'Swan Check Local',category:'buttons',note:''}];
+    },
+    mockGeneration: actionChecks,
+  };
   let demo;
   try { demo = await startDemo({ siteBridge }); }
   catch (error) { await studio.close(); throw error; }
@@ -72,6 +81,11 @@ export async function startSite(writer) {
           const { verifyStudio } = await import('../../../tools/pilot/site/studio.mjs');
           await verifyStudio({site,stats:studio.stats});
           console.log('Studio passed. Child compilation, cache scope, diagnostics, edits and sign-out verified.');
+          const { verifyActions } = await import('../../../tools/pilot/site/actions.mjs');
+          const actions = await verifyActions({ site, owns: candidate => actionChecks && demo.listening &&
+            feed.listening && candidate === base(siteBridge.port) && demo.address().port === config.node });
+          console.log('Actions passed. %d refusals, %d distinct successes across %d routes. Synthetic accounts only.',
+            actions.denied, actions.succeeded, actions.routes);
         }
       },
     };
