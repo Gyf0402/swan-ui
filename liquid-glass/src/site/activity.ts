@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { siteWrite } from './write-policy.ts'
 import { actions, type Area, type EventName } from './event-types'
 
 const optOutKey='swan:no-usage'
@@ -37,7 +38,7 @@ export function measure(event:EventName){
   if(document.documentElement.dataset.swanMetrics!=='on'||blocked()||window.self!==window.top)return
   const section=location.pathname.replace(/^\/(?:en|ko|ja|tr)(?=\/|$)/,'').split('/')[1]||'home'
   if(!Object.hasOwn(actions,section)||!(actions[section as Area] as readonly string[]).includes(event))return
-  void fetch('/api/engagement',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
+  void fetch('/api/engagement',{...siteWrite,method:'POST',credentials:'omit',keepalive:true,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({area:section,event})}).catch(()=>{})
   return true
 }

@@ -5,7 +5,6 @@ import { words } from './words'
 import { copyFor } from './lex'
 import { Dialog } from './preview'
 import { Action, DialogActions, PortalInput, Row, fields, useTask } from './portal'
-import './recovery.css'
 
 const messages = {
   methods:'选择验证方式，设置新密码。|Choose a recovery method to set a new password.|인증 방법을 선택해 새 비밀번호를 설정하세요.|認証方法を選んで新しいパスワードを設定します。|Yeni parola için doğrulama yöntemini seçin.',

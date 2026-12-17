@@ -1,5 +1,6 @@
 'use client'
 
+import { siteWrite } from './write-policy.ts'
 import { Cancel01Icon, ViewIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -163,8 +164,7 @@ export function SignIn({ locale, onClose, onSuccess }: { locale: Locale; onClose
     try {
       const response = await fetch(register ? '/api/register' : '/api/login', {
         method: 'POST',
-        mode: 'same-origin',
-        redirect: 'error',
+        ...siteWrite,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(preview?{preview:'creator'}:{ name, password, ...(register && { consent: termsVersion }),
           ...(register && inviteOnly && {invitation:invitation.current?.value}) }),
