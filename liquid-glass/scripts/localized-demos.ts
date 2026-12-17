@@ -16,6 +16,16 @@ export function localizedDemos(): Plugin {
   return {
     name: 'localized-demo-labels', enforce: 'pre',
     load(id) {
+      // A card needs just one demo. Group its translations into a single
+      // lazy module without importing the docs registry or its raw sources.
+      const card = /\/docs\/demos\/([\w-]+\.tsx)\?card-preview$/.exec(id)
+      if (card) {
+        const file = './' + card[1]
+        return [
+          `export { default as en, default as tr } from '${file}'`,
+          ...Object.keys(index).map(key => `export { default as ${key} } from '${file}?demo=${key}'`),
+        ].join('\n')
+      }
       const match = /\/docs\/demos\/[^?]+\.tsx\?demo=(zh|ko|ja)$/.exec(id)
       if (!match) return
       const locale = match[1] as Language

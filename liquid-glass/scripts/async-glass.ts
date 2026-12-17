@@ -93,6 +93,11 @@ export function asyncEngine(source: string): string | null {
   // button forces another synchronous GPU readback of the previous frame.
   return (original.slice(0, from) + start + original.slice(first, sampler) +
     original.slice(samplerEnd, frost) + original.slice(frostEnd))
+    // A transient catalog frame must not compile the glass shaders in
+    // software on every hover. Request the upstream CSS fallback on such
+    // devices. Neither the document nor a manual device preview opts in.
+    .replace("glCanvas.getContext('webgl2', { alpha: true",
+      "glCanvas.getContext('webgl2', { failIfMajorPerformanceCaveat: !!window.frameElement?.hasAttribute('data-swan-card'), alpha: true")
     // Avoid DOM lookups for distant lenses. A portal or dialog is an
     // independent surface, including when its controls overlap another layer.
     .replace('if (b === a || a.host.contains(b.host) || b.host.contains(a.host)) continue', 'if (b === a) continue')

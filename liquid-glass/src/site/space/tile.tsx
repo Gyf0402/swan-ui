@@ -30,7 +30,7 @@ export function TileArt({item,locale}:{item:Resource;locale:Locale}) {
     data-category={item.snapshot?.category||item.site?.type}>
     <Near>
       {project&&<ProjectPreview id={project.id} locale={locale}/>}
-      {entry?.kind==='glass'&&<PreviewDemo name={entry.doc.hero!} locale={locale}/>} 
+      {entry?.kind==='glass'&&<PreviewDemo name={entry.doc.hero!} locale={locale} title={entry.title[locale]} />}
       {entry?.kind==='community'&&<CommunityPreview slug={entry.slug} locale={locale} compact/>}
       {entry?.kind==='scene'&&<ScenePreview slug={entry.slug} locale={locale}/>}
       {item.snapshot&&<SnapshotPreview tile item={item.snapshot} locale={locale}/>}

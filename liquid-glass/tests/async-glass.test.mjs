@@ -52,7 +52,7 @@ test('缩放修正仅用于列表静态回退，交互触发器继续按原始�
 })
 
 // Observe the scheduling contract without needing a graphics driver on CI.
-function renderer({parallel=true,success=true,webgl=true}={}) {
+function renderer({parallel=true,success=true,webgl=true,card=false,software=false}={}) {
   const frames=[],timers=[],checks=[],samplers=[]
   const state={done:false,stopped:false,readable:0,validated:0,freed:0}
   const ignore=()=>{}
@@ -80,13 +80,14 @@ function renderer({parallel=true,success=true,webgl=true}={}) {
   const runtime={
     window:{
       setTimeout:fn=>timers.push(fn),addEventListener:ignore,
+      frameElement:{hasAttribute:key=>card && key==='data-swan-card'},
       matchMedia:()=>({matches:false,addEventListener:ignore}),
     },
     document:{
       documentElement:{addEventListener:ignore},
       createElement:()=>({
         getContext(kind,opts) {
-          if(kind==='webgl2')return webgl?gl:null
+          if(kind==='webgl2')return webgl && !(software && opts.failIfMajorPerformanceCaveat) ? gl : null
           if(opts?.willReadFrequently)state.readable++
           return {}
         },
@@ -102,6 +103,12 @@ function renderer({parallel=true,success=true,webgl=true}={}) {
   runInNewContext(js+'\nglobalThis.getEngine=getGlassEngine',runtime)
   return {engine:runtime.getEngine(),get:runtime.getEngine,checks,samplers,frames,timers,state}
 }
+
+test('临时卡片在软件渲染时使用上游样式回退，硬件和详情页不受影响',()=>{
+  assert.equal(renderer({software:true,card:true}).engine,null)
+  assert.ok(renderer({software:true}).engine)
+  assert.ok(renderer({card:true}).engine)
+})
 
 test('编译期间为按钮与滑块保留交互驱动，不同步等待 GPU，完成后绑定原有采样器',()=>{
   const {engine,get,frames,timers,checks,samplers,state}=renderer()

@@ -52,14 +52,17 @@ export const EntryCards = memo(function EntryCards({ entries, locale, from }: { 
         <article className="sw-card" key={id} data-id={id}>
           <div className="sw-cover" data-kind={kind}>
             <Near>
-              {kind==='glass'&&<PreviewDemo name={entry.doc.hero!} locale={locale}/>} 
+              {kind==='glass'&&<PreviewDemo name={entry.doc.hero!} locale={locale} title={title[locale]} />}
               {kind === 'community' && <CommunityPreview slug={slug} locale={locale} compact />}
               {kind === 'scene' && <ScenePreview slug={slug} locale={locale} />}
             </Near>
           </div>
           <div className="sw-caption">
             <div>
-              <h3><Link to={kind === 'scene' ? '/{-$locale}/inspiration/$slug' : '/{-$locale}/components/$slug'}
+              {/* The card already loads its example on intent. Avoid also
+                  preloading every docs demo and its source on the same hover. */}
+              <h3><Link preload={kind === 'glass' ? false : undefined}
+                to={kind === 'scene' ? '/{-$locale}/inspiration/$slug' : '/{-$locale}/components/$slug'}
                 state={{ fromGallery: from }} params={{ locale: localeParam(locale), slug }}>{title[locale]}</Link></h3>
               <span>{source}{reference && <> · <a className="sw-reference" href={reference} target="_blank" rel="noreferrer">
                 {kind === 'scene' ? t.ref : '21st.dev'} ↗

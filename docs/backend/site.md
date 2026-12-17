@@ -56,10 +56,13 @@ python -B -X utf8 -u tools/pilot/site/verify-browser.py
 python -B -X utf8 -u tools/pilot/site/verify-studio.py
 python -B -X utf8 -u tools/pilot/site/verify-commerce.py
 python -B -X utf8 -u tools/pilot/site/verify-wallet.py
+python -B -X utf8 -u tools/pilot/site/verify-hover.py --browser chromium
 python -B -X utf8 -u tools/pilot/site/verify-session.py --browser chromium
 ```
 
-**浏览器兼容性**　用 Playwright 安装所需浏览器后，可将最后一行的 `chromium` 换为 `firefox` 或 `webkit`。每次会启动一次性演练站，用不同窗口检查注册、登录、收藏、工作台、后台配置、横屏菜单和退出。不会访问已有站点或保存请求内容。WebKit 测试仅代表该浏览器引擎。
+**玻璃卡片**　`verify-hover.py` 检查首次悬停、快速划过、弹层边界、键盘焦点、搜索内容和减少动态效果。详情页的手机预览仍需手动操作。站内只对明确列出的内置示例自动演示，用户作品和外部收录继续走各自的隔离预览。
+
+**浏览器兼容性**　用 Playwright 安装所需浏览器后，可将最后两行的 `chromium` 换为 `firefox` 或 `webkit`。每次会启动一次性演练站，用不同窗口检查注册、登录、收藏、工作台、后台配置、横屏菜单和退出。不会访问已有站点或保存请求内容。WebKit 测试仅代表该浏览器引擎。
 
 页面继续使用 `Referrer-Policy: no-referrer`。对本站的写请求限定同源、禁止重定向，显式设置来源为本站根路径。这样浏览器能发送正确的 Origin，Referer 至多包含本站根地址，不能携带具体页面、查询词或片段。页面和预览的隐私设置、匿名统计的无凭据模式和服务端来源核对保持不变。可查 [Fetch 关于写请求来源的处理](https://fetch.spec.whatwg.org/#append-a-request-origin-header)。
 

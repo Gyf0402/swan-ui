@@ -100,7 +100,24 @@
 }
 .sw-poster { position: absolute; inset: 0; pointer-events: none; user-select: none }
 .sw-card-preview { position: absolute; inset: 0 }
-.sw-card-preview .sw-preview-live { background: var(--stage) }
+.sw-poster-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 560 }
+.sw-playing { position: absolute; inset: 0; opacity: 0; pointer-events: none }
+.sw-playing[data-phase=ready] { opacity: 1 }
+/* Allow the full popup to fit, including its shadow. Only the two
+   downward-opening examples need their trigger above the midline. */
+.sw-card:is([data-id=menu], [data-id=select]) .sw-playing { --sw-frame: 608px }
+.sw-card:is([data-id=toast], [data-id=dialog]) .sw-playing { --sw-frame: 528px }
+.sw-card:is([data-id=dropdown-menu], [data-id=popover]) .sw-playing { --sw-frame: 488px }
+#swan-device-root[data-card]:is([data-demo=glass-menu-basic], [data-demo=glass-select-basic])
+  > .sw-sample > :first-child { transform: translateY(-29%) }
+.sw-card-preview .sw-playing > iframe.sw-preview-live {
+  display: block; border: 0; padding: 0; background: var(--stage);
+}
+#swan-device-root[data-card] > .sw-sample {
+  inset: auto; width: 100%; height: 100dvh; position: relative; transform: none; background: var(--stage);
+}
+#swan-device-root[data-card][data-demo=glass-slide-to-confirm-mirror] > .sw-sample { padding-inline: 54px }
+html:has(#swan-device-root[data-card]), body:has(#swan-device-root[data-card]) { min-height: 0; overflow: hidden }
 .sw-cover[data-kind=glass] { background: color-mix(in srgb, var(--stage), var(--foreground) 2%) }
 .sw-sample {
   position: absolute;
@@ -285,16 +302,15 @@ html:has(#swan-device-root), #swan-device-root { background: var(--stage); color
 .sw-step { display: flex; align-items: flex-start; gap: 12px; overflow-wrap: anywhere }
 .sw-step > span { font-size: 12px; font-weight: 540; display: grid; place-items: center; flex: none; border: 1px solid var(--border-strong); border-radius: 50%; width: 23px; height: 23px }
 .sw-steps [aria-checked=true] .sw-step > span { background: var(--foreground); color: var(--background) }
-@media (hover:hover) {
-  .sw-card { transition: transform 280ms cubic-bezier(.22,1,.36,1); }
-  .sw-card:hover { z-index: 2; }
-  .sw-card:hover .sw-cover {
-    transform: translateY(-4px) scale(1.012);
-    box-shadow: 0 18px 42px -24px color-mix(in srgb, var(--foreground) 35%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .sw-card:has(.sw-card-preview) .sw-cover {
+    transition: transform 240ms cubic-bezier(.22,1,.36,1), box-shadow 240ms ease;
   }
-  .sw-cover { transition: transform 320ms cubic-bezier(.22,1,.36,1), box-shadow 320ms ease; }
-  .sw-card:hover .sw-card-preview > img { opacity: .96; }
+  .sw-card:has(.sw-card-preview):is(:hover, :has(:focus-visible)) .sw-cover {
+    transform: translateY(-3px);
+    box-shadow: 0 15px 35px -23px color-mix(in srgb, var(--foreground) 28%, transparent);
+  }
+  .sw-playing { transition: opacity 140ms ease }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .sw-poster { transition: scale 260ms ease }

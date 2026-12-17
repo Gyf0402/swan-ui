@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { Locale } from '../i18n'
 import { useTheme } from '../theme'
-import { glassPoster } from './glass-posters'
-import { PreviewPlayback } from './preview-playback'
-import { startPreviewAutoplay } from './preview-autoplay'
+import { glassPoster, renderPosterSource } from './glass-posters'
+import { bindCard, cardDemo } from './preview-playback'
+import { ExampleFrame, type FramePhase } from './device-preview'
 
 type Props = { name: string; locale: Locale }
 
@@ -19,68 +19,40 @@ const Surface = lazy(async () => {
   }
 })
 
-export function PreviewDemo(props: Props) {
+// The first frame stays visible while a *single* local demo boots. Keep
+// this boundary mounted only for the duration of the viewer's intent.
+function CardFrame({ name, locale, title }: Props & { title: string }) {
+  const [phase, report] = useState<FramePhase>('loading')
+  return phase !== 'error' && <div className="sw-playing" data-phase={phase}>
+    <ExampleFrame card demo={name} kind="glass" {...{ locale, title, report }} />
+  </div>
+}
+
+export function PreviewDemo({ name, locale, title }: Props & { title: string }) {
   const [theme] = useTheme()
   const [failed, setFailed] = useState<string>()
   const [live, setLive] = useState(false)
   const host = useRef<HTMLDivElement>(null)
-  const sample = useRef<HTMLDivElement>(null)
-  const poster = glassPoster(props.name, props.locale, theme === 'dark')
-  const hasPoster = !!poster && failed !== poster
-  const active = hasPoster ? live : true
+  const poster = glassPoster(name, locale, theme === 'dark')
+  const offline = renderPosterSource()
+  const eligible = !offline && cardDemo(name)
 
   useEffect(() => {
-    if (!hasPoster || !host.current) return
-    const card = host.current.closest('article')
-    if (!card) return
-    let timer = 0
-    const leave = (event?: Event) => {
-      window.clearTimeout(timer)
-      const next = (event as FocusEvent | undefined)?.relatedTarget
-      if (next instanceof Node && card.contains(next)) return
-      setLive(false)
-    }
-    const enter = (event: Event) => {
-      if ((event as PointerEvent).pointerType === 'touch') return
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => setLive(true), 320)
-    }
-    card.addEventListener('pointerenter', enter)
-    card.addEventListener('pointerleave', leave)
-    card.addEventListener('focusin', enter)
-    card.addEventListener('focusout', leave)
-    return () => {
-      card.removeEventListener('pointerenter', enter)
-      card.removeEventListener('pointerleave', leave)
-      card.removeEventListener('focusin', enter)
-      card.removeEventListener('focusout', leave)
-      window.clearTimeout(timer)
-    }
-  }, [hasPoster])
-  useEffect(() => {
-    if (!active || !sample.current || props.name === 'glass-slide-to-confirm-mirror') return
-    return startPreviewAutoplay(props.name, sample.current)
-  }, [active, props.name, props.locale])
+    const card = host.current?.closest<HTMLElement>('article.sw-card')
+    if (!eligible || !card) return
+    return bindCard(card, setLive)
+  }, [eligible, name])
 
-  if (hasPoster) {
-    return (
-      <div ref={host} className="sw-card-preview">
-        <img data-glass-poster="" className="absolute inset-0 size-full object-cover"
-          width={1008} height={630} decoding="async" alt="" draggable={false}
-          src={poster} onError={() => setFailed(poster)} />
-        {live && (
-          <Suspense fallback={null}>
-            <PreviewPlayback.Provider value>
-              <div ref={sample} className="sw-sample sw-preview-live"><Surface {...props} /></div>
-            </PreviewPlayback.Provider>
-          </Suspense>
-        )}
-      </div>
-    )
-  }
-  return (
-    <PreviewPlayback.Provider value>
-      <div ref={sample} className="sw-sample"><Suspense fallback={null}><Surface {...props} /></Suspense></div>
-    </PreviewPlayback.Provider>
-  )
+  // Poster capture and standalone file builds render the unmodified demo.
+  if (offline) return <div className="sw-sample">
+    <Suspense fallback={null}><Surface {...{ name, locale }} /></Suspense>
+  </div>
+
+  return <div ref={host} className="sw-card-preview">
+    {!poster || failed === poster ? <span className="sw-poster-fallback">{title}</span> :
+      <img data-glass-poster="" className="absolute inset-0 size-full object-cover"
+        width={1008} height={630} decoding="async" alt="" draggable={false}
+        src={poster} onError={() => setFailed(poster)} />}
+    {eligible && live && <CardFrame key={name + locale} {...{ name, locale, title }} />}
+  </div>
 }
