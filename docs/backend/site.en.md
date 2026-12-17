@@ -1,0 +1,54 @@
+[Swan UI](../../README.en.md) / [Backend](../../backend/README.en.md) / [简体中文](site.md) · **English**
+
+# Review the integrated site locally
+
+Run from the repository root. Each session creates a fresh loopback site, test accounts, SQLite files and a disposable PostgreSQL cluster. Use a separate guest window, and never enter personal information. Closing the guest window clears the local browser state.
+
+## Start
+
+Complete the [backend setup](../../backend/README.en.md#first-run) first. Install pnpm 10.8.1. On Windows PowerShell use `npm.cmd` and `pnpm.cmd`. Skip installation if your dependencies already match the lock files. Rebuild after changing the web app.
+
+```sh
+pnpm --dir liquid-glass install --frozen-lockfile --ignore-scripts
+npm --prefix prototype ci --ignore-scripts --no-audit --no-fund
+pnpm --dir liquid-glass build
+node backend/tools/fixture/run.mjs --check-site
+node backend/tools/fixture/run.mjs --site
+```
+
+The fourth command exits after verification. The last command prints `SWAN_SITE_URL`. Open the address after the equals sign. Check your tool versions, web build and [CI results](https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml) if startup fails. Neither site mode accepts an upstream URL or runs with `NODE_ENV=production`.
+
+1. Browse and sort components. Inspect `X-Swan-Handler` on `GET /api/gallery` in the network panel. Expect `go`. Go also serves `GET /api/roadmap` from the checked-in roadmap loaded at startup.
+2. Open `/dashboard` and try the creator demo. Save a component, reload, then unsave it. Changes reach the demo Node service once with a `node` response marker. Signing out invalidates that session.
+3. Open `/admin` in a separate browser context. Sign in as the demo operator. Under 资源管理 unpublish 开关. Check the visitor gallery, AI search and a direct visit to `/components/switch`. Expect a localized 404. Publish again and reload the same address to confirm recovery.
+4. Run the two printed curl commands in a second terminal. `/pilot/catalog` lists the approved synthetic PostgreSQL sample. `/pilot/preview/alpha` uses a separate Node compiler and a final authorization check in Go. Inspect the returned text without executing it.
+5. Press Enter to shut down and remove temporary data. The exercise expires after ten minutes. Restarting creates a fresh address and fresh accounts. Your regular development commands and any running site keep their own routes.
+
+## Coverage
+
+| Exercise | Verified | Separate follow-up |
+| --- | --- | --- |
+| [HTTP](../../tools/pilot/site/routes.mjs) | 82 templates and 119 method pairs. 81 GET/HEAD, 36 anonymous empty request denials, read-only MCP and a synthetic sign-out. Also 82 OPTIONS checks and CLI search and files | Success, authorization, retries and consistency for the 146 individual actions |
+| [Pages](../../tools/pilot/site/pages.mjs) | GET and HEAD on 14 samples across four families. Prerendered pages, machine-readable files, share metadata and file routing | All content, real browsers and CDN behavior |
+| [Dispatch](../../backend/apps/api/internal/sitebridge/bridge_test.go) | Header and cookie isolation, ranges, redirects, concurrent writes and no replay on broken connections | Real traffic, TLS, production identities and external proxies |
+| [Gallery](../../backend/apps/api/internal/sitegallery/handler_test.go) | Public reviewed fields, ordering, conflicting revisions, compression and revocation before delivery | Production imports, load and service objectives |
+| [Background work](../../tools/pilot/migration-map/inventory.mjs) | Seven tasks remain under Node, five are disabled, eight are offline. Missing and duplicated assignments fail validation | Actual deliveries, imports, restores and scheduled jobs |
+
+Run `node tools/pilot/migration-map/check.mjs --path /api/gallery` for the default handler and each method's rehearsal owner. The JSON report includes `site.tasks`. Refer to the [migration map](migration-map.en.md) for cutover requirements.
+
+## Browser checks
+
+Install Python and Playwright with Chromium. The check runs locally and manages its own disposable server. It does not use your manual session.
+
+```sh
+python -B -X utf8 -u tools/pilot/site/verify-browser.py
+```
+
+The check covers Chinese in a light desktop window and English, Korean, Japanese and Turkish in dark mobile windows. It exercises two gallery pages, sign-in and sign-out, saves, AI retries, withdrawal and recovery. The optional `--screenshots` flag keeps six signed-out public views in a temporary directory next to the script. Do not commit the directory or account screenshots.
+
+## Boundaries and rollback
+
+- In this exercise Go computes two GET responses directly. It dispatches all other site requests once to the same run's Node service. Node and SQLite still own all business writes.
+- The publisher supplies a static manifest and an allowlisted projection of published fields. Go checks the revision and digest again before delivery. A changed permission or unavailable projection stops delivery. Never substitute an older result. Retry after the publisher recovers.
+- PostgreSQL serves separate approved samples. The real editor still uses the original compilation path. This exercise disables real email, payments, automatic collection and private imports.
+- Stop the exercise on failure. Record the commit, reproducible steps, status and sanitized differences using the [review guide](review.en.md). Keep cookies, authorization headers, control frames, raw logs, source payloads and business data private.

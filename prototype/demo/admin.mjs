@@ -125,10 +125,11 @@ function seedTraffic(db, time) {
 
 // Invoked once per local process. The dev server takes a free port, while
 // the stand-alone walkthrough serves an existing static build on 4196.
-export async function startDemo({ developmentReady } = {}) {
+export async function startDemo({ developmentReady, siteBridge } = {}) {
   if (process.env.NODE_ENV === 'production') throw Error('演示服务仅限本地开发。')
-  const site = join(import.meta.dirname, '../../liquid-glass', import.meta.main ? '.output/public' : 'public')
-  if (import.meta.main && !existsSync(join(site, 'index.html'))) {
+  const built = import.meta.main || !!siteBridge
+  const site = join(import.meta.dirname, '../../liquid-glass', built ? '.output/public' : 'public')
+  if (built && !existsSync(join(site, 'index.html'))) {
     throw Error('请先运行 pnpm --dir liquid-glass build，或使用 node tools/dev.mjs 直接开发。')
   }
 
@@ -155,7 +156,7 @@ export async function startDemo({ developmentReady } = {}) {
         if (role === 'operator') return {name:names[0], password:demoPassword}
       },
       database, opsFile, site, dist:site, cookieName:'swan_demo', publicOrigin:'', demo:true,
-      developmentReady: import.meta.main ? undefined : developmentReady,
+      developmentReady: built ? undefined : developmentReady, demoBridge: siteBridge,
       libraryFile:':memory:', motionFile:':memory:', webSources:'', publicSources:'', autoSources:false,
     })
     const db = new DatabaseSync(database)

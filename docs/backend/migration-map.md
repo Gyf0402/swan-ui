@@ -4,6 +4,8 @@
 
 本表衔接[迁移任务 #167](https://github.com/ithtelab/swan-ui/issues/167)和[源码公开与审查 #190](https://github.com/ithtelab/swan-ui/issues/190)。**当前所有对外请求仍由 [Node](../../prototype/server.mjs) 处理，业务写入仍由原服务独占。** 下面按现有行为划分任务。目标、切换条件和回退步骤均待演练，没有切换流量或写入方。
 
+在[整站合成演练](site.md)中，Go 已直接计算两个读取，其他站点方法由 Node 承接。运行 `--path` 时查看 `site` 可核对演练中的实际处理者。完整 `--json` 的 `site.tasks` 列出原站负责、演练禁用和单独离线执行的任务。生产归属保持不变。
+
 ## 先核对范围
 
 [HTTP 索引](../../packages/contracts/http/index.v1.json) 有 79 个 API 模板，其中 22 个属于后台。另有 `/mcp` 和两类预览素材。共 82 条路径、119 个路径与方法组合、146 个按路径计数的 `body.action`。[分配表](../../tools/pilot/migration-map/inventory.mjs) 逐条列出所属域、方法、action、代表调用点，以及另计的 4 组页面入口和 20 项后台、构建与恢复任务。查询参数、[非 action 分支](../pilot/53.md)和 MCP 方法单独验收。例如 `/api/state` 按请求字段处理，`/api/rights` 还按 `kind` 提交，`/api/admin/quality` 的 batch 还要核对 `op`。
@@ -60,6 +62,6 @@ node tools/pilot/roadmap/contract.mjs --check
 
 | 版本与范围 | 合成输入、命令和运行链接 | 对照结果及缺口 | 回退结果和裁决 |
 | --- | --- | --- | --- |
-| 全站联合演练 | 待补充具体提交与 CI 运行 | 尚未记录跨端、跨库及异步任务的联合结果 | 未验收，保持 Node |
+| [#197 联调](https://github.com/ithtelab/swan-ui/issues/197) | [合成演练步骤](site.md) · [CI 记录](https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml) | 2 个 Go 直读，117 个 Node 承接，119 项核路由和拒绝路径。4 类页面另测。20 项任务核归属 | 停止临时入口，原站保持 Node。全量写入、生产依赖和任务交接另验 |
 
 每次记录允许、拒绝、故障与恢复四类样本的状态码、头、正文、权限、持久化差异、任务次数和耗时。只用合成数据，禁止附请求、凭证、源码或真实运营数据。读侧异常立即撤回候选读取。若已产生新写入，先停写并排空任务，保全增量，验签恢复到新目录，按序重放并核对关联、权益、通知、旧会话失效与重新登录。核对不通过则保持停写。恢复后每组数据仍只有一个写入方。

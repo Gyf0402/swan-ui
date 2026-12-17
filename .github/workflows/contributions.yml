@@ -142,12 +142,17 @@ jobs:
     steps:
       - *checkout
       - *setup-node
+      - *setup-failure
       - name: Set up Go for the public pilots
+        id: go-pilots
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26.x'
           cache: false
-      - *setup-failure
+      - name: Report Go toolchain setup failure
+        if: failure() && steps.go-pilots.outcome == 'failure'
+        run: |
+          printf '## Go 工具链准备失败\n\n查看安装日志，并用 go version 核实 Go 1.26 系列。\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Install locked dependencies
         run: |
           trap 'printf "## 依赖安装失败\n\n请使用 Node.js 24，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
@@ -190,3 +195,16 @@ jobs:
           node liquid-glass/scripts/file-build.mjs
           NODE_ENV=production node prototype/src/launch-check.mjs
           python3 -B -X utf8 deploy/release-gate-checks.py static --dir liquid-glass/.output/public --origin "$SWAN_PUBLIC_ORIGIN"
+      - name: Exercise the built site on the synthetic Go listener
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: "off"
+          GOENV: "off"
+        run: |
+          trap 'printf "## 整站合成演练失败\n\n按 docs/backend/site.md 准备依赖和网页构建，再在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
+          npm --prefix backend/services/compiler ci --ignore-scripts --no-audit --no-fund
+          npm --prefix backend/tools/fixture ci --ignore-scripts --no-audit --no-fund
+          go -C backend/apps/api mod download
+          go -C backend/apps/api mod tidy -diff
+          node --test tools/pilot/site/*.test.mjs
+          node backend/tools/fixture/run.mjs --check-site

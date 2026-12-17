@@ -85,7 +85,7 @@ func TestFixtureLine(t *testing.T) {
 	parse := func(input string) (fixture, bool) {
 		return readFixture(bufio.NewReaderSize(strings.NewReader(input), 512))
 	}
-	if got, ok := parse(line + "\r\n"); !ok || got != (fixture{65535, user, pass}) {
+	if got, ok := parse(line + "\r\n"); !ok || got != (fixture{port: 65535, user: user, pass: pass}) {
 		t.Fatal("valid fixture rejected")
 	}
 	for i, input := range []string{
@@ -113,7 +113,7 @@ func TestPoolConfigurationIgnoresEnvironment(t *testing.T) {
 	for _, key := range []string{"PGHOST", "PGDATABASE", "PGOPTIONS", "PGSERVICE", "PGPASSFILE", "PGSSLROOTCERT"} {
 		t.Setenv(key, "synthetic")
 	}
-	f := fixture{12345, "reader_0123456789abcdef", strings.Repeat("b", 64)}
+	f := fixture{port: 12345, user: "reader_0123456789abcdef", pass: strings.Repeat("b", 64)}
 	cfg, err := poolConfig(f)
 	if err != nil {
 		t.Fatal("fixed connection configuration failed")

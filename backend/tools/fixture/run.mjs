@@ -190,7 +190,12 @@ async function exercise(db, connect, port, binary, stop) {
     await connect(login, client => checkReader(client, login.user));
     if (binary) {
       step = 'checking the loopback service';
-      await checkService({ db, binary, port, login, backend, interactive: process.argv[2] === '--serve', stop });
+      const mode = process.argv[2];
+      await checkService({
+        db, binary, port, login, backend, stop,
+        site: mode === '--check-site' || mode === '--site',
+        interactive: mode === '--serve' || mode === '--site',
+      });
       return;
     }
     step = 'running TestPilotStack';
@@ -205,7 +210,9 @@ async function exercise(db, connect, port, binary, stop) {
 }
 
 async function main() {
-  assert(process.argv.length === 2 || (process.argv.length === 3 && ['--serve', '--check-service'].includes(process.argv[2])));
+  assert(process.argv.length === 2 || (process.argv.length === 3 &&
+    ['--serve', '--check-service', '--site', '--check-site'].includes(process.argv[2])));
+  assert(!process.argv[2]?.endsWith('site') || process.env.NODE_ENV !== 'production');
   // Allow only platform essentials and build cache locations, before importing pg.
   for (const name of Object.keys(process.env)) {
     if (!/^(path|pathext|systemroot|windir|comspec|home|userprofile|appdata|localappdata|temp|tmp|tmpdir|gopath|gomodcache|gocache)$/i.test(name)) {

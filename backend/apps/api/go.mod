@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/gin-gonic/gin v1.12.0
+	github.com/ithtelab/swan-ui/tools/pilot/gallery v0.0.0
 	github.com/jackc/pgx/v5 v5.9.2
 )
 
@@ -42,3 +43,5 @@ require (
 	golang.org/x/text v0.34.0 // indirect
 	google.golang.org/protobuf v1.36.10 // indirect
 )
+
+replace github.com/ithtelab/swan-ui/tools/pilot/gallery => ../../../tools/pilot/gallery

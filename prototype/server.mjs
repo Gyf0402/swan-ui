@@ -308,6 +308,7 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
 
   return {
     publishing, traffic,discover:platform.discover,publicCreator:platform.publicCreator,
+    popularIds:()=>rankings.rank().map(row=>row.id),
     profileImage(req,handle,kind){
       const viewer=req.headers.cookie&&sessionOwner.get(sessionHash(req),Date.now())?.account
       return platform.profileImage(handle,kind,viewer)
@@ -528,10 +529,15 @@ export function createSwanServer({
   roadmap = join(import.meta.dirname, 'roadmap.json'),
   accessReader,
   developmentReady,
+  demoBridge,
   dist = join(import.meta.dirname, 'dist'),
   site = join(dist, '../../liquid-glass/.output/public')
 } = {}) {
   const publicUrl=publicOrigin ? new URL(publicOrigin) : null
+  if (demoBridge !== undefined && (!demo || libraryFile !== ':memory:' || motionFile !== ':memory:' ||
+    autoSources || typeof demoBridge?.attach !== 'function' || developmentReady !== undefined)) {
+    throw Error('整站演练入口仅供独立合成站点使用。')
+  }
   if(demo&&(publicUrl||cookieName!=='swan_demo'||import.meta.main||process.env.NODE_ENV==='production'))throw Error('演示功能只允许独立本机体验服务。')
   if (developmentReady !== undefined && (!demo || typeof developmentReady !== 'function')) {
     throw Error('开发就绪检查仅供本机演示使用。')
@@ -553,6 +559,16 @@ export function createSwanServer({
     {origin:publicUrl?.origin||'',web:publicUrl?[...published]:[],ai:publicUrl?[...sourceList(publicSources,'SWAN_AI_PUBLIC_SOURCES')]:[]},
     libraryFile,motionFile,accessReader)
   const { library, motion } = store.publishing
+  demoBridge?.attach(({published})=> {
+    const {revision,hidden}=store.publishing.settings()
+    const discovery=store.discover()
+    return {
+      revision,hidden,
+      picks:[...new Set([...(discovery?.feature?.items||[]),...(discovery?.items||[]).map(row=>row.id)])],
+      rank:store.popularIds(),refreshIn:discovery?.refreshIn??null,
+      works:store.publishing.creations().filter(w=>w.kind==='component' && !w.hidden && w.published>0).map(published),
+    }
+  })
   const {files, redirects} = publishedSite(site)
   const ready = readiness(files,dist,publicUrl,store,developmentReady)
   const status=serviceStatus({database,opsFile,ready})
@@ -601,7 +617,20 @@ export function createSwanServer({
       const suffix = port === 80 ? '' : ':' + port
       const host = req.headers.host
       check(publicUrl ? host===publicUrl.host : host === '127.0.0.1' + suffix || host === 'localhost' + suffix, '请使用本站地址访问', 403)
-      const siteOrigin=publicUrl?.origin || 'http://'+host
+      const forwarded=demoBridge?.port && req.headers['x-swan-bridge-host']
+      const bridgeHost=forwarded && (forwarded==='127.0.0.1:'+demoBridge.port || forwarded==='localhost:'+demoBridge.port)
+      if(bridgeHost){
+        // Use one verified origin for canonical URLs and staff request checks.
+        if(req.headers.origin){
+          check(req.headers.origin==='http://'+host,'请从本站访问工作台',403)
+          req.headers.origin='http://'+forwarded
+        }
+        req.headers.host=forwarded
+      }
+      const siteOrigin=publicUrl?.origin || 'http://'+req.headers.host
+      const demoHTML=content=>bridgeHost
+        ? Buffer.from(content.toString('utf8').replace('<head>','<head><meta name="swan-site-demo" content="1">'))
+        : content
       const path = req.url.split('?')[0]
       const poster=/^\/api\/features\/([a-f\d]{20})\/(zh|en|ko|ja|tr)\.jpg$/.exec(path)
       if(poster){
@@ -839,6 +868,7 @@ export function createSwanServer({
           return await serveMedia(req, res, file)
         }
         let content = await readFile(file.path)
+        if(file.mime.startsWith('text/html'))content=demoHTML(content)
         if (found && publicWork) content = Buffer.from(sharingHead(content.toString('utf8'),publicWork,siteOrigin,path))
         if (found && !publicWork && community?.get('author')) {
           try {
@@ -878,7 +908,7 @@ export function createSwanServer({
       }
       if (pages.has(path)) {
         check(req.method === 'GET' || req.method === 'HEAD', '不支持此请求方式', 405)
-        const content = await readFile(join(dist, pages.get(path)))
+        const content = demoHTML(await readFile(join(dist, pages.get(path))))
         applySecurityHeaders(res,{...security,html:content.toString('utf8')},{overwrite:true})
         res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','Content-Length':content.length})
         res.end(req.method === 'HEAD' ? undefined : content)

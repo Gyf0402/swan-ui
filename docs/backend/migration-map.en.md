@@ -4,6 +4,8 @@
 
 This map connects [migration #167](https://github.com/ithtelab/swan-ui/issues/167) to [source publication and review #190](https://github.com/ithtelab/swan-ui/issues/190). **[Node](../../prototype/server.mjs) still handles every public request and owns all business writes.** The destinations, gates and recovery steps below are proposals for rehearsal. No traffic or write ownership has moved.
 
+During the [integrated rehearsal](site.en.md), Go computes two reads directly. Node handles the remaining site methods. See `site` in `--path` for rehearsal dispatch and `site.tasks` in `--json` for Node, disabled and offline work. Production ownership is unchanged.
+
 ## Check the scope
 
 The [HTTP index](../../packages/contracts/http/index.v1.json) contains 79 API templates, including 22 admin paths, plus `/mcp` and two preview asset templates. That makes 82 paths, 119 path and method pairs, and 146 `body.action` values counted per path. The [allocation](../../tools/pilot/migration-map/inventory.mjs) assigns each path a domain, methods, actions and representative callers. It also lists four groups of page routes and 20 background, build and recovery tasks. Review query parameters, [other input branches](../pilot/53.md) and MCP methods separately. For example, `/api/state` dispatches on body fields, `/api/rights` accepts submissions by `kind`, and batch operations on `/api/admin/quality` also use `op`.
@@ -60,6 +62,6 @@ Start with the [CI configuration](../../.github/workflows/contributions.yml) and
 
 | Revision and scope | Synthetic inputs, commands and run link | Comparison and gaps | Rollback and decision |
 | --- | --- | --- | --- |
-| Site-wide rehearsal | Commit and CI run pending | No combined result recorded across clients, stores and background jobs | Pending acceptance, retain Node |
+| [Integrated rehearsal #197](https://github.com/ithtelab/swan-ui/issues/197) | [Steps](site.en.md) · [CI runs](https://github.com/ithtelab/swan-ui/actions/workflows/contributions.yml) | Two direct Go reads, 117 Node methods, 119 dispatch and denial checks. Four page families tested separately. Ownership for 20 tasks | Stop the temporary listener and retain the Node site. Full writes, production dependencies and job handoff require separate verification |
 
 For allowed, denied, failed and recovered cases record status, headers, body, permissions, persisted differences, job counts and duration. Use synthetic data only. Omit request logs, credentials, source payloads and real operational data. On a read failure withdraw candidate reads. After new writes, freeze writes, drain tasks, preserve deltas, verify signatures, restore to a new directory and replay in order. Check relationships, entitlements, notifications, old session invalidation and fresh login. Keep writes frozen on discrepancies. Resume with one writer per data set.

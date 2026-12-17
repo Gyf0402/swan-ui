@@ -1,0 +1,150 @@
+// Only the explicit synthetic --site and --check-site commands import this file.
+// The Go child never receives a session or a database path for the demo app.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { isDeepStrictEqual } from 'node:util';
+import { startDemo } from '../../../prototype/demo/admin.mjs';
+import { manifest } from '../../../tools/pilot/gallery/manifest.mjs';
+
+const host = '127.0.0.1';
+const fields = [
+  'id', 'creator', 'published', 'kind', 'origin', 'title', 'description', 'credit',
+  'author', 'category', 'tags', 'source', 'changes', 'format', 'license', 'ai',
+  'picture', 'hidden', 'certified', 'price', 'included', 'originalLicense', 'originalEdition',
+];
+function published(work) {
+  return Object.fromEntries(fields.filter(field => Object.hasOwn(work, field)).map(field => [field, work[field]]));
+}
+function base(port) { return 'http://' + host + ':' + port; }
+
+async function stop(server) {
+  if (server?.listening) {
+    const closed = once(server, 'close');
+    server.close();
+    server.closeAllConnections();
+    await closed;
+  }
+}
+
+export async function startSite() {
+  let project;
+  const siteBridge = { attach(read) { project = read; } };
+  const catalog = JSON.stringify(manifest());
+  const key = randomBytes(32).toString('hex');
+  const demo = await startDemo({ siteBridge });
+  const feed = createServer({ requestTimeout: 4000, headersTimeout: 3000 }, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'GET' || req.headers.host !== host + ':' + req.socket.localPort ||
+      req.headers['x-swan-demo-key'] !== key || req.headers.origin || req.headers.cookie ||
+      !['/manifest', '/state'].includes(req.url)) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const data = req.url === '/manifest' ? catalog : JSON.stringify(project({ published }));
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(data);
+    } catch {
+      res.writeHead(503).end();
+    }
+  });
+  async function close() {
+    await Promise.all([stop(demo), stop(feed)]);
+  }
+
+  try {
+    assert.equal(typeof project, 'function');
+    feed.listen(0, host);
+    await once(feed, 'listening');
+    const config = { key, node: demo.address().port, feed: feed.address().port };
+    return {
+      config, close,
+      async verify(port, full) {
+        assert(!siteBridge.port && Number.isInteger(port) && port > 0 && port <= 65535);
+        siteBridge.port = port;
+        const site = base(port), upstream = base(config.node);
+        await verifySite(site, upstream, base(config.feed));
+        if (full) {
+          const { verifyPages } = await import('../../../tools/pilot/site/pages.mjs');
+          await verifyPages(site, upstream);
+          const { verifyRoutes } = await import('../../../tools/pilot/site/routes.mjs');
+          await verifyRoutes({ site, upstream, verifySession: () => session(site) });
+        }
+      },
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+function get(url, options = {}) {
+  return fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(8000), ...options });
+}
+function check(ok, code) {
+  if (!ok) throw Object.assign(new Error('Site comparison failed'), { code });
+}
+async function session(site) {
+  // Only this freshly created synthetic site can mint the temporary session.
+  const headers = { Origin:site, 'Sec-Fetch-Site':'same-origin', 'Content-Type':'application/json' };
+  const login = await get(site + '/api/login', {method:'POST', headers, body:JSON.stringify({preview:'creator'})});
+  const cookies = login.headers.getSetCookie();
+  check(login.ok && cookies.length===1 && cookies[0].startsWith('swan_site_'+new URL(site).port+'=') &&
+    /;\s*HttpOnly/i.test(cookies[0]), 'SITE_LOGIN');
+  const {user} = await login.json();
+  check(!!user?.id, 'SITE_CREATOR');
+  headers.Cookie = cookies[0].split(';')[0];
+  const me = async () => {
+    const response = await get(site + '/api/me', {headers});
+    check(response.ok && response.headers.get('x-swan-handler')==='node','SITE_ME');
+    return (await response.json()).user;
+  };
+  check((await me())?.id===user.id, 'SITE_SESSION');
+  const other = await get(site + '/api/me', {headers:{Cookie:headers.Cookie.replace(/^swan_site_\d+=/,'swan_demo=')}});
+  check(other.ok && (await other.json()).user===null, 'SITE_COOKIE_SCOPE');
+  headers['X-Swan-Account'] = user.id;
+  const logout = await get(site + '/api/logout', {method:'POST', headers, body:'{}'});
+  check(logout.ok && logout.headers.get('x-swan-handler')==='node' && (await logout.json()).user===null &&
+    await me()===null, 'SITE_LOGOUT');
+}
+async function verifySite(site, upstream, feed) {
+  const denied = await get(feed + '/state');
+  check(denied.status === 403, 'SITE_PRIVATE_PROJECTION');
+  await denied.body.cancel();
+  for (const path of ['/', '/dashboard', '/admin']) {
+    const home = await get(site + path);
+    check(home.ok && home.headers.get('x-swan-handler') === 'node' &&
+      (await home.text()).includes('name="swan-site-demo"'), 'SITE_HTML');
+  }
+  const policy = await get(site + '/api/policy');
+  check(policy.ok && (await policy.json()).demo === true, 'SITE_POLICY');
+  const pages = [
+    '/api/roadmap', '/api/gallery', '/api/gallery?page=2', '/api/gallery?sort=latest',
+    '/api/gallery?sort=popular', '/api/gallery?group=21st&preview=1', '/api/gallery?page=0',
+    '/api/gallery?group=glass', '/api/gallery?page=1&page=2&category=invalid',
+  ];
+  for (const [i, path] of pages.entries()) {
+    const [go, node] = await Promise.all([get(site + path), get(upstream + path)]);
+    check(go.status === node.status && go.headers.get('x-swan-handler') === 'go' &&
+      go.headers.get('cache-control') === 'no-store' && go.headers.get('x-content-type-options') === 'nosniff',
+      'SITE_STATUS_' + i);
+    for (const name of ['x-frame-options', 'referrer-policy', 'cross-origin-resource-policy',
+      'origin-agent-cluster', 'x-permitted-cross-domain-policies', 'x-xss-protection', 'permissions-policy']) {
+      check(go.headers.has(name) && go.headers.get(name)===node.headers.get(name), 'SITE_HEADERS_' + i);
+    }
+    const [a,b] = await Promise.all([go.json(), node.json()]);
+    if (Number.isInteger(a.refreshIn) && Number.isInteger(b.refreshIn)) {
+      check(Math.abs(a.refreshIn - b.refreshIn) < 2000, 'SITE_REFRESH');
+      delete a.refreshIn;
+      delete b.refreshIn;
+    }
+    check(isDeepStrictEqual(a,b), 'SITE_DATA_' + i);
+  }
+  const llms = await get(site + '/llms.txt');
+  check(llms.ok && !(await llms.text()).includes(upstream + '/'), 'SITE_LINKS');
+  const methods = await get(site + '/api/gallery', {method:'POST', headers:{ Origin:site }});
+  check(methods.status === 405 && methods.headers.get('x-swan-handler') === 'node', 'SITE_METHOD');
+  await methods.body.cancel();
+  console.log('Site comparison passed. Go roadmap and gallery, Node pages, policy and method handling.');
+}
