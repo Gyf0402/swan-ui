@@ -23,6 +23,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/catalog"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/compiler"
+	"github.com/ithtelab/swan-ui/backend/apps/api/internal/galleryread"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/pilot"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/platform"
 	"github.com/jackc/pgx/v5"
@@ -35,6 +36,9 @@ type fixture struct {
 	port uint16
 	user string
 	pass string
+	node uint16
+	feed uint16
+	key  string
 }
 
 var (
@@ -93,14 +97,14 @@ func readFixture(in *bufio.Reader) (fixture, bool) {
 	if err != nil {
 		return fixture{}, false
 	}
-	// Struct decoding accepts case aliases and duplicate keys. Consume exactly
-	// three fields here, validating each before accepting the next one.
+	// Struct decoding accepts case aliases and duplicate keys. Require the
+	// three database fields and either all three site fields or none.
 	dec := json.NewDecoder(bytes.NewReader(line))
 	if start, _ := dec.Token(); start != json.Delim('{') {
 		return fixture{}, false
 	}
 	var f fixture
-	for range 3 {
+	for dec.More() {
 		key, _ := dec.Token()
 		switch key {
 		case "port":
@@ -115,6 +119,18 @@ func readFixture(in *bufio.Reader) (fixture, bool) {
 			if f.pass != "" || dec.Decode(&f.pass) != nil || !readerPass.MatchString(f.pass) {
 				return fixture{}, false
 			}
+		case "node":
+			if f.node != 0 || dec.Decode(&f.node) != nil || f.node == 0 {
+				return fixture{}, false
+			}
+		case "feed":
+			if f.feed != 0 || dec.Decode(&f.feed) != nil || f.feed == 0 {
+				return fixture{}, false
+			}
+		case "key":
+			if f.key != "" || dec.Decode(&f.key) != nil || !readerPass.MatchString(f.key) {
+				return fixture{}, false
+			}
 		default:
 			return fixture{}, false
 		}
@@ -124,6 +140,15 @@ func readFixture(in *bufio.Reader) (fixture, bool) {
 	}
 	if _, err := dec.Token(); err != io.EOF {
 		return fixture{}, false
+	}
+	if f.port == 0 || f.user == "" || f.pass == "" {
+		return fixture{}, false
+	}
+	if f.node != 0 || f.feed != 0 || f.key != "" {
+		if f.node == 0 || f.feed == 0 || f.key == "" || f.key == f.pass ||
+			f.node == f.feed || f.node == f.port || f.feed == f.port {
+			return fixture{}, false
+		}
 	}
 	return f, true
 }
@@ -155,6 +180,9 @@ func poolConfig(f fixture) (*pgxpool.Config, error) {
 		"search_path":                   "pg_catalog",
 	}
 	cfg.AfterConnect = checkReader
+	if f.node != 0 {
+		cfg.AfterConnect = checkSiteReader
+	}
 	return cfg, nil
 }
 
@@ -214,6 +242,9 @@ func serve(ctx context.Context, f fixture, logger *slog.Logger) error {
 	cfg.Address = "127.0.0.1:0"
 	cfg.DrainTimeout = 2 * time.Second
 	gin.SetMode(gin.ReleaseMode)
+	if f.node != 0 {
+		return serveSite(ctx, f, app, cfg, pool.Ping, logger, galleryread.New(pool))
+	}
 	s, err := platform.NewWithRoutes(cfg, pool.Ping, logger, app.Routes)
 	if err != nil {
 		return err

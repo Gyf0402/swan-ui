@@ -12,7 +12,7 @@ export function NotFound({ locale }: { locale: Locale }) {
       <h1 className="font-display text-[28px] tracking-[-0.01em] text-foreground">{t.title}</h1>
       <p className="text-body text-muted-foreground">{t.body}</p>
       <GlassButton asChild material="tinted" tempo="quick" className="mt-3 bg-foreground text-background">
-        <Link to="/{-$locale}" params={{ locale: localeParam(locale) }}>
+        <Link reloadDocument to="/{-$locale}" params={{ locale: localeParam(locale) }}>
           {t.home}
         </Link>
       </GlassButton>

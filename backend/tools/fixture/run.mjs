@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { checkService, buildService } from './service.mjs';
+import { linkPostgresLibraries, removeCluster } from './postgres-files.mjs';
 
 const backend = join(import.meta.dirname, '..', '..');
 const host = '127.0.0.1';
@@ -37,15 +38,7 @@ function initialize(root, data, initdb, owner, options) {
     cpSync(join(native, 'share'), share, { recursive: true });
     args.push('-L', share);
   }
-  if (process.platform === 'linux') {
-    // npm ci --ignore-scripts omits library aliases. Keep them out of node_modules.
-    const links = JSON.parse(readFileSync(join(native, 'pg-symlinks.json'), 'utf8'));
-    for (const { source, target } of links) {
-      for (const name of [source, target]) assert.match(name, /^native\/lib\/lib[\w.]+$/);
-      symlinkSync(join(dirname(native), source), join(root, basename(target)));
-    }
-    options.env.LD_LIBRARY_PATH = root + ':' + join(native, 'lib');
-  }
+  linkPostgresLibraries(initdb, root, options.env);
   writeFileSync(file, owner.password + '\n', { flag: 'wx', mode: 0o600 });
   try {
     execFileSync(initdb, args, options);
@@ -169,12 +162,14 @@ async function runPilot(db, port, { user, password }) {
 
 async function exercise(db, connect, port, binary, stop) {
   step = 'applying Goose Up';
-  const migration = readFileSync(join(backend, 'apps/api/migrations/000001_catalog.sql'), 'utf8');
-  const sections = migration.split(/^-- \+goose Down\r?$/m);
-  assert.equal(sections.length, 2);
-  const [up, down] = sections;
-  assert.match(up, /^-- \+goose Up\r?\n/);
-  await migrate(db, up);
+  const migrations = ['000001_catalog.sql','000002_gallery_release.sql'].map(name => {
+    const sql = readFileSync(join(backend, 'apps/api/migrations',name),'utf8');
+    const sections = sql.split(/^-- \+goose Down\r?$/m);
+    assert.equal(sections.length,2);
+    assert.match(sections[0], /^-- \+goose Up\r?\n/);
+    return sections;
+  });
+  for (const [up] of migrations) await migrate(db,up);
   try {
     step = 'checking revision and publication rules';
     await seedAndCheckRevisions(db);
@@ -190,7 +185,25 @@ async function exercise(db, connect, port, binary, stop) {
     await connect(login, client => checkReader(client, login.user));
     if (binary) {
       step = 'checking the loopback service';
-      await checkService({ db, binary, port, login, backend, interactive: process.argv[2] === '--serve', stop });
+      const mode = process.argv[2];
+      const site = mode === '--check-site' || mode === '--site';
+      const run = (publisher, writerName) => checkService({
+        db, binary, port, login, backend, stop,
+        site, publisher, writerName,
+        interactive: mode === '--serve' || mode === '--site',
+      });
+      if (!site) await run();
+      else {
+        step = 'checking isolated gallery roles';
+        const writer = account('publisher_');
+        const { prepareGallery } = await import('./gallery.mjs');
+        await prepareGallery({ db, connect, reader:login, writer });
+        step = 'checking the PostgreSQL site projection';
+        await connect(writer, async client => {
+          await client.query("SET statement_timeout='1600ms'; SET lock_timeout='400ms'; SET search_path=pg_catalog");
+          await run(client,writer.user);
+        });
+      }
       return;
     }
     step = 'running TestPilotStack';
@@ -198,14 +211,16 @@ async function exercise(db, connect, port, binary, stop) {
   } finally {
     const previous = step;
     step = 'applying Goose Down';
-    await migrate(db, down);
+    for (const [,down] of migrations.toReversed()) await migrate(db,down);
     assert.equal((await db.query("SELECT to_regnamespace('swan') AS catalog")).rows[0].catalog, null);
     step = previous;
   }
 }
 
 async function main() {
-  assert(process.argv.length === 2 || (process.argv.length === 3 && ['--serve', '--check-service'].includes(process.argv[2])));
+  assert(process.argv.length === 2 || (process.argv.length === 3 &&
+    ['--serve', '--check-service', '--site', '--check-site'].includes(process.argv[2])));
+  assert(!process.argv[2]?.endsWith('site') || process.env.NODE_ENV !== 'production');
   // Allow only platform essentials and build cache locations, before importing pg.
   for (const name of Object.keys(process.env)) {
     if (!/^(path|pathext|systemroot|windir|comspec|home|userprofile|appdata|localappdata|temp|tmp|tmpdir|gopath|gomodcache|gocache)$/i.test(name)) {
@@ -224,11 +239,15 @@ async function main() {
   const options = { cwd: root, env: { ...process.env }, windowsHide: true, stdio: 'ignore', timeout: 45_000 };
   const control = (...args) => execFileSync(pg_ctl, ['-D', data, '-w', '-t', '30', ...args], options);
   function cleanup() {
+    const previous = step;
+    step = 'stopping the temporary PostgreSQL cluster';
     assert.equal(dirname(root), parent);
     assert.equal(realpathSync(root), root);
     if (existsSync(pid)) control('stop', '-m', 'fast');
     assert(!existsSync(pid));
-    rmSync(root, { recursive: true, maxRetries: 5 });
+    step = 'removing the stopped temporary cluster';
+    removeCluster(root);
+    step = previous;
   }
   const stop = new AbortController();
   const interrupt = () => {

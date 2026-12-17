@@ -120,6 +120,28 @@ export function checkIsolated(isolated, routes, source = read) {
   assert.deepEqual(shared.map(row => [row.path, row.methods]), [['/api/roadmap', ['GET']]], 'Unexpected Node and Go overlap')
 }
 
+export function checkSite(routes, tasks, source = read) {
+  const app = source('backend/apps/api/cmd/swan-pilot/site.go')
+  const bridge = source('backend/apps/api/internal/sitebridge/bridge.go')
+  const direct = [...app.matchAll(/^\s*"(\/[^"]+)":\s*secureRead\(/gm)].map(m => m[1])
+  equalSet(direct, inventory.siteReads, 'Go site reads changed')
+  assert.ok(bridge.includes('if read != nil && r.Method == http.MethodGet {'), 'Review site methods')
+  for (const path of direct) {
+    const route = routes.find(entry => entry.path === path)
+    assert.ok(route && route.methods.includes('GET') && !route.actionMethod, 'Unexpected site read ' + path)
+  }
+  const plan = Object.entries(inventory.siteTasks)
+  equalSet(plan.map(([name]) => name), ['disabled','offline','node'], 'Site task categories changed')
+  const rows = plan.flatMap(([mode, names]) => names.map(name => [name, mode]))
+  equalSet(rows.map(([name]) => name), tasks.map(row => row.name), 'Missing, repeated or stale site task')
+  return {
+    methods: routes.flatMap(({ path, methods }) => methods.map(method => ({
+      path, method, handler: method === 'GET' && direct.includes(path) ? 'go' : 'node',
+    }))),
+    tasks: Object.fromEntries(rows),
+  }
+}
+
 export function readDomains(document, expected, language) {
   const [table, records] = document.split('<a id="evidence"></a>')
   assert.ok(records, language + ' missing evidence anchor')
@@ -155,6 +177,7 @@ export function check() {
   const { tasks, pages, mcp, isolated } = inventory
   checkIsolated(isolated, routes)
   checkPages(pages)
+  const site = checkSite(routes, tasks)
   unique([...tasks, ...pages].map(row => row.name), 'task or page group')
   for (const { name, file, marker } of [...tasks, ...pages]) {
     assert.ok(read(file).includes(marker), name + ' reference changed in ' + file)
@@ -169,14 +192,15 @@ export function check() {
     return { id: row.id, owner: row.owner, mode: row.mode, zh: row, en: other }
   })
   return { counts: { ...counts, domains: domains.length, tasks: tasks.length, pageGroups: pages.length },
-    domains, routes, mcp, tasks, pages, isolated }
+    domains, routes, mcp, tasks, pages, isolated, site }
 }
 
 export function lookup(report, path) {
   const route = report.routes.find(row => row.path === path)
   if (!route) throw Error('Expected an exact Node HTTP path template from index.v1.json')
   const domain = report.domains.find(row => row.id === route.domain)
-  return { route, domain, domainTasks: report.tasks.filter(row => row.domain === route.domain) }
+  const site = report.site.methods.filter(row => row.path === path)
+  return { route, domain, site, domainTasks: report.tasks.filter(row => row.domain === route.domain) }
 }
 
 if (import.meta.main) {

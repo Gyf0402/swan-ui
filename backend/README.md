@@ -20,7 +20,13 @@ node backend/tools/check.mjs
 
 `mod tidy -diff` 补取测试依赖并核对模块文件，不写入源码。最后一步关闭 Go 模块下载，验证全站迁移清单、后端入库限制、协议、编译器、Go 格式、模块、静态分析、竞态和构建。然后在两个独立临时库里验证撤权和分页。检查失败时先修复首个失败项，不要把真实连接地址、请求正文或错误栈贴到 Issue。
 
+## 用浏览器打开整站
+
+按[联调站指南](../docs/backend/site.md)准备并构建前端，再执行 `node backend/tools/fixture/run.mjs --site`。浏览器、工作台、运营后台与工具共用一个随机本机入口。Go 直接计算目录和进展，Node 继续处理作品、账号与业务写入。可运行 `--check-site` 对照路由、拒绝路径和四类静态入口。请从整仓运行，Go 通过本地模块复用[目录算法](../tools/pilot/gallery)。
+
 ## 亲手试一次
+
+整站演练里的 `/api/gallery` 使用 PostgreSQL 公开目录视图。下方独立试点使用另一份固定的可编译样本。两类数据与正式账号、投稿和订单均隔离。查看[目录发布、撤销与恢复](../docs/backend/site.md#postgresql-目录演练)。
 
 ```sh
 node backend/tools/fixture/run.mjs --serve

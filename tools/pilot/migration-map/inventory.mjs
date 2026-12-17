@@ -132,6 +132,21 @@ export const isolated = [
   { scope: 'pilot', path: '/pilot/preview/:id', methods: ['POST'] },
 ]
 
+// The local site rehearsal shares paths with the legacy app. A request that
+// traverses Go but still executes in Node is counted as Node, once.
+export const siteReads = ['/api/gallery', '/api/roadmap']
+
+// Do not start a second scheduler. Each source task needs an explicit
+// disposition even if this demo never starts it.
+export const siteTasks = {
+  disabled: ['development upstream poll', 'verification delivery', 'due source sync',
+    'local archive watcher', 'mock job expiry'],
+  offline: ['21st import', 'MotionSites import', 'tile rendering', 'media cache warmup',
+    'static site build', 'machine-readable files', 'paired backup', 'signed restore'],
+  node: ['pending deletion sweep', 'compile queue', 'site preview queue', 'page retention',
+    'creator retention', 'order expiry', 'share metadata'],
+}
+
 // Sources for non-HTTP work. These are references, never imported or run.
 export const tasks = [
   ['status', 'development upstream poll', 'prototype/src/upstream-monitor.mjs', 'schedule(check,day)'],

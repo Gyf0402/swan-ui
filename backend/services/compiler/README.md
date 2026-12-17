@@ -15,6 +15,20 @@ npm --prefix backend/services/compiler test
 
 单独运行 `node backend/services/compiler/main.mjs` 时，进程会等待标准输入，直到收到 EOF。调用方应直接启动 Node.js，避免 npm 将脚本信息写入协议流。只传入启动所需的系统环境，不传业务凭证。esbuild 按需启动本机二进制，运行时无需安装模块、访问网络或读取业务文件。
 
+## 用实际多文件编辑器复查
+
+以上命令只验证独立的 v1 样本，不要求安装站点。完整编辑器有独立的[项目适配器](studio-child.mjs)，保留原有编译诊断、执行预算和运行库。先按[整站联调指南](../../../docs/backend/site.md)安装站点依赖和构建，再从仓库根目录运行以下命令。
+
+```sh
+node --test backend/services/compiler/studio-protocol.test.mjs backend/tools/fixture/studio-process.test.mjs tools/pilot/site/studio.test.mjs
+node backend/tools/fixture/run.mjs --check-site
+python -B -X utf8 -u tools/pilot/site/verify-studio.py
+```
+
+[调度方](../../tools/fixture/studio-process.mjs)将入口和虚拟文件发送给固定程序。单独的标准管道帧使用版本、随机任务 ID 和项目，返回同 ID 结果或失败标识。帧上限为输入 384 KiB、输出 8 MiB，另受工作台原有数量与字符上限约束。禁止将账号、Cookie、授权或数据库配置写入帧。最多并行两个进程和两个排队项，等待与执行共享 15 秒预算。用户取消只结束自己的等待，其他等待者可复用同一编译。超过期限或遇到错误帧时终止相应子进程，不回退到主进程编译。
+
+在临时联调站中，Go 仍将工作台请求转发给原业务服务。该服务在发出和交付时验证身份或发布资格。编译器只产出文本，演练脚本仅在浏览器的受控 iframe 内运行固定合成作品。V8 堆参数只是进程内的限制，生产使用仍需独立低权限账号、文件系统、网络出口和资源限额。参阅[预览隔离要求](../../../docs/backend/preview-isolation.md)。
+
 ## 管道和限制
 
 - 编译协议 v1 每行传输一个 UTF-8 JSON 对象，以 LF 结束。每次请求使用新的 `requestId` 和正整数 `revision`。标准输出只有按完成顺序返回的 `result` 帧。不要把管道内容写入日志。可在[协议测试](compiler.test.mjs)中查看请求和响应样例。

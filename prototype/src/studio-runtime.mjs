@@ -182,9 +182,9 @@ function render(project,bundle,tailwind,kit,known){
     script('window.__render()')+'</body></html>'
   return {token,prefix,suffix,runtimeId:kit.id,...known===kit.id?{}:{runtime:scriptBody(kit.code)}}
 }
-export async function renderProject(project,known,check,{scope,signal,validateOnly=false}={}){
+export async function renderProject(project,known,check,{scope,signal,validateOnly=false,compiler=previewCompiler}={}){
   try{
-    const {issue,bundle,tailwind,kit}=await previewCompiler.project(project,{scope,signal,validateOnly})
+    const {issue,bundle,tailwind,kit}=await compiler.project(project,{scope,signal,validateOnly})
     if(issue)return {issue}
     if(validateOnly)return {deps:[...bundle.deps]}
     return render(project,bundle,tailwind,kit,known)

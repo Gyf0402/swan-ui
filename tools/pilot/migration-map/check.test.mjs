@@ -1,13 +1,27 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { check, checkCallers, checkIsolated, checkPages, lookup, readDomains, reconcile } from './check.mjs'
+import { check, checkCallers, checkIsolated, checkPages, checkSite, lookup, readDomains, reconcile } from './check.mjs'
 import { routes, isolated, tasks, pages } from './inventory.mjs'
 
 const read = path => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8')
 const index = JSON.parse(read('packages/contracts/http/index.v1.json'))
 const at = (rows, path) => rows.find(row => row.path === path)
 const candidates = () => structuredClone(routes)
+
+test('the isolated site maps every method and background task without claiming forwarded writes', () => {
+  const report = check()
+  assert.equal(report.site.methods.length, report.counts.methods)
+  assert.equal(Object.keys(report.site.tasks).length, tasks.length)
+  assert.equal(report.site.tasks['verification delivery'], 'disabled')
+  assert.equal(report.site.tasks['order expiry'], 'node')
+  assert.equal(report.site.tasks['signed restore'], 'offline')
+  assert.equal(lookup(report, '/api/gallery').site[0].handler, 'go')
+  for (const row of report.site.methods.filter(row => row.method !== 'GET')) assert.equal(row.handler, 'node')
+  assert.throws(() => checkSite(report.routes, tasks.slice(1)), /site task/)
+  assert.throws(() => checkSite(report.routes, tasks, file => read(file).replace('"/api/gallery":', '"/api/other":')), /site reads/)
+  assert.throws(() => checkSite(report.routes, tasks, file => read(file).replace('read != nil', 'true')), /site methods/)
+})
 
 test('every Node contract entry belongs to one documented domain with references in both languages', () => {
   const report = check()

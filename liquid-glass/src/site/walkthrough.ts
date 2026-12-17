@@ -6,7 +6,8 @@ export function useWalkthrough(){
   const [enabled,set]=useState(false)
   useEffect(()=>{
     const localDev = import.meta.env.DEV && location.port === '4173'
-    if (location.hostname !== '127.0.0.1' || (!localDev && !['4196', '4197'].includes(location.port))) return
+    const rehearsal = document.head.querySelector('meta[name="swan-site-demo"][content="1"]')
+    if (location.hostname !== '127.0.0.1' || (!localDev && !rehearsal && !['4196', '4197'].includes(location.port))) return
     const controller=new AbortController()
     void fetch('/api/policy',{signal:controller.signal,mode:'same-origin',cache:'no-store'})
       .then(response=>response.ok?response.json():null)

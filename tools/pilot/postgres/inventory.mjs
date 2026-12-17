@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+import { removeCluster } from '../../../backend/tools/fixture/postgres-files.mjs'
 import { DatabaseSync } from 'node:sqlite'
 
 export const host = '127.0.0.1'
@@ -27,10 +28,7 @@ export async function isolated(run) {
   try {
     return await run(root)
   } finally {
-    assert.equal(dirname(root), parent)
-    assert.equal(realpathSync(root), root)
-    assert(!existsSync(join(root, 'pgdata', 'postmaster.pid')), 'PostgreSQL still running in ' + root)
-    rmSync(root, { recursive: true, maxRetries: 5 })
+    removeCluster(root)
   }
 }
 

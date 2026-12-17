@@ -67,9 +67,10 @@ async function trial(db, request) {
   assert.equal(items[0].id, visible[1]);
 }
 
-async function manual(port, input, closed, stop) {
+async function manual(port, input, closed, stop, site) {
   const base = 'http://127.0.0.1:' + port;
-  console.log('天鹅 UI · 本机只读演练 · 仅合成数据');
+  console.log(site ? '天鹅 UI · 整站联调 · 临时演示账号和数据' : '天鹅 UI · 本机只读演练 · 仅合成数据');
+  if (site) console.log('SWAN_SITE_URL=' + base);
   const curl = process.platform === 'win32' ? 'curl.exe' : 'curl';
   console.log(curl + ' --noproxy "*" ' + base + '/pilot/catalog');
   console.log(curl + ' --noproxy "*" -X POST -H "X-Swan-Pilot: preview-v1" ' + base + '/pilot/preview/alpha');
@@ -84,7 +85,16 @@ async function manual(port, input, closed, stop) {
   }
 }
 
-export async function checkService({ db, binary, port, login, backend, interactive, stop }) {
+export async function checkService(options) {
+  const suite = options.site && await (await import('./site.mjs')).startSite(options.publisher);
+  try {
+    await runService(options, suite);
+  } finally {
+    if (suite) await suite.close();
+  }
+}
+
+async function runService({ db, binary, port, login, backend, interactive, stop, writerName }, suite) {
   stop.throwIfAborted();
   const app = spawn(binary, [], {
     cwd: backend, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'],
@@ -99,7 +109,7 @@ export async function checkService({ db, binary, port, login, backend, interacti
   let unsafe = false;
   logs.on('line', line => {
     try {
-      if ([login.user, login.password, 'Swan sample', 'alpha', 'preview-v1', 'offset='].some(s => line.includes(s))) unsafe = true;
+      if ([login.user, login.password, suite?.config?.key, 'Swan sample', 'alpha', 'preview-v1', 'offset='].some(s => s && line.includes(s))) unsafe = true;
       const record = JSON.parse(line);
       if (record.msg === 'listening' && Number.isInteger(record.port) && record.port > 0 && record.port < 65536) {
         ready.resolve(record.port);
@@ -108,13 +118,18 @@ export async function checkService({ db, binary, port, login, backend, interacti
   });
   app.stdin.on('error', () => ready.reject(new Error('input unavailable')));
   try {
-    app.stdin.write(JSON.stringify({ port, user: login.user, pass: login.password }) + '\n');
+    app.stdin.write(JSON.stringify({ port, user: login.user, pass: login.password, ...suite?.config }) + '\n');
     const apiPort = await Promise.race([ready.promise, closed.then(() => { throw new Error('unexpected exit'); })]);
     clearTimeout(startup);
     const request = requester(apiPort);
     await request('/livez');
     await request('/readyz');
-    assert.deepEqual(await request('/api/roadmap'), [{ name: '试点', status: 'active' }]);
+    if (suite) await suite.verify(apiPort, !interactive);
+    else assert.deepEqual(await request('/api/roadmap'), [{ name: '试点', status: 'active' }]);
+    if (suite && !interactive) {
+      const { verifyFailures } = await import('./gallery.mjs');
+      await verifyFailures(db, apiPort, login.user, writerName);
+    }
     await request('/pilot/catalog?limit=101', 400);
     const listing = await request('/pilot/catalog');
     assert.deepEqual(listing.items, [{ id: 'alpha', title: 'Alpha', revision: 1 }]);
@@ -123,8 +138,8 @@ export async function checkService({ db, binary, port, login, backend, interacti
     const preview = await request('/pilot/preview/alpha', 200, true);
     assert.equal(preview.revision, 1);
     assert(preview.artifact.code.includes('Swan sample'));
-    if (interactive) await manual(apiPort, process.stdin, closed, stop);
-    else await trial(db, request);
+    if (interactive) await manual(apiPort, process.stdin, closed, stop, !!suite);
+    else if (!suite) await trial(db, request);
   } finally {
     clearTimeout(startup);
     app.stdin.end();
