@@ -258,10 +258,36 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
   },[])
   useEffect(()=>{
     if (!showNav) return
-    document.querySelector<HTMLAnchorElement>('#ops-navigation [aria-current]')?.focus({preventScroll:true})
-    const close = (e:KeyboardEvent) => { if(e.key==='Escape'){toggle(false);menuButton.current?.focus()} }
+    const menu = document.getElementById('ops-navigation')
+    if (!menu) return
+    // Only move this scroller. Scrolling the sticky header's ancestors can
+    // shift the document on every resize when the root has scroll padding.
+    const reveal = () => {
+      if (menu.scrollHeight <= menu.clientHeight) return
+      const focused = menu.querySelector('a:focus')
+      if (!focused) return
+      const row = focused.getBoundingClientRect()
+      const top = menu.getBoundingClientRect().top + menu.clientTop
+      const inset = Math.min(parseFloat(getComputedStyle(menu).scrollPaddingTop) || 0,
+        Math.max(0, (menu.clientHeight - row.height) / 2))
+      const above = row.top - top - inset
+      const below = row.bottom - (top + menu.clientHeight - inset)
+      if (above < 0) menu.scrollTop += Math.floor(above)
+      else if (below > 0) menu.scrollTop += Math.ceil(below)
+    }
+    menu.querySelector<HTMLAnchorElement>('a[aria-current]')?.focus({preventScroll:true})
+    reveal()
+    const close = (e:KeyboardEvent) => {
+      if (e.key!=='Escape') return
+      toggle(false)
+      menuButton.current?.focus({preventScroll:true})
+    }
     window.addEventListener('keydown',close)
-    return ()=>window.removeEventListener('keydown',close)
+    window.addEventListener('resize',reveal)
+    return ()=>{
+      window.removeEventListener('keydown',close)
+      window.removeEventListener('resize',reveal)
+    }
   },[showNav])
   const groups = navigation.map(({label,items})=>({label,items:items.filter(key=>allowed(key,user))}))
   async function logout() {
@@ -282,7 +308,8 @@ function Dashboard({user,demo,exit}:{user:User;demo:boolean;exit:()=>void}) {
             if(event.relatedTarget&&event.relatedTarget!==menuButton.current&&!event.currentTarget.contains(event.relatedTarget)) toggle(false)
           }}>
           {groups.map(({label,items})=>items.length>0&&<div key={label} role="group" aria-label={label}>
-            {items.map(key=><a key={key} href={'#'+key} aria-current={page===key?'page':undefined} onClick={()=>toggle(false)}>
+            {items.map(key=><a key={key} href={'#'+key} tabIndex={showNav?0:undefined}
+              aria-current={page===key?'page':undefined} onClick={()=>toggle(false)}>
               <HugeiconsIcon size={17} icon={pages[key][1]} strokeWidth={1.6}/>{pages[key][0]}
             </a>)}
           </div>)}
