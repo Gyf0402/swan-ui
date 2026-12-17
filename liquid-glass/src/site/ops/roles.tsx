@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
@@ -33,8 +33,8 @@ const sameRoles = (a:string[], b:string[]) => a.length === b.length && a.every((
 const views = [{value:'permission',label:'按权限'},{value:'role',label:'按角色'}]
 const searchOptics = {shadow:.5,shadowOffset:.68,shadowSoftness:2.5}
 
-function RoleSheet({member,catalog,account,onClose,onSaved,notify}:{
-  member:Member; catalog:RoleItem[]; account:string
+function RoleSheet({member,catalog,account,trigger,onClose,onSaved,notify}:{
+  member:Member; catalog:RoleItem[]; account:string; trigger?:HTMLElement|null
   onClose:()=>void; onSaved:()=>void; notify:(message:string)=>void
 }){
   const [selected,setSelected] = useState<string[]>(member.roles)
@@ -42,15 +42,16 @@ function RoleSheet({member,catalog,account,onClose,onSaved,notify}:{
   const [error,showError] = useState('')
   const sheet = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLButtonElement>(null)
-  const previous = useRef<Element|null>(null)
+  // The row button that opened this sheet: Esc, 取消 and a backdrop click all put focus back on it.
+  const opener = useRef<HTMLElement|null>(null)
   useEffect(()=>{
-    previous.current = document.activeElement
+    opener.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     const prior = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     close.current?.focus()
     return ()=>{
       document.body.style.overflow = prior
-      if(previous.current instanceof HTMLElement) previous.current.focus()
+      if(opener.current?.isConnected) opener.current.focus()
     }
   },[])
   const dismiss = () => { if(!busy) onClose() }
@@ -185,7 +186,7 @@ const PermissionMatrix = memo(function PermissionMatrix({roles,permissions}:{rol
 })
 
 const MemberRow = memo(function MemberRow({member,self,canManage,edit}:{
-  member:Member;self:Member;canManage:boolean;edit:(member:Member)=>void
+  member:Member;self:Member;canManage:boolean;edit:(member:Member, trigger:HTMLElement)=>void
 }){
   const current = member.id===self.id
   const status = member.disabled?'账号已停用':member.legacyEditor?'旧版运营':member.owner?'最高权限':member.staff?'已分配':'无后台职责'
@@ -214,9 +215,10 @@ const MemberRow = memo(function MemberRow({member,self,canManage,edit}:{
       </>:<span className="or-unset">—</span>}
     </td>
     <td className="or-member-action">
-      {member.editable?<button type="button" className="sn-button" aria-haspopup="dialog" onClick={()=>edit(member)}>
+      {member.editable?<GlassButton size="sm" material="tinted" pull={false} className="or-member-trigger"
+        aria-haspopup="dialog" onClick={event=>edit(member,event.currentTarget)}>
         {member.roles.length?'调整权限':'分配职责'}
-      </button>:member.owner?<span className="or-readonly"><Icon name="lock" size={14}/>受保护</span>:
+      </GlassButton>:member.owner?<span className="or-readonly"><Icon name="lock" size={14}/>受保护</span>:
         current?<span className="or-readonly">本人不可改</span>:
         !canManage?<span className="or-readonly">只读</span>:null}
     </td>
@@ -228,6 +230,11 @@ export function Roles(props:Management){
   const [query,setQuery] = useState('')
   const [page,setPage] = useState(1)
   const [editing,setEditing] = useState<Member|null>(null)
+  const opener = useRef<HTMLElement|null>(null)
+  const startEditing = useCallback((member:Member,trigger:HTMLElement)=>{
+    opener.current = trigger
+    setEditing(member)
+  },[])
   const selfQuery = useData<RolesData>('/api/admin/roles?view=self', props.refresh)
   const canRead = !!selfQuery.data?.canReadDirectory
   const dirParams = new URLSearchParams({view:'staff',page:String(page),size:'20',...(query&&{q:query})})
@@ -296,7 +303,7 @@ export function Roles(props:Management){
           <thead><tr><th scope="col">成员</th><th scope="col">职责</th><th scope="col">状态</th><th scope="col">最近更新</th><th scope="col">操作</th></tr></thead>
           <tbody>
             {members.map(member=><MemberRow key={member.id} member={member} self={self}
-              canManage={data.canManage} edit={setEditing}/>)}
+              canManage={data.canManage} edit={startEditing}/>)}
           </tbody>
         </table>}
       {pages>1&&<div className="or-pagination">
@@ -309,6 +316,6 @@ export function Roles(props:Management){
 
     <PermissionMatrix roles={roles} permissions={permissions}/>
     {editing&&<RoleSheet key={editing.id+'-'+editing.revision} member={editing} catalog={roles} account={props.account}
-      onClose={()=>setEditing(null)} onSaved={()=>{ setEditing(null); refresh() }} notify={props.notify}/>}
+      trigger={opener.current} onClose={()=>setEditing(null)} onSaved={()=>{ setEditing(null); refresh() }} notify={props.notify}/>}
   </div>
 }
