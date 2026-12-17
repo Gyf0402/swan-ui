@@ -42,6 +42,14 @@ function summarize(rows) {
   return { rows: rows.length, sha256: sha256(hashes.join('\n')) }
 }
 
+// A local copy can change rows without touching the source files. Recompute
+// both per-table summaries and the batch digest before importing that copy.
+export function sealBatch(tables) {
+  const sealed = tables.map(table => ({ ...table, expected: summarize(table.rows) }))
+  const digest = sha256(JSON.stringify(sealed.map(t => [qualified(t), t.expected])))
+  return { tables: sealed, digest }
+}
+
 export function readBatch({ staged, inventory }) {
   const tables = []
   for (const schema of ['main', 'ops']) {
@@ -55,7 +63,7 @@ export function readBatch({ staged, inventory }) {
           if (v instanceof Uint8Array) return Buffer.from(v)
           return typeof v === 'bigint' ? String(v) : v
         }))
-        tables.push({ ...table, rows, expected: summarize(rows) })
+        tables.push({ ...table, rows })
       }
     } finally {
       db.close()
@@ -63,8 +71,7 @@ export function readBatch({ staged, inventory }) {
   }
   assert.equal(tables.length, 62)
   assert.deepEqual(tables.filter(t => !t.rows.length).map(t => t.name), ['sessions', 'member_recovery'])
-  const digest = sha256(JSON.stringify(tables.map(t => [qualified(t), t.expected])))
-  return { tables, digest }
+  return sealBatch(tables)
 }
 
 async function insertRows(db, table) {
@@ -113,6 +120,16 @@ async function verify(db, batch) {
     }
   }
   checks.push('SELECT 1 FROM ops.deletion_secrets s WHERE NOT EXISTS (SELECT 1 FROM ops.deletion_requests r WHERE r.owner = s.owner)')
+  // A section and a cover must belong to the same board, not merely exist.
+  // PostgreSQL text equality is case-sensitive, matching SQLite IDs exactly.
+  checks.push(`SELECT 1 FROM ops.project_board_items i
+    WHERE i.section_id <> '' AND NOT EXISTS (
+      SELECT 1 FROM ops.project_board_sections s
+      WHERE s.id = i.section_id AND s.board = i.board)`)
+  checks.push(`SELECT 1 FROM ops.project_boards b
+    WHERE b.cover_ref <> '' AND NOT EXISTS (
+      SELECT 1 FROM ops.project_board_items i
+      WHERE i.board = b.id AND i.item = b.cover_ref)`)
   const orphans = (await db.query(checks.join(' UNION ALL '))).rowCount
   assert.equal(orphans, 0, 'orphaned records')
   const details = {}
