@@ -1,0 +1,236 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Swan UI public read contracts",
+    "version": "1.0.0",
+    "description": "All four operations require an accepted Host and no account. Responses use application/json with UTF-8 and Cache-Control no-store. HEAD carries the same media type without a body."
+  },
+  "x-verification": {
+    "synthetic": "contract-http.test.mjs exercises the listed statuses, headers and JSON schemas on the local Node handler with disposable fixtures.",
+    "unverified": "Fields marked x-unverified come from source review. Synthetic coverage excludes production configuration, compression and external content."
+  },
+  "paths": {
+    "/api/roadmap": {
+      "x-inventory-auth": "公开",
+      "x-unsupported-method-status": 404,
+      "get": {
+        "operationId": "readRoadmap",
+        "summary": "Read tasks in file order",
+        "description": "The server accepts a leading BOM and preserves name whitespace. Unsupported methods fall through to 404.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "A non-empty projection of the task list.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": ["name", "status"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": { "type": "string", "pattern": "\\S" },
+                      "status": { "type": "string", "enum": ["done", "active", "planned"] }
+                    }
+                  }
+                },
+                "example": [{ "name": "Example task", "status": "active" }]
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/InvalidHost" },
+          "500": {
+            "description": "Malformed JSON in the task file.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "503": {
+            "description": "Missing file, empty list, wrong shape, blank name or unknown status.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "x-inventory-auth": "公开",
+      "x-unsupported-method-status": 405,
+      "get": {
+        "operationId": "readHealth",
+        "summary": "Check database and core file readiness",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ready.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object", "required": ["ok"], "additionalProperties": false,
+                  "properties": { "ok": { "type": "boolean", "const": true } }
+                },
+                "example": { "ok": true }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/InvalidHost" },
+          "503": {
+            "description": "Readiness check failed.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object", "required": ["ok"], "additionalProperties": false,
+                  "properties": { "ok": { "type": "boolean", "const": false } }
+                },
+                "example": { "ok": false }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "probeHealth",
+        "summary": "Return the readiness status without a body",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ready.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+          },
+          "403": {
+            "description": "Host rejected.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+          },
+          "503": {
+            "description": "Readiness check failed.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }
+          }
+        }
+      }
+    },
+    "/api/gallery": {
+      "x-inventory-auth": "同源",
+      "x-unsupported-method-status": 405,
+      "get": {
+        "operationId": "browseGallery",
+        "summary": "Browse visible components",
+        "description": "When supplied, Origin must match the site and Sec-Fetch-Site must be same-origin or none. The first value of each query parameter wins. Empty values use the default. Keyword searches stay in the browser.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "group", "in": "query",
+            "schema": { "type": "string", "enum": ["all", "glass", "community", "creator", "21st"], "default": "all" }
+          },
+          {
+            "name": "sort", "in": "query",
+            "schema": { "type": "string", "enum": ["featured", "popular", "latest"], "default": "featured" }
+          },
+          {
+            "name": "category", "in": "query",
+            "description": "Optional category key from the component catalogue.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "buttons", "forms", "pickers", "navigation", "overlays", "feedback", "cards",
+                "icons", "layout", "typography", "backgrounds", "effects", "media", "video",
+                "charts", "tables", "ai", "hero", "sections", "auth", "onboarding", "pricing",
+                "commerce", "code", "other"
+              ]
+            }
+          },
+          {
+            "name": "page", "in": "query",
+            "description": "After Number conversion the value must be a positive safe integer. Pages beyond the end return the last page, or page one when empty.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "default": 1 }
+          },
+          {
+            "name": "preview", "in": "query",
+            "description": "Only the literal string 1 in the 21st group restricts results to entries with an image or tile.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One browse page with category counts and whole-library source totals.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["revision", "page", "items", "counts", "sources", "previews", "total", "quiet", "refreshIn"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "revision": { "type": "integer", "minimum": 0 },
+                    "page": { "type": "integer", "minimum": 1 },
+                    "items": {
+                      "type": "array", "maxItems": 24,
+                      "items": {
+                        "type": "object", "required": ["id"], "additionalProperties": false,
+                        "properties": {
+                          "id": { "type": "string", "minLength": 1 },
+                          "snapshot": { "type": "object", "x-unverified": "Imported entry details" },
+                          "work": { "type": "object", "x-unverified": "Published creator entry details" }
+                        }
+                      }
+                    },
+                    "counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+                    "sources": {
+                      "type": "object", "required": ["all", "glass", "community", "creator", "21st"],
+                      "additionalProperties": { "type": "integer", "minimum": 0 }
+                    },
+                    "previews": { "type": "integer", "minimum": 0 },
+                    "total": { "type": "integer", "minimum": 0 },
+                    "quiet": { "type": "boolean" },
+                    "refreshIn": {
+                      "type": ["integer", "null"], "minimum": 1,
+                      "x-unverified": "Only null observed. Scheduled refresh intervals are in seconds."
+                    }
+                  }
+                },
+                "example": {
+                  "revision": 0, "page": 1, "items": [], "counts": {},
+                  "sources": { "all": 0, "glass": 0, "community": 0, "creator": 0, "21st": 0 },
+                  "previews": 0, "total": 0, "quiet": false, "refreshIn": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid group, category, page or sort.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "Host, Origin or Sec-Fetch-Site rejected.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "headers": {
+      "NoStore": { "required": true, "schema": { "type": "string", "const": "no-store" } }
+    },
+    "responses": {
+      "InvalidHost": {
+        "description": "Host rejected.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "additionalProperties": false,
+        "properties": { "error": { "type": "string", "minLength": 1 } }
+      }
+    }
+  }
+}

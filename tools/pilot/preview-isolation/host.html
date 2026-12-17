@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Local preview rehearsal</title>
+<main>
+  <output>Awaiting review</output>
+  <button id="run">Start preview</button>
+  <button id="cancel" disabled>Cancel</button>
+  <section aria-label="Preview"></section>
+</main>
+<script nonce="__NONCE__">
+  const statusLine = document.querySelector('output')
+  const run = document.querySelector('#run')
+  const cancel = document.querySelector('#cancel')
+  const viewport = document.querySelector('section')
+  const controls = new AbortController()
+  let permitted = true
+  let revision = 1
+  let sequence = 0
+  let pending
+  let visible
+
+  function detach() {
+    if (!pending) return
+    clearTimeout(pending.timer)
+    window.removeEventListener('message', pending.receive)
+    pending = undefined
+    cancel.disabled = true
+  }
+
+  function reset(reason) {
+    detach()
+    viewport.replaceChildren()
+    visible = undefined
+    statusLine.textContent = reason
+    run.textContent = 'Retry preview'
+    run.disabled = false
+  }
+
+  function start(scenario = 'normal') {
+    if (controls.signal.aborted) return
+    if (!permitted) return reset('Permission required')
+    if (pending) {
+      pending.frame.remove()
+      detach()
+    }
+    if (visible) visible.inert = true
+    const task = ++sequence
+    const token = crypto.randomUUID()
+    const frame = document.createElement('iframe')
+    frame.title = 'Synthetic component'
+    frame.sandbox = 'allow-scripts'
+    frame.referrerPolicy = 'no-referrer'
+    frame.hidden = true
+    frame.src = '__PREVIEW__/#' + new URLSearchParams({task, token, revision, scenario})
+
+    function receive(event) {
+      const msg = event.data
+      if (pending?.task !== task || event.origin !== 'null' || event.source !== frame.contentWindow ||
+          msg?.channel !== 'pilot' || msg.task !== task || msg.revision !== revision || msg.token !== token) return
+      if (msg.type === 'quota') return reset('Component too large')
+      if (msg.type !== 'ready') return
+      detach()
+      visible?.remove()
+      visible = frame
+      frame.hidden = false
+      statusLine.textContent = 'Ready r' + revision
+      run.textContent = 'Restart preview'
+      run.disabled = false
+    }
+
+    statusLine.textContent = 'Loading r' + revision
+    run.disabled = true
+    cancel.disabled = false
+    const timer = setTimeout(() => {
+      if (pending?.task === task) reset('Timed out')
+    }, 12000)
+    pending = {task, frame, timer, receive}
+    window.addEventListener('message', receive)
+    viewport.append(frame)
+  }
+
+  function edit(scenario) {
+    revision++
+    start(scenario)
+  }
+
+  function unmount() {
+    controls.abort()
+    reset('Closed')
+    document.querySelector('main').remove()
+  }
+
+  run.addEventListener('click', () => start(), {signal: controls.signal})
+  cancel.addEventListener('click', () => reset('Cancelled'), {signal: controls.signal})
+  window.addEventListener('pagehide', unmount, {signal: controls.signal})
+  if (location.pathname === '/author') start()
+</script>
+</html>

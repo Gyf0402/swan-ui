@@ -17,7 +17,7 @@ test('rejects restricted paths and index modes before opening any blobs', () => 
     'cache/data.sql', '.npmrc', '.gitmodules', 'forced.txt', 'line\nbreak.txt',
     '.github/workflows/secrets.yaml', 'deploy/site-production.yml',
   ].map(path => entry(path))
-  restricted.push(entry('link', '120000'), entry('module', '160000'), entry('conflict', '100644', '2'))
+  restricted.push(entry('private-link', '120000'), entry('private-module', '160000'), entry('private-conflict', '100644', '2'))
   const accepted = [entry('deploy/.env.example'), entry('scripts/task.mjs', '100755'),
     entry('.github/workflows/swan-production.yml')]
   const errors = checkRepository([...restricted, ...accepted], new Set(['forced.txt']), entries => {
@@ -25,6 +25,57 @@ test('rejects restricted paths and index modes before opening any blobs', () => 
     return []
   })
   assert.equal(errors.length, restricted.length)
+  for (const [i, error] of errors.entries()) {
+    assert.ok(error.startsWith('Index entry ' + (i + 1) + ' '))
+    assert.ok(!error.includes(restricted[i].path))
+  }
+})
+
+test('the public repository rejects SQL before reading even correctly named private sources', () => {
+  const files = {
+    'docs/backend/sql-review.md': 'Use synthetic examples for SQL review.',
+    'apps/api/migrations/000001_create_samples.sql': '-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 2;',
+    'apps/api/internal/samples/queries/list_samples.sql': '-- name: ListSamples :many\r\nSELECT 1;',
+    'apps/api/migrations/invalid.SQL': '',
+    'apps/api/internal/samples/queries/nested/private-marker.sQl': 'private-body',
+    'private-marker.sql.gz': Buffer.from([0, 255]),
+  }
+  const errors = checkRepository(Object.keys(files).map(path => entry(path)), new Set(), entries => {
+    assert.deepEqual(entries, [entry('docs/backend/sql-review.md')])
+    return entries.map(({ path }) => ({ path, data: Buffer.from(files[path]) }))
+  })
+  assert.equal(errors.length, 5)
+  for (const error of errors) assert.match(error, /SQL files are prohibited in this public repository/)
+  assert.match(errors[0], /^Index entry 2 /)
+  assert.doesNotMatch(errors.join('\n'), /apps|samples|private-marker|private-body|SELECT/i)
+})
+
+test('database files, exports and backups stay blocked with secondary extensions', () => {
+  const entries = ['db', 'db-wal', 'db.gz', 'sqlite3', 'sqlite-shm', 'dump', 'DUMP.zst', 'bak', 'backup', 'snapshot.xz']
+    .map(suffix => entry('private-marker.' + suffix))
+  const errors = checkRepository(entries, new Set(['private-marker.db', 'private-marker.bak']), allowed => {
+    assert.deepEqual(allowed, [])
+    return []
+  })
+  assert.equal(errors.length, entries.length)
+  for (const error of errors) assert.match(error, /remove databases, dumps and backups/)
+  assert.doesNotMatch(errors.join('\n'), /private-marker/)
+})
+
+test('rejects non-portable paths without echoing them on either Windows or Linux', () => {
+  const paths = [
+    '/private-marker/file', 'C:/private-marker/file', 'private-marker\\file.sql', 'private-marker/../file',
+    'private-marker/./file', 'private-marker//file', 'private-marker./file', 'private-marker /file',
+    'private-marker.sql.', 'private-marker.sql ', 'private-marker.sql:stream', 'private-marker\nfile',
+    'private-marker\u202efile', 'private-marker\u2028file',
+  ]
+  const errors = checkRepository(paths.map(path => entry(path)), new Set(), allowed => {
+    assert.deepEqual(allowed, [])
+    return []
+  })
+  assert.equal(errors.length, paths.length)
+  for (const error of errors) assert.match(error, /use a portable repository-relative path/)
+  assert.doesNotMatch(errors.join('\n'), /private-marker/)
 })
 
 test('accepts staged files, directories, images, escaped URLs and non-local links', () => {
