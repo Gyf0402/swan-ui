@@ -12,6 +12,14 @@ Import only the [src](src) directory into Swan Studio and open [index.tsx](src/i
 4. Scrub the time slider or play the 1.2 second comparison once. Reduced motion keeps manual scrubbing and a midpoint shortcut. Copy CSS copies the function. If clipboard access fails, copy the selected text manually.
 5. Run the demo again in Studio to restore the initial curve and midpoint.
 
+### Check that cancelling a drag preserves the field edit
+
+1. Select 回弹 and change point 1's X from `0.32` to `0.60`. Without pressing Enter, drag point 2 on the graph.
+2. Press Escape during the drag or cancel the touch gesture with `pointercancel`. Point 2 should return to `(0.28, 1.32)`. Point 1's X should keep the value `0.60` committed when the field lost focus.
+3. Select 回弹 again and enter `0.60` as before. Drag point 1 to the right by a tenth of the plot width. X should reach about `0.70`. Escape should restore `0.60`. Drag again and release to keep the new coordinates.
+
+### Check the overshoot range
+
 Each lane has two ticks for the start and finish, with space for overshoot on both sides. Scrub to these times to check the extremes. The linear readout should match the elapsed time.
 
 | Coordinates | Time | Eased progress |

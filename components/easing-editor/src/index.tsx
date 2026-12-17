@@ -19,10 +19,9 @@ type Point = 0 | 1
 type Drag = {
   id: number
   point: Point
-  start: Curve
-  last: Curve
-  left: number
-  top: number
+  curves?: { start: Curve; last: Curve }
+  x: number
+  y: number
   width: number
   height: number
 }
@@ -161,7 +160,8 @@ export function EasingEditor({ value, onChange, label = '缓动曲线', disabled
     drag.current = null
     grab(false)
     if (plot.current?.hasPointerCapture(current.id)) plot.current.releasePointerCapture(current.id)
-    if (restore && !disabled && !same(current.start, current.last)) onChange(current.start)
+    const { curves } = current
+    if (restore && !disabled && curves && !same(curves.start, curves.last)) onChange(curves.start)
   }
   useLayoutEffect(() => { if (disabled) finish(false) }, [disabled])
 
@@ -193,12 +193,10 @@ export function EasingEditor({ value, onChange, label = '缓动曲线', disabled
     const diff = distance(0) - distance(2)
     const point = Math.abs(diff) < 1 ? active : diff < 0 ? 0 : 1
     event.preventDefault()
-    const index = point * 2
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = {
-      id: event.pointerId, point, start: v, last: v, width, height,
-      left: event.clientX - v[index] * width,
-      top: event.clientY - y(v[index + 1]) / 200 * height,
+      id: event.pointerId, point, width, height,
+      x: event.clientX, y: event.clientY,
     }
     choose(point)
     grab(true)
@@ -208,12 +206,15 @@ export function EasingEditor({ value, onChange, label = '缓动曲线', disabled
   function move(event: PointerEvent<HTMLDivElement>) {
     const d = drag.current
     if (!d || event.pointerId !== d.id || disabled) return
+    // Focusing the point on pointerdown can commit a field. Read the
+    // parent's updated curve on the next pointer event, before applying deltas.
+    const curves = d.curves ??= { start: v, last: v }
     const i = d.point * 2
     const next: [number, number, number, number] = [...v]
-    next[i] = limit(i, (event.clientX - d.left) / d.width)
-    next[i + 1] = limit(i + 1, 1.5 - 2 * (event.clientY - d.top) / d.height)
-    if (same(next, d.last)) return
-    d.last = next
+    next[i] = limit(i, curves.start[i] + (event.clientX - d.x) / d.width)
+    next[i + 1] = limit(i + 1, curves.start[i + 1] - 2 * (event.clientY - d.y) / d.height)
+    if (same(next, curves.last)) return
+    curves.last = next
     change(next)
   }
 
