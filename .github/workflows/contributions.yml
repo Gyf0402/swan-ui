@@ -159,6 +159,7 @@ jobs:
           npm install --global pnpm@10.8.1 --ignore-scripts --no-audit --no-fund
           pnpm --dir liquid-glass install --frozen-lockfile --ignore-scripts
           npm --prefix prototype ci --ignore-scripts --no-fund --no-audit
+          npm --prefix tools/pilot/postgres ci --ignore-scripts --no-audit --no-fund
       - name: Test gallery manifest and roadmap routes
         run: |
           trap 'printf "## 目录与路由清单检查失败\n\n安装锁定依赖后，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
@@ -173,8 +174,15 @@ jobs:
           trap 'printf "## Go 试点检查失败\n\n请使用 Go 1.26 系列，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
           go -C tools/pilot/roadmap test -count=1 ./...
           node tools/pilot/roadmap/compare.mjs
-          go -C tools/pilot/gallery test -count=1 ./...
+          go -C tools/pilot/gallery test -race -count=1 ./...
           go -C tools/pilot/gallery vet ./...
+      - name: Compare synthetic access, rollback and restore
+        run: |
+          trap 'printf "## 角色、身份或临时数据库演练失败\n\n在仓库根目录按 docs/backend/migration-map.md 准备依赖，逐条复查。\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
+          node --test tools/pilot/access/*.test.mjs
+          # These rehearsals require exclusive use of the same loopback port.
+          node tools/pilot/postgres/board-check.mjs
+          node tools/pilot/postgres/drill.mjs
       - name: Compile contributor examples and run unit tests
         run: |
           trap 'printf "## 组件编译或单元测试失败\n\n安装锁定依赖后，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
