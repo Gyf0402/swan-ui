@@ -1,0 +1,1517 @@
+{
+  "version": 1,
+  "counts": {
+    "api": 79,
+    "other": 3,
+    "actions": 146
+  },
+  "routes": [
+    {
+      "path": "/api/21st",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "snapshot-store",
+      "statuses": [
+        200,
+        304,
+        429
+      ]
+    },
+    {
+      "path": "/api/21st/:id",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "snapshot-store",
+      "statuses": [
+        200,
+        404,
+        429
+      ]
+    },
+    {
+      "path": "/api/21st/:id/image",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "snapshot-store",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    {
+      "path": "/api/21st/:id/preview",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库，iframe",
+      "actions": [],
+      "module": "preview-frame",
+      "statuses": [
+        200,
+        403,
+        404,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/21st/:id/tile/:tag.webp",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "snapshot-store",
+      "statuses": [
+        200,
+        304,
+        404
+      ]
+    },
+    {
+      "path": "/api/21st/tiles",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "gallery-tiles",
+      "statuses": [
+        200,
+        400
+      ]
+    },
+    {
+      "path": "/api/21st/visual",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "visual-index",
+      "statuses": [
+        200,
+        304,
+        409,
+        429
+      ]
+    },
+    {
+      "path": "/api/account",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [
+        "bind",
+        "bindCode",
+        "close",
+        "closeCode",
+        "consent",
+        "export",
+        "password",
+        "recoveryKey",
+        "revokeKey"
+      ],
+      "module": "member-life",
+      "statuses": [
+        200,
+        400,
+        401,
+        403,
+        409,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/admin/audit",
+      "methods": [
+        "GET"
+      ],
+      "auth": "audit.read",
+      "actions": [],
+      "module": "operations",
+      "statuses": [
+        200,
+        400
+      ],
+      "permissions": {
+        "GET": "audit.read"
+      }
+    },
+    {
+      "path": "/api/admin/badges",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "review.read / trust.manage",
+      "actions": [
+        "approve",
+        "reject",
+        "revoke"
+      ],
+      "module": "creator-network",
+      "statuses": [
+        200,
+        400,
+        403,
+        404,
+        409
+      ],
+      "permissions": {
+        "GET": "review.read",
+        "PATCH": "trust.manage"
+      }
+    },
+    {
+      "path": "/api/admin/business",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "finance.read / finance.manage",
+      "actions": [
+        "approve",
+        "campaign",
+        "couponSave",
+        "couponToggle",
+        "deny",
+        "settings"
+      ],
+      "module": "demo-commerce",
+      "statuses": [
+        200,
+        400,
+        403,
+        404,
+        409
+      ],
+      "permissions": {
+        "GET": "finance.read",
+        "PATCH": "finance.manage"
+      },
+      "actionPermissions": {
+        "settings": "finance.settings"
+      }
+    },
+    {
+      "path": "/api/admin/cases",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "review.read / trust.manage",
+      "actions": [
+        "answer",
+        "hide",
+        "reject",
+        "restore"
+      ],
+      "module": "rights",
+      "statuses": [
+        200,
+        400,
+        403,
+        409
+      ],
+      "permissions": {
+        "GET": "review.read",
+        "PATCH": "trust.manage"
+      }
+    },
+    {
+      "path": "/api/admin/curate",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "content.read / content.edit",
+      "actions": [
+        "batch",
+        "candidate",
+        "challengeSave",
+        "challengeState",
+        "channel",
+        "collectionReview",
+        "commentModerate",
+        "commentReportReview",
+        "entryReview",
+        "inspect",
+        "omit",
+        "pick",
+        "reopen",
+        "submit",
+        "sync",
+        "unpick",
+        "workReportReview"
+      ],
+      "module": "curation",
+      "statuses": [
+        200,
+        400,
+        403,
+        404,
+        409,
+        429,
+        502
+      ],
+      "permissions": {
+        "GET": "content.read",
+        "PATCH": "content.edit"
+      }
+    },
+    {
+      "path": "/api/admin/delivery",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "owner",
+      "actions": [
+        "policy",
+        "smtp",
+        "test"
+      ],
+      "module": "member-life",
+      "statuses": [
+        200,
+        400,
+        403,
+        409,
+        429,
+        503
+      ],
+      "permissions": {
+        "GET": "owner",
+        "PATCH": "owner"
+      }
+    },
+    {
+      "path": "/api/admin/engagement",
+      "methods": [
+        "GET"
+      ],
+      "auth": "analytics.read",
+      "actions": [],
+      "module": "traffic",
+      "statuses": [
+        200,
+        400
+      ],
+      "permissions": {
+        "GET": "analytics.read"
+      }
+    },
+    {
+      "path": "/api/admin/features",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "content.read / content.edit",
+      "actions": [
+        "draft",
+        "pause",
+        "remove",
+        "schedule"
+      ],
+      "module": "editorial",
+      "statuses": [
+        200,
+        400,
+        404,
+        409
+      ],
+      "permissions": {
+        "GET": "content.read",
+        "PATCH": "content.edit"
+      }
+    },
+    {
+      "path": "/api/admin/feedback",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "support.read / support.manage",
+      "actions": [
+        "accept",
+        "claim",
+        "release",
+        "reply",
+        "resolve"
+      ],
+      "module": "support",
+      "statuses": [
+        200,
+        400,
+        403,
+        404,
+        409
+      ],
+      "permissions": {
+        "GET": "support.read",
+        "PATCH": "support.manage"
+      }
+    },
+    {
+      "path": "/api/admin/health",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "owner",
+      "actions": [],
+      "module": "health-center",
+      "statuses": [
+        200
+      ],
+      "permissions": {
+        "GET": "owner",
+        "PATCH": "owner"
+      }
+    },
+    {
+      "path": "/api/admin/invitations",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "owner",
+      "actions": [
+        "issue",
+        "revoke"
+      ],
+      "module": "invitations",
+      "statuses": [
+        200,
+        400,
+        409
+      ],
+      "permissions": {
+        "GET": "owner",
+        "PATCH": "owner"
+      }
+    },
+    {
+      "path": "/api/admin/member",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "owner",
+      "actions": [
+        "authorize",
+        "cancel",
+        "send",
+        "signOut"
+      ],
+      "module": "member-admin",
+      "statuses": [
+        200,
+        400,
+        403,
+        404,
+        409,
+        429,
+        503
+      ],
+      "permissions": {
+        "GET": "owner",
+        "PATCH": "owner"
+      }
+    },
+    {
+      "path": "/api/admin/overview",
+      "methods": [
+        "GET"
+      ],
+      "auth": "dashboard.read",
+      "actions": [],
+      "module": "operations",
+      "statuses": [
+        200,
+        400
+      ],
+      "permissions": {
+        "GET": "dashboard.read"
+      }
+    },
+    {
+      "path": "/api/admin/quality",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "quality.read / quality.manage",
+      "actions": [
+        "assign",
+        "batch",
+        "defer",
+        "note",
+        "reopen",
+        "resolve",
+        "scan"
+      ],
+      "module": "ops-quality",
+      "statuses": [
+        200,
+        400,
+        403,
+        404,
+        409
+      ],
+      "permissions": {
+        "GET": "quality.read",
+        "PATCH": "quality.manage"
+      },
+      "actionPermissions": {
+        "note": "quality.note"
+      }
+    },
+    {
+      "path": "/api/admin/readiness",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "owner",
+      "actions": [],
+      "module": "operations-center",
+      "statuses": [
+        200,
+        400,
+        409
+      ],
+      "permissions": {
+        "GET": "owner",
+        "PATCH": "owner"
+      }
+    },
+    {
+      "path": "/api/admin/recommend",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "recommend.read / recommend.manage",
+      "actions": [
+        "hide",
+        "pin",
+        "policy",
+        "restore"
+      ],
+      "module": "recommendations",
+      "statuses": [
+        200,
+        400,
+        404,
+        409
+      ],
+      "permissions": {
+        "GET": "recommend.read",
+        "PATCH": "recommend.manage"
+      }
+    },
+    {
+      "path": "/api/admin/resources",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "content.read / content.edit",
+      "actions": [],
+      "module": "operations",
+      "statuses": [
+        200,
+        400,
+        404
+      ],
+      "permissions": {
+        "GET": "content.read",
+        "PATCH": "content.edit"
+      }
+    },
+    {
+      "path": "/api/admin/review",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "review.read / review.decide",
+      "actions": [
+        "approve",
+        "hide",
+        "reject",
+        "resolve"
+      ],
+      "module": "studio",
+      "statuses": [
+        200,
+        400,
+        403,
+        404,
+        409
+      ],
+      "permissions": {
+        "GET": "review.read",
+        "PATCH": "review.decide"
+      }
+    },
+    {
+      "path": "/api/admin/roles",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "authenticated / roles.manage",
+      "actions": [],
+      "module": "ops-roles",
+      "statuses": [
+        200,
+        400,
+        403,
+        404,
+        409
+      ],
+      "permissions": {
+        "GET": "authenticated",
+        "PATCH": "roles.manage"
+      }
+    },
+    {
+      "path": "/api/admin/settings",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "owner",
+      "actions": [],
+      "module": "operations",
+      "statuses": [
+        200,
+        400,
+        409
+      ],
+      "permissions": {
+        "GET": "owner",
+        "PATCH": "owner"
+      }
+    },
+    {
+      "path": "/api/admin/today",
+      "methods": [
+        "GET"
+      ],
+      "auth": "dashboard.read",
+      "actions": [],
+      "module": "operations-center",
+      "statuses": [
+        200
+      ],
+      "permissions": {
+        "GET": "dashboard.read"
+      }
+    },
+    {
+      "path": "/api/admin/users",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "members.read / owner",
+      "actions": [],
+      "module": "operations",
+      "statuses": [
+        200,
+        400,
+        403,
+        404
+      ],
+      "permissions": {
+        "GET": "members.read",
+        "PATCH": "owner"
+      }
+    },
+    {
+      "path": "/api/ai/access",
+      "methods": [
+        "GET"
+      ],
+      "auth": "AI",
+      "actions": [],
+      "module": "ai-api",
+      "statuses": [
+        200,
+        400,
+        429
+      ]
+    },
+    {
+      "path": "/api/ai/file",
+      "methods": [
+        "GET"
+      ],
+      "auth": "AI",
+      "actions": [],
+      "module": "ai-api",
+      "statuses": [
+        200,
+        400,
+        404,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/ai/item",
+      "methods": [
+        "GET"
+      ],
+      "auth": "AI",
+      "actions": [],
+      "module": "ai-api",
+      "statuses": [
+        200,
+        400,
+        404,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/ai/overview",
+      "methods": [
+        "GET"
+      ],
+      "auth": "AI",
+      "actions": [],
+      "module": "ai-api",
+      "statuses": [
+        200,
+        400,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/ai/search",
+      "methods": [
+        "GET"
+      ],
+      "auth": "AI",
+      "actions": [],
+      "module": "ai-api",
+      "statuses": [
+        200,
+        400,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/avatar/:id",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "可选",
+      "actions": [],
+      "module": "creator-network",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    {
+      "path": "/api/board",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源，分享凭证",
+      "actions": [],
+      "module": "project-boards",
+      "statuses": [
+        200,
+        400,
+        404
+      ]
+    },
+    {
+      "path": "/api/boards",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [
+        "arrange",
+        "create",
+        "delete",
+        "duplicate",
+        "export",
+        "itemAdd",
+        "itemMove",
+        "itemRemove",
+        "itemSave",
+        "itemsRemove",
+        "save",
+        "sectionAdd",
+        "sectionOrder",
+        "sectionRemove",
+        "sectionSave",
+        "share",
+        "unshare"
+      ],
+      "module": "project-boards",
+      "statuses": [
+        200,
+        400,
+        401,
+        404,
+        409
+      ]
+    },
+    {
+      "path": "/api/charts",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "desk",
+      "statuses": [
+        200,
+        400
+      ]
+    },
+    {
+      "path": "/api/community",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源，可选",
+      "actions": [],
+      "module": "studio",
+      "statuses": [
+        200,
+        400,
+        404,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/creator",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源，可选",
+      "actions": [],
+      "module": "creator-network",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    {
+      "path": "/api/desk",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "auth": "会员",
+      "actions": [
+        "clear",
+        "deleteFolder",
+        "file",
+        "forget",
+        "newFolder",
+        "pause",
+        "rename",
+        "save",
+        "unsave"
+      ],
+      "module": "desk",
+      "statuses": [
+        200,
+        400,
+        401,
+        404,
+        409
+      ]
+    },
+    {
+      "path": "/api/discover",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "editorial",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "path": "/api/engagement",
+      "methods": [
+        "POST"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "traffic",
+      "statuses": [
+        204,
+        400,
+        429
+      ]
+    },
+    {
+      "path": "/api/features/:id/:lang.jpg",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "公开",
+      "actions": [],
+      "module": "feature-cover",
+      "statuses": [
+        200,
+        404,
+        503
+      ]
+    },
+    {
+      "path": "/api/feedback",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [
+        "close",
+        "create",
+        "follow"
+      ],
+      "module": "support",
+      "statuses": [
+        200,
+        400,
+        401,
+        404,
+        409,
+        429
+      ]
+    },
+    {
+      "path": "/api/gallery",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "gallery-query",
+      "statuses": [
+        200,
+        400
+      ]
+    },
+    {
+      "path": "/api/generation",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [
+        "cancel",
+        "confirm",
+        "reject",
+        "start"
+      ],
+      "module": "generation",
+      "statuses": [
+        200,
+        400,
+        401,
+        403,
+        404,
+        409,
+        410,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/health",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "公开",
+      "actions": [],
+      "module": "server",
+      "statuses": [
+        200,
+        503
+      ]
+    },
+    {
+      "path": "/api/inbox",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [
+        "delete",
+        "read",
+        "readAll"
+      ],
+      "module": "creator-network",
+      "statuses": [
+        200,
+        400,
+        401,
+        409
+      ]
+    },
+    {
+      "path": "/api/insights",
+      "methods": [
+        "GET"
+      ],
+      "auth": "会员",
+      "actions": [],
+      "module": "creator-insights",
+      "statuses": [
+        200,
+        400,
+        401,
+        404
+      ]
+    },
+    {
+      "path": "/api/login",
+      "methods": [
+        "POST"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "server",
+      "statuses": [
+        200,
+        400,
+        401,
+        403,
+        429,
+        503,
+        504
+      ]
+    },
+    {
+      "path": "/api/logout",
+      "methods": [
+        "POST"
+      ],
+      "auth": "同源，可选",
+      "actions": [],
+      "module": "server",
+      "statuses": [
+        200,
+        409
+      ]
+    },
+    {
+      "path": "/api/market",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员，演示限定",
+      "actions": [
+        "cancel",
+        "order",
+        "pay",
+        "planOrder",
+        "planQuote",
+        "quote",
+        "refund",
+        "reprice",
+        "withdraw"
+      ],
+      "module": "demo-commerce",
+      "statuses": [
+        200,
+        400,
+        401,
+        403,
+        404,
+        409
+      ]
+    },
+    {
+      "path": "/api/me",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源，可选",
+      "actions": [],
+      "module": "server",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "path": "/api/network",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [
+        "album",
+        "apply",
+        "collectionRemove",
+        "collectionSave",
+        "comment",
+        "deleteComment",
+        "editComment",
+        "entrySubmit",
+        "entryWithdraw",
+        "follow",
+        "hideComment",
+        "profile",
+        "react",
+        "removeAlbum",
+        "reportComment",
+        "restoreComment"
+      ],
+      "module": "creator-network",
+      "statuses": [
+        200,
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ]
+    },
+    {
+      "path": "/api/policy",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "member-life",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "path": "/api/popular",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "desk",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "path": "/api/profile-cover/:id",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "可选",
+      "actions": [],
+      "module": "creator-network",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    {
+      "path": "/api/publication",
+      "methods": [
+        "GET"
+      ],
+      "auth": "公开",
+      "actions": [],
+      "module": "publication",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "path": "/api/register",
+      "methods": [
+        "POST"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "server",
+      "statuses": [
+        200,
+        400,
+        403,
+        409,
+        429,
+        503,
+        504
+      ]
+    },
+    {
+      "path": "/api/related",
+      "methods": [
+        "GET"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "recommendations",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    {
+      "path": "/api/reset",
+      "methods": [
+        "POST"
+      ],
+      "auth": "同源，分支凭证",
+      "actions": [
+        "cancelClose",
+        "cancelCloseCode",
+        "recover",
+        "request",
+        "reset"
+      ],
+      "module": "member-life",
+      "statuses": [
+        200,
+        400,
+        409,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/rights",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [
+        "withdraw"
+      ],
+      "module": "rights",
+      "statuses": [
+        200,
+        400,
+        401,
+        409,
+        429
+      ]
+    },
+    {
+      "path": "/api/roadmap",
+      "methods": [
+        "GET"
+      ],
+      "auth": "公开",
+      "actions": [],
+      "module": "server",
+      "statuses": [
+        200,
+        404,
+        500,
+        503
+      ]
+    },
+    {
+      "path": "/api/showcase/:id/cover",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "公开",
+      "actions": [],
+      "module": "studio",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    {
+      "path": "/api/showcase/:id/draft",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "会员",
+      "actions": [],
+      "module": "studio",
+      "statuses": [
+        200,
+        401,
+        404
+      ]
+    },
+    {
+      "path": "/api/showcase/:id/preview",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "公开",
+      "actions": [],
+      "module": "studio",
+      "statuses": [
+        200,
+        400,
+        404
+      ]
+    },
+    {
+      "path": "/api/sites",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "motion-store",
+      "statuses": [
+        200,
+        429
+      ]
+    },
+    {
+      "path": "/api/sites/:id",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "motion-store",
+      "statuses": [
+        200,
+        404,
+        429
+      ]
+    },
+    {
+      "path": "/api/sites/:id/concept",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库，iframe",
+      "actions": [],
+      "module": "prompt-layouts",
+      "statuses": [
+        200,
+        403,
+        404,
+        429
+      ]
+    },
+    {
+      "path": "/api/sites/:id/html",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库，iframe",
+      "actions": [],
+      "module": "site-preview",
+      "statuses": [
+        200,
+        403,
+        404,
+        429
+      ]
+    },
+    {
+      "path": "/api/sites/:id/source",
+      "methods": [
+        "GET"
+      ],
+      "auth": "案例库",
+      "actions": [],
+      "module": "motion-store",
+      "statuses": [
+        200,
+        404,
+        429
+      ]
+    },
+    {
+      "path": "/api/state",
+      "methods": [
+        "PATCH"
+      ],
+      "auth": "会员",
+      "actions": [],
+      "module": "server",
+      "statuses": [
+        200,
+        400,
+        401,
+        409
+      ]
+    },
+    {
+      "path": "/api/studio",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [
+        "delete",
+        "history",
+        "report",
+        "save",
+        "submit",
+        "unpublish",
+        "withdraw"
+      ],
+      "module": "studio",
+      "statuses": [
+        200,
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ]
+    },
+    {
+      "path": "/api/studio/preview",
+      "methods": [
+        "POST"
+      ],
+      "auth": "会员",
+      "actions": [],
+      "module": "studio",
+      "statuses": [
+        200,
+        400,
+        401,
+        409,
+        429,
+        503
+      ]
+    },
+    {
+      "path": "/api/upstream/liquid-glass",
+      "methods": [
+        "GET"
+      ],
+      "auth": "公开",
+      "actions": [],
+      "module": "upstream-monitor",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "path": "/api/visit",
+      "methods": [
+        "POST"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "traffic",
+      "statuses": [
+        204,
+        400,
+        429
+      ]
+    },
+    {
+      "path": "/api/work-event",
+      "methods": [
+        "POST"
+      ],
+      "auth": "同源",
+      "actions": [],
+      "module": "creator-insights",
+      "statuses": [
+        204,
+        400,
+        429
+      ]
+    },
+    {
+      "path": "/mcp",
+      "methods": [
+        "POST"
+      ],
+      "auth": "MCP",
+      "actions": [],
+      "module": "ai-mcp",
+      "statuses": [
+        200,
+        202,
+        400,
+        403,
+        404,
+        405,
+        413,
+        415,
+        429
+      ]
+    },
+    {
+      "path": "/preview-assets/:key.:format",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "本机缓存，公网须已登记",
+      "actions": [],
+      "module": "preview-assets",
+      "statuses": [
+        200,
+        206,
+        404,
+        416,
+        502
+      ]
+    },
+    {
+      "path": "/preview-assets/hdri/:name.hdr",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "auth": "公开",
+      "actions": [],
+      "module": "preview-assets",
+      "statuses": [
+        200,
+        404
+      ]
+    }
+  ]
+}
