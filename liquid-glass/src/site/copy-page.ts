@@ -1,7 +1,8 @@
 export type PageCopyStatus = 'copied' | 'copyFailed' | 'markdownFailed' | null
 
 // A new click or a change of page invalidates pending results and the old checkmark.
-export function createPageCopy(report: (status: PageCopyStatus) => void) {
+// An explicit lifetime makes both success and failure transient in compact controls.
+export function createPageCopy(report: (status: PageCopyStatus) => void, transientMs?: number) {
   let request = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   function dispose() {
@@ -16,7 +17,9 @@ export function createPageCopy(report: (status: PageCopyStatus) => void) {
     const finish = (status: PageCopyStatus) => {
       if (current !== request) return
       report(status)
-      if (status === 'copied') timer = setTimeout(() => report(null), 1400)
+      if (status === 'copied' || transientMs !== undefined) {
+        timer = setTimeout(() => report(null), transientMs ?? 1400)
+      }
     }
 
     if (typeof text !== 'string' && clipboard?.write && typeof ClipboardItem !== 'undefined') {

@@ -139,3 +139,35 @@ test('failed Markdown never reaches writeText, even without ClipboardItem suppor
   assert.equal(states.at(-1), 'markdownFailed')
   assert.equal(writes, 0)
 })
+
+test('setup copy keeps only the last action and expires both outcomes after 1700 ms', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const states = []
+  const setup = createPageCopy(status => states.push(status), 1700)
+  const first = Promise.withResolvers()
+  const old = setup.copy('command', { writeText: () => first.promise })
+  await setup.copy('configuration', { writeText: async () => {} })
+  t.mock.timers.tick(900)
+  first.reject(new Error('late denial'))
+  await old
+  assert.deepEqual(states, [null, null, 'copied'])
+  t.mock.timers.tick(799)
+  assert.equal(states.at(-1), 'copied')
+  t.mock.timers.tick(1)
+  assert.equal(states.at(-1), null)
+
+  await setup.copy('configuration', { writeText: denied })
+  t.mock.timers.tick(1699)
+  assert.equal(states.at(-1), 'copyFailed')
+  t.mock.timers.tick(1)
+  assert.equal(states.at(-1), null)
+
+  const pending = Promise.withResolvers()
+  const previous = setup.copy('first client', { writeText: () => pending.promise })
+  setup.dispose()
+  const count = states.length
+  pending.resolve()
+  await previous
+  t.mock.timers.tick(2000)
+  assert.equal(states.length, count)
+})
