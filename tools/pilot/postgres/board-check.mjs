@@ -6,6 +6,7 @@ import { importBatch, migrate, readBatch, sealBatch } from './migrate.mjs'
 import { withPostgres } from './postgres.mjs'
 
 const RESOURCE = 'sw-11111111111111111111'
+const SECOND_RESOURCE = 'sw-22222222222222222222'
 const TIME = '1700000000123'
 
 function cloneTables(tables) {
@@ -62,6 +63,13 @@ function validTables(batch) {
     id: 'plain', owner, title: 'plain', description: '', visibility: 'private', share_token: null,
     theme: 'blue', cover_ref: '', revision: '1', created: TIME, updated: TIME,
   })
+  // User order on Board is the reverse of both insertion order and ID order.
+  addRow(tables, 'ops', 'project_board_sections', {
+    id: 'section-z', board: 'Board', title: 'first', note: '', position: '0', created: TIME, updated: TIME,
+  })
+  addRow(tables, 'ops', 'project_board_items', {
+    board: 'Board', item: SECOND_RESOURCE, section_id: 'section', note: '', position: '0', added: TIME, updated: TIME,
+  })
   addRow(tables, 'ops', 'project_board_sections', {
     id: 'section-b', board: 'board', title: 'title', note: '', position: '2', created: TIME, updated: TIME,
   })
@@ -94,12 +102,10 @@ async function checkBoards(db, source) {
       [['board', 'Board'], ['item', RESOURCE]], { section_id: 'SECTION' })],
     ['cover-case', tables => setFields(tables, 'ops', 'project_boards',
       [['id', 'Board']], { cover_ref: RESOURCE.toUpperCase() })],
-    ['orphan', tables => {
-      setFields(tables, 'ops', 'project_board_items', [['board', 'Board'], ['item', RESOURCE]], {
-        section_id: 'missing-section',
-      })
-      setFields(tables, 'ops', 'project_boards', [['id', 'Board']], { cover_ref: 'missing-item' })
-    }],
+    ['section-orphan', tables => setFields(tables, 'ops', 'project_board_items',
+      [['board', 'Board'], ['item', RESOURCE]], { section_id: 'missing-section' })],
+    ['cover-orphan', tables => setFields(tables, 'ops', 'project_boards',
+      [['id', 'Board']], { cover_ref: 'missing-item' })],
   ])
 
   for (const [name, mutate] of invalid) {
@@ -125,25 +131,22 @@ async function checkBoards(db, source) {
   assert.equal(boards.get('plain').cover_ref, '')
   assert.equal(boards.get('Board').cover_ref, boards.get('board').cover_ref)
 
-  const sections = new Map((await db.query('SELECT id,board,title,position FROM ops.project_board_sections')).rows
-    .map(row => [row.id, row]))
-  assert.deepEqual([...sections.keys()].sort(), ['section', 'section-b'])
-  assert.equal(sections.get('section').board, 'Board')
-  assert.equal(sections.get('section-b').board, 'board')
-  assert.equal(sections.get('section').title, sections.get('section-b').title)
-  assert.equal(sections.get('section').position, '1')
-  assert.equal(sections.get('section-b').position, '2')
+  const { rows: sections } = await db.query(`SELECT id,board,title,position FROM ops.project_board_sections
+    ORDER BY board COLLATE "C",position,created,id`)
+  assert.deepEqual(sections, [
+    { id: 'section-z', board: 'Board', title: 'first', position: '0' },
+    { id: 'section', board: 'Board', title: 'title', position: '1' },
+    { id: 'section-b', board: 'board', title: 'title', position: '2' },
+  ])
 
-  const items = new Map((await db.query(
-    'SELECT board,item,section_id,position FROM ops.project_board_items')).rows
-    .map(row => [row.board + '/' + row.item, row]))
-  assert.deepEqual([...items.keys()].sort(), ['Board/' + RESOURCE, 'board/' + RESOURCE, 'plain/' + RESOURCE])
-  assert.equal(items.get('Board/' + RESOURCE).section_id, 'section')
-  assert.equal(items.get('board/' + RESOURCE).section_id, 'section-b')
-  assert.equal(items.get('plain/' + RESOURCE).section_id, '')
-  assert.equal(items.get('Board/' + RESOURCE).position, '1')
-  assert.equal(items.get('board/' + RESOURCE).position, '1')
-  assert.equal(items.get('plain/' + RESOURCE).position, '1')
+  const { rows: items } = await db.query(`SELECT board,item,section_id,position FROM ops.project_board_items
+    ORDER BY board COLLATE "C",position,added,item`)
+  assert.deepEqual(items, [
+    { board: 'Board', item: SECOND_RESOURCE, section_id: 'section', position: '0' },
+    { board: 'Board', item: RESOURCE, section_id: 'section', position: '1' },
+    { board: 'board', item: RESOURCE, section_id: 'section-b', position: '1' },
+    { board: 'plain', item: RESOURCE, section_id: '', position: '1' },
+  ])
 
   const reread = readBatch(source)
   assert.equal(reread.digest, sourceBatch.digest, 'source digest changed')
@@ -151,8 +154,8 @@ async function checkBoards(db, source) {
     ok: true,
     variants: [...invalid.keys()],
     boards: boards.size,
-    sections: sections.size,
-    items: items.size,
+    sections: sections.length,
+    items: items.length,
     applied: first.applied,
     idempotent: repeat.applied === false,
     sourceDigest: sourceBatch.digest,
