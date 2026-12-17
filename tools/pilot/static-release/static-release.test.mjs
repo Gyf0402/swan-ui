@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { request } from 'node:http';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
@@ -28,8 +30,9 @@ function httpGet(baseUrl, path, headers = {}) {
 
 test('independent A -> B frontend update keeps open A tabs working without server restart', async () => {
   const store = new StaticReleaseStore();
-  const server = await startStaticReleaseServer(store);
+  let server;
   try {
+    server = await startStaticReleaseServer(store);
     const relA = createSyntheticRelease('v1.0.0-A', { banner: 'Release A' });
     const relB = createSyntheticRelease('v1.1.0-B', { banner: 'Release B' });
 
@@ -65,8 +68,7 @@ test('independent A -> B frontend update keeps open A tabs working without serve
     assert.equal(lazyB.status, 200);
     assert.equal(lazyB.body.toString('utf8'), relB.files.get(relB.lazyPath).toString('utf8'));
   } finally {
-    await server.close();
-    store.cleanup();
+    try { await server?.close(); } finally { store.cleanup(); }
   }
 });
 
@@ -90,15 +92,14 @@ test('rejects incomplete or checksum-mismatched release and refuses overwriting 
 
     // Refuses to overwrite existing hashed asset with different content
     const collidingRelease = createSyntheticRelease('v1.1.0-collide');
-    const tampered = Buffer.from('/* tampered */'.repeat(150), 'utf8');
-    collidingRelease.files.set(relA.cssPath, tampered);
-    collidingRelease.assets.push({
-      path: relA.cssPath,
-      sha256: 'f'.repeat(64),
-      bytes: tampered.byteLength,
-      mime: 'text/css; charset=utf-8',
-    });
-    assert.throws(() => store.publish(collidingRelease));
+    const target = join(store.assetsDir, basename(collidingRelease.cssPath));
+    writeFileSync(target, 'occupied', { flag: 'wx' });
+    assert.throws(() => store.publish(collidingRelease), /Refusing to overwrite/);
+    assert.equal(store.readAsset(collidingRelease.cssPath).body.toString(), 'occupied');
+    const invalid = createSyntheticRelease('B');
+    invalid.html = Buffer.concat([invalid.html, Buffer.from('changed')]);
+    assert.throws(() => store.publish(invalid), /HTML checksum/);
+    assert.equal(store.readAsset(invalid.entryPath), null);
     assert.equal(store.currentState().current, 'v1.0.0-A');
   } finally {
     store.cleanup();
@@ -107,8 +108,9 @@ test('rejects incomplete or checksum-mismatched release and refuses overwriting 
 
 test('rollback restores previous HTML while keeping both A and B hashed assets readable', async () => {
   const store = new StaticReleaseStore();
-  const server = await startStaticReleaseServer(store);
+  let server;
   try {
+    server = await startStaticReleaseServer(store);
     const relA = createSyntheticRelease('v1.0.0-A');
     const relB = createSyntheticRelease('v1.1.0-B');
     store.publish(relA);
@@ -129,15 +131,15 @@ test('rollback restores previous HTML while keeping both A and B hashed assets r
     assert.equal(assetA.body.toString('utf8'), relA.files.get(relA.lazyPath).toString('utf8'));
     assert.equal(assetB.body.toString('utf8'), relB.files.get(relB.lazyPath).toString('utf8'));
   } finally {
-    await server.close();
-    store.cleanup();
+    try { await server?.close(); } finally { store.cleanup(); }
   }
 });
 
 test('plain vs gzip responses match decompressed content, cache headers, and MIME types', async () => {
   const store = new StaticReleaseStore();
-  const server = await startStaticReleaseServer(store);
+  let server;
   try {
+    server = await startStaticReleaseServer(store);
     const relA = createSyntheticRelease('v1.0.0-A');
     store.publish(relA);
 
@@ -162,18 +164,20 @@ test('plain vs gzip responses match decompressed content, cache headers, and MIM
       assert.deepEqual(gunzipSync(gz.body), plain.body);
     }
   } finally {
-    await server.close();
-    store.cleanup();
+    try { await server?.close(); } finally { store.cleanup(); }
   }
 });
 
 test('core routes (API, MCP, private downloads, gated pages) bypass CDN shared caching', async () => {
   const store = new StaticReleaseStore();
-  const server = await startStaticReleaseServer(store);
+  let server;
   try {
+    server = await startStaticReleaseServer(store);
     store.publish(createSyntheticRelease('v1.0.0-A'));
 
     const corePaths = [
+      '/api',
+      '/downloads/private',
       '/api/health',
       '/mcp',
       '/downloads/private/sample.zip',
@@ -191,7 +195,67 @@ test('core routes (API, MCP, private downloads, gated pages) bypass CDN shared c
       assert.equal(json.path, path);
     }
   } finally {
-    await server.close();
+    try { await server?.close(); } finally { store.cleanup(); }
+  }
+});
+
+test('versions remain immutable and a failed rollback leaves active HTML untouched', () => {
+  const store = new StaticReleaseStore();
+  try {
+    const a = createSyntheticRelease('A');
+    const b = createSyntheticRelease('B');
+    store.publish(a);
+    const before = store.publish(b);
+    for (const version of ['A', 'B']) {
+      assert.throws(() => store.publish(createSyntheticRelease(version, { banner: 'New' })), /already exists/);
+    }
+    assert.throws(() => store.rollback('B'), /Unknown rollback target/);
+    assert.throws(() => store.rollback('unknown'), /Unknown rollback target/);
+    assert.throws(() => store.publish({ ...a, version: 'invalid name' }), /Invalid release version/);
+    writeFileSync(join(store.assetsDir, basename(a.lazyPath)), 'changed');
+    assert.throws(() => store.rollback(), /missing or corrupted/);
+    assert.deepEqual(store.currentState(), before);
+    assert.deepEqual(store.readCurrentHtml().body, b.html);
+  } finally {
     store.cleanup();
+  }
+});
+
+test('signed-in pages keep their CSS, JS entry and deferred chunk after each switch', async () => {
+  const store = new StaticReleaseStore();
+  let server;
+  try {
+    server = await startStaticReleaseServer(store);
+    const fetchTab = path => httpGet(server.baseUrl, path, { Cookie: 'demo=synthetic' });
+    async function follow(html, release) {
+      assert.deepEqual(html.body, release.html);
+      const page = html.body.toString();
+      const entryPath = page.match(/src="([^"]+)"/)[1];
+      const stylePath = page.match(/href="([^"]+)"/)[1];
+      const entry = await fetchTab(entryPath);
+      assert.deepEqual(entry.body, release.files.get(release.entryPath));
+      const lazyPath = entry.body.toString().match(/lazyChunk = "([^"]+)"/)[1];
+      for (const path of [stylePath, entryPath, lazyPath]) {
+        const res = await fetchTab(path);
+        assert.equal(res.status, 200);
+        assert.match(res.headers['cache-control'], /immutable/);
+        assert.equal(res.headers['content-type'], release.assets.find(a => a.path === path).mime);
+        assert.deepEqual(res.body, release.files.get(path));
+      }
+    }
+    const a = createSyntheticRelease('A');
+    const b = createSyntheticRelease('B');
+    store.publish(a);
+    const tabA = await fetchTab('/');
+    store.publish(b);
+    const tabB = await fetchTab('/');
+    await follow(tabA, a);
+    await follow(tabB, b);
+    store.rollback();
+    await follow(await fetchTab('/'), a);
+    await follow(tabB, b);
+    assert.equal((await fetchTab('/dashboard')).headers['cache-control'], 'private, no-store');
+  } finally {
+    try { await server?.close(); } finally { store.cleanup(); }
   }
 });

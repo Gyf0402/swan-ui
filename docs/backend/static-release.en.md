@@ -20,11 +20,13 @@ This drill verifies independent frontend updates and rollbacks without restartin
 
 | Route | Handler | `Cache-Control` | Notes |
 | --- | --- | --- | --- |
-| `/assets/*` | Static asset store | `public, max-age=31536000, immutable` | Immutable hashed files; plain and `gzip` parity with `Vary: Accept-Encoding` |
+| `/assets/*` | Static asset store | `public, max-age=31536000, immutable` | Immutable hashed files with plain and `gzip` parity and `Vary: Accept-Encoding` |
 | `/`, `/index.html` | Active release entry | `no-cache, must-revalidate` | Served from atomic pointer; supports `gzip` |
 | `/api/*`, `/mcp`, `/downloads/private/*`, `/dashboard`, `/admin` | Core service passthrough | `private, no-store` | Never shared-cached by CDN; unaffected by static updates/rollbacks |
 
 ## Single-Command Verification
+
+The drill uses one publisher and synthetic files. It checks the expected HTML digest before publication, rejects reused version names and limits rollback to retained releases. Signed-in tabs still load public hashed files from the static store. The tests follow the HTML entry and deferred chunk references before and after each switch. A local stub represents the core service.
 
 Run from the repository root:
 

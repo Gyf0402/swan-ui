@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { basename, extname, join, posix } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 
@@ -27,7 +27,15 @@ const MIME_BY_EXT = {
   '.json': 'application/json; charset=utf-8',
 };
 
-const CORE_PREFIXES = ['/api/', '/mcp', '/downloads/private/', '/dashboard', '/admin'];
+const CORE_PREFIXES = ['/api', '/mcp', '/downloads/private', '/dashboard', '/admin'];
+const assetName = /^\/assets\/(?:style\.[a-f0-9]{10}\.css|(?:app|lazy)\.[a-f0-9]{10}\.js)$/;
+
+function checkVersion(version) {
+  if (typeof version !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(version) ||
+      version.endsWith('.') || /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(version)) {
+    throw new Error('Invalid release version');
+  }
+}
 
 export function sha256Hex(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
@@ -42,6 +50,7 @@ export function shortHash(buffer) {
  * Payloads are padded past 1536 bytes so both plain and gzip responses are exercised.
  */
 export function createSyntheticRelease(version, { banner = `Release ${version}` } = {}) {
+  checkVersion(version);
   const pad = `/* ${banner} padding: ${'swan-ui-static-release-'.repeat(70)} */\n`;
 
   const cssBuf = Buffer.from(
@@ -114,13 +123,21 @@ function atomicWriteJson(filePath, data) {
 }
 
 export class StaticReleaseStore {
-  constructor(rootDir = mkdtempSync(join(tmpdir(), 'swan-static-release-'))) {
-    this.rootDir = rootDir;
+  #root;
+
+  constructor() {
+    const rootDir = mkdtempSync(join(tmpdir(), 'swan-static-release-'));
+    this.#root = rootDir;
     this.assetsDir = join(rootDir, 'assets');
     this.releasesDir = join(rootDir, 'releases');
     this.pointerPath = join(rootDir, 'current.json');
-    mkdirSync(this.assetsDir, { recursive: true });
-    mkdirSync(this.releasesDir, { recursive: true });
+    try {
+      mkdirSync(this.assetsDir);
+      mkdirSync(this.releasesDir);
+    } catch (error) {
+      this.cleanup();
+      throw error;
+    }
   }
 
   currentState() {
@@ -142,9 +159,13 @@ export class StaticReleaseStore {
       throw new Error('Invalid release payload');
     }
 
+    checkVersion(release.version);
+    const relDir = join(this.releasesDir, release.version);
+    if (existsSync(relDir)) throw new Error('Release version already exists');
+    if (sha256Hex(release.html) !== release.htmlSha256) throw new Error('HTML checksum mismatch');
     const declaredPaths = new Set();
     for (const item of release.assets) {
-      if (!item.path?.startsWith('/assets/') || posix.basename(item.path) !== item.path.slice('/assets/'.length)) {
+      if (typeof item.path !== 'string' || !assetName.test(item.path) || declaredPaths.has(item.path)) {
         throw new Error(`Invalid asset path: ${item.path}`);
       }
       const content = release.files?.get(item.path);
@@ -157,6 +178,7 @@ export class StaticReleaseStore {
       if (sha256Hex(content) !== item.sha256) {
         throw new Error(`Asset checksum mismatch: ${item.path}`);
       }
+      if (item.path.split('.')[1] !== item.sha256.slice(0, 10)) throw new Error('Asset filename checksum mismatch');
       declaredPaths.add(item.path);
     }
 
@@ -187,16 +209,11 @@ export class StaticReleaseStore {
         if (sha256Hex(existing) !== item.sha256) {
           throw new Error(`Refusing to overwrite existing hashed asset: ${item.path}`);
         }
-      } else {
-        const tmpAsset = `${target}.${process.pid}.tmp`;
-        writeFileSync(tmpAsset, content);
-        renameSync(tmpAsset, target);
-      }
+      } else writeFileSync(target, content, { flag: 'wx' });
     }
 
     // Step 2: Store release HTML and manifest
-    const relDir = join(this.releasesDir, release.version);
-    mkdirSync(relDir, { recursive: true });
+    mkdirSync(relDir);
     writeFileSync(join(relDir, 'index.html'), release.html);
     atomicWriteJson(join(relDir, 'manifest.json'), {
       version: release.version,
@@ -227,6 +244,8 @@ export class StaticReleaseStore {
     if (!nextVersion) {
       throw new Error('No retained release available for rollback');
     }
+    checkVersion(nextVersion);
+    if (!state.history.includes(nextVersion)) throw new Error('Unknown rollback target');
 
     const relDir = join(this.releasesDir, nextVersion);
     const manifestPath = join(relDir, 'manifest.json');
@@ -236,10 +255,11 @@ export class StaticReleaseStore {
     }
 
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    if (sha256Hex(readFileSync(htmlPath)) !== manifest.htmlSha256) {
+    if (manifest.version !== nextVersion || sha256Hex(readFileSync(htmlPath)) !== manifest.htmlSha256) {
       throw new Error(`Rollback HTML checksum mismatch: ${nextVersion}`);
     }
     for (const item of manifest.assets) {
+      if (!assetName.test(item.path)) throw new Error('Invalid rollback asset');
       const assetFile = join(this.assetsDir, basename(item.path));
       if (!existsSync(assetFile) || sha256Hex(readFileSync(assetFile)) !== item.sha256) {
         throw new Error(`Rollback asset missing or corrupted: ${item.path}`);
@@ -267,9 +287,8 @@ export class StaticReleaseStore {
   }
 
   readAsset(assetPath) {
-    if (!assetPath.startsWith('/assets/')) return null;
+    if (!assetName.test(assetPath)) return null;
     const name = assetPath.slice('/assets/'.length);
-    if (!name || name.includes('/') || name.includes('..')) return null;
     const fullPath = join(this.assetsDir, name);
     if (!existsSync(fullPath)) return null;
     return {
@@ -279,7 +298,7 @@ export class StaticReleaseStore {
   }
 
   cleanup() {
-    rmSync(this.rootDir, { recursive: true, force: true });
+    rmSync(this.#root, { recursive: true, force: true });
   }
 }
 
@@ -296,7 +315,8 @@ function acceptsGzip(header = '') {
 }
 
 function isCoreRoute(pathname, req) {
-  if (CORE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix))) {
+  if (pathname.startsWith('/assets/')) return false;
+  if (CORE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix + '/'))) {
     return true;
   }
   if (req.headers.cookie || req.headers.authorization) {
@@ -383,9 +403,9 @@ export async function startStaticReleaseServer(store) {
 
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end('Not Found');
-    } catch (error) {
+    } catch {
       res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(error instanceof Error ? error.message : 'Internal Error');
+      res.end('Internal Error');
     }
   });
 
