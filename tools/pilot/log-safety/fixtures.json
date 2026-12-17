@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "allowedFields": ["action", "route", "status", "durationMs", "correlationId", "errorCode"],
+  "requiredFields": ["action", "route", "status", "durationMs", "correlationId"],
+  "sentinels": {
+    "credential": "SYNTHETIC_CREDENTIAL_6f2a1c9d",
+    "email": "SYNTHETIC_EMAIL_8b3d@example.invalid",
+    "query": "SYNTHETIC_QUERY_4e7a2b",
+    "draft": "SYNTHETIC_DRAFT_9c2b7e",
+    "orderNote": "SYNTHETIC_ORDER_NOTE_5d1e8a"
+  },
+  "cases": [
+    {
+      "id": "normal-request",
+      "label": "正常请求",
+      "event": {
+        "action": "gallery.list",
+        "route": "/api/gallery",
+        "status": 200,
+        "durationMs": 38,
+        "correlationId": "log-normal-0001",
+        "credential": "Bearer SYNTHETIC_CREDENTIAL_6f2a1c9d",
+        "user": { "email": "SYNTHETIC_EMAIL_8b3d@example.invalid" },
+        "query": "SYNTHETIC_QUERY_4e7a2b",
+        "draft": "SYNTHETIC_DRAFT_9c2b7e",
+        "order": { "note": "SYNTHETIC_ORDER_NOTE_5d1e8a" },
+        "error": { "message": "request log-normal-0001 touched SYNTHETIC_CREDENTIAL_6f2a1c9d" }
+      },
+      "expected": {
+        "action": "gallery.list",
+        "route": "/api/gallery",
+        "status": 200,
+        "durationMs": 38,
+        "correlationId": "log-normal-0001"
+      }
+    },
+    {
+      "id": "permission-denied",
+      "label": "权限拒绝",
+      "event": {
+        "action": "auth.deny",
+        "route": "/api/admin/roles",
+        "status": 403,
+        "durationMs": 12,
+        "correlationId": "log-auth-0002",
+        "errorCode": "permission_denied",
+        "headers": { "authorization": "Bearer SYNTHETIC_CREDENTIAL_6f2a1c9d" },
+        "user": { "email": "SYNTHETIC_EMAIL_8b3d@example.invalid" },
+        "query": "SYNTHETIC_QUERY_4e7a2b",
+        "privateDraft": { "body": "SYNTHETIC_DRAFT_9c2b7e" },
+        "order": { "note": "SYNTHETIC_ORDER_NOTE_5d1e8a" },
+        "error": {
+          "name": "ForbiddenError",
+          "message": "denied SYNTHETIC_EMAIL_8b3d@example.invalid via SYNTHETIC_CREDENTIAL_6f2a1c9d"
+        }
+      },
+      "expected": {
+        "action": "auth.deny",
+        "route": "/api/admin/roles",
+        "status": 403,
+        "durationMs": 12,
+        "correlationId": "log-auth-0002",
+        "errorCode": "permission_denied"
+      }
+    },
+    {
+      "id": "compile-failed",
+      "label": "编译失败",
+      "event": {
+        "action": "compile.studio",
+        "route": "/api/studio/compile",
+        "status": 422,
+        "durationMs": 318,
+        "correlationId": "log-compile-0003",
+        "errorCode": "compile_failed",
+        "credential": "Bearer SYNTHETIC_CREDENTIAL_6f2a1c9d",
+        "user": { "email": "SYNTHETIC_EMAIL_8b3d@example.invalid" },
+        "query": "SYNTHETIC_QUERY_4e7a2b",
+        "source": { "draft": "SYNTHETIC_DRAFT_9c2b7e" },
+        "order": { "note": "SYNTHETIC_ORDER_NOTE_5d1e8a" },
+        "error": {
+          "message": "compile failed near SYNTHETIC_DRAFT_9c2b7e for SYNTHETIC_EMAIL_8b3d@example.invalid"
+        }
+      },
+      "expected": {
+        "action": "compile.studio",
+        "route": "/api/studio/compile",
+        "status": 422,
+        "durationMs": 318,
+        "correlationId": "log-compile-0003",
+        "errorCode": "compile_failed"
+      }
+    },
+    {
+      "id": "order-processed",
+      "label": "订单处理",
+      "event": {
+        "action": "order.process",
+        "route": "/api/orders/:orderId/process",
+        "status": 200,
+        "durationMs": 74,
+        "correlationId": "log-order-0004",
+        "credential": "Bearer SYNTHETIC_CREDENTIAL_6f2a1c9d",
+        "buyer": { "email": "SYNTHETIC_EMAIL_8b3d@example.invalid" },
+        "query": "SYNTHETIC_QUERY_4e7a2b",
+        "draft": "SYNTHETIC_DRAFT_9c2b7e",
+        "order": { "note": "SYNTHETIC_ORDER_NOTE_5d1e8a" },
+        "error": { "message": "receipt SYNTHETIC_ORDER_NOTE_5d1e8a for SYNTHETIC_EMAIL_8b3d@example.invalid" }
+      },
+      "expected": {
+        "action": "order.process",
+        "route": "/api/orders/:orderId/process",
+        "status": 200,
+        "durationMs": 74,
+        "correlationId": "log-order-0004"
+      }
+    }
+  ],
+  "rejections": [
+    {
+      "id": "top-level-credential",
+      "location": "top-level",
+      "field": "credential",
+      "category": "unknown-field",
+      "output": {
+        "action": "gallery.list",
+        "route": "/api/gallery",
+        "status": 200,
+        "durationMs": 38,
+        "correlationId": "log-normal-0001",
+        "credential": "Bearer SYNTHETIC_CREDENTIAL_6f2a1c9d"
+      }
+    },
+    {
+      "id": "nested-email",
+      "location": "nested-object",
+      "field": "user",
+      "category": "unknown-field",
+      "output": {
+        "action": "gallery.list",
+        "route": "/api/gallery",
+        "status": 200,
+        "durationMs": 38,
+        "correlationId": "log-normal-0001",
+        "user": { "email": "SYNTHETIC_EMAIL_8b3d@example.invalid" }
+      }
+    },
+    {
+      "id": "exception-draft",
+      "location": "exception-message",
+      "field": "error",
+      "category": "unknown-field",
+      "output": {
+        "action": "compile.studio",
+        "route": "/api/studio/compile",
+        "status": 422,
+        "durationMs": 318,
+        "correlationId": "log-compile-0003",
+        "errorCode": "compile_failed",
+        "error": { "message": "compile failed near SYNTHETIC_DRAFT_9c2b7e" }
+      }
+    },
+    {
+      "id": "route-query-leak",
+      "location": "allowed-field",
+      "field": "route",
+      "category": "sensitive-value",
+      "output": {
+        "action": "gallery.list",
+        "route": "/api/gallery?q=SYNTHETIC_QUERY_4e7a2b",
+        "status": 200,
+        "durationMs": 38,
+        "correlationId": "log-normal-0001"
+      }
+    },
+    {
+      "id": "correlation-credential-leak",
+      "location": "allowed-field",
+      "field": "correlationId",
+      "category": "sensitive-value",
+      "output": {
+        "action": "gallery.list",
+        "route": "/api/gallery",
+        "status": 200,
+        "durationMs": 38,
+        "correlationId": "SYNTHETIC_CREDENTIAL_6f2a1c9d"
+      }
+    },
+    {
+      "id": "error-code-order-note-leak",
+      "location": "allowed-field",
+      "field": "errorCode",
+      "category": "sensitive-value",
+      "output": {
+        "action": "compile.studio",
+        "route": "/api/studio/compile",
+        "status": 422,
+        "durationMs": 318,
+        "correlationId": "log-compile-0003",
+        "errorCode": "SYNTHETIC_ORDER_NOTE_5d1e8a"
+      }
+    },
+    {
+      "id": "dynamic-key-leak",
+      "location": "top-level-key",
+      "field": "<unknown>",
+      "category": "unknown-field",
+      "output": {
+        "action": "gallery.list",
+        "route": "/api/gallery",
+        "status": 200,
+        "durationMs": 38,
+        "correlationId": "log-normal-0001",
+        "SYNTHETIC_CREDENTIAL_6f2a1c9d": "placeholder"
+      }
+    }
+  ]
+}
