@@ -15,6 +15,20 @@ npm --prefix backend/services/compiler test
 
 Running `node backend/services/compiler/main.mjs` directly starts a worker that reads stdin until EOF. Launch Node.js directly to keep npm script messages out of the protocol stream. Pass only the system environment needed to start the process. Keep application credentials out of it. esbuild starts a native executable on demand. Compilation needs no package installation, network access or application files at runtime.
 
+## Exercise the multi-file editor
+
+The standalone command above tests the v1 sample without installing the site. The editor uses a separate [project adapter](studio-child.mjs) to preserve diagnostics, runtime libraries and the existing execution budget. Follow the [site guide](../../../docs/backend/site.en.md), including the application dependencies and build, then run from the repository root.
+
+```sh
+node --test backend/services/compiler/studio-protocol.test.mjs backend/tools/fixture/studio-process.test.mjs tools/pilot/site/studio.test.mjs
+node backend/tools/fixture/run.mjs --check-site
+python -B -X utf8 -u tools/pilot/site/verify-studio.py
+```
+
+The [scheduler](../../tools/fixture/studio-process.mjs) starts a fixed program. Its dedicated pipe carries a version, a random job ID and a virtual project. The response carries the same ID and either a result or a failure. Requests and results are capped at 384 KiB and 8 MiB respectively. Existing project limits still apply. Never include accounts, cookies, permissions or database settings. Two active jobs and two waiters share a 15 second budget per request, including queue time. Caller cancellation only stops that wait. Shared work may finish for another caller. Expired jobs and malformed replies retire their process. There is no in-process fallback.
+
+Go forwards editor HTTP requests to the current application. It checks session or edition eligibility at submission and delivery. The compiler emits text only. The browser exercise runs a fixed synthetic component inside the existing sandbox. V8 heap settings are only process-level guardrails. Production still needs dedicated identities, filesystem and egress restrictions, and hard quotas. See [preview isolation](../../../docs/backend/preview-isolation.en.md).
+
 ## Protocol and limits
 
 - Protocol v1 uses one UTF-8 JSON object per line, terminated by LF. Use a fresh `requestId` and a positive integer `revision` for each request. Stdout carries only `result` frames in completion order. Keep both streams out of logs. The [protocol tests](compiler.test.mjs) show sample requests and responses.

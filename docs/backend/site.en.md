@@ -42,6 +42,7 @@ Install Python and Playwright with Chromium. The check runs locally and manages 
 
 ```sh
 python -B -X utf8 -u tools/pilot/site/verify-browser.py
+python -B -X utf8 -u tools/pilot/site/verify-studio.py
 ```
 
 The check covers Chinese in a light desktop window and English, Korean, Japanese and Turkish in dark mobile windows. It exercises two gallery pages, sign-in and sign-out, saves, AI retries, withdrawal and recovery. The optional `--screenshots` flag keeps six signed-out public views in a temporary directory next to the script. Do not commit the directory or account screenshots.
@@ -60,5 +61,5 @@ Shutdown discards this projection. Production cutover still needs durable replay
 
 - In this exercise Go computes two GET responses directly. It dispatches all other site requests once to the same run's Node service. Node and SQLite still own all business writes.
 - The publisher supplies a static manifest and an allowlisted projection of published fields. Go checks the revision and digest again before delivery. A changed permission or unavailable projection stops delivery. Never substitute an older result. Retry after the publisher recovers.
-- PostgreSQL serves the synthetic gallery projection and separate approved samples. The real editor still uses the original compilation path. This exercise disables real email, payments, automatic collection and private imports.
+- PostgreSQL serves the synthetic gallery projection and separate approved samples. The editor compiles multi-file projects in a [dedicated Node process](../../backend/services/compiler/README.en.md#exercise-the-multi-file-editor). Accounts, permissions and cache stay in the application. The second browser script imports three in-memory files and checks interaction, error recovery, late results and a mobile viewport. Passive HTML skips compilation. The exercise disables real email, payments, automatic collection and private imports.
 - Stop the exercise on failure. Record the commit, reproducible steps, status and sanitized differences using the [review guide](review.en.md). Keep cookies, authorization headers, control frames, raw logs, source payloads and business data private.

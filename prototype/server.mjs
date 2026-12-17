@@ -213,7 +213,7 @@ async function parseJSON(req,limit=16384) {
   return data
 }
 
-function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, demo, autoSources, walkthrough, deployment, libraryFile, motionFile, accessReader) {
+function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, demo, autoSources, walkthrough, deployment, libraryFile, motionFile, accessReader, studioCompiler) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(path)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;')
@@ -224,7 +224,7 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
     '  account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE) STRICT;',
     'CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);'
   ].join(' '))
-  const hooks={}
+  const hooks={studioCompiler}
   const ops = openOperations({ db, file:opsFile, check, hooks })
   const traffic = openTraffic(db)
   const studio = openStudio(db,ops,check,hooks)
@@ -405,7 +405,15 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
           return {id:actor.id,unread:platform.unread(actor.id),revision:ops.revision()}
         }
         const data=req.method==='GET'?null:await parseJSON(req,path==='/api/studio'?limits.payload:path==='/api/studio/preview'?512000:200000)
-        if (path==='/api/studio/preview') return studio.compile(actor,data,{recheck:member})
+        if (path==='/api/studio/preview') {
+          const abort=new AbortController()
+          const disconnect=()=>abort.abort()
+          res.once('close',disconnect)
+          try{
+            if(res.destroyed)disconnect()
+            return await studio.compile(actor,data,{recheck:member,signal:abort.signal})
+          }finally{res.off('close',disconnect)}
+        }
         if (path==='/api/studio') {
           if (!data) return studio.privateWork(actor,params.get('item'))
           const cover=['save','submit'].includes(data.action)?await cleanCover(data.cover,check):undefined
@@ -535,7 +543,8 @@ export function createSwanServer({
 } = {}) {
   const publicUrl=publicOrigin ? new URL(publicOrigin) : null
   if (demoBridge !== undefined && (!demo || libraryFile !== ':memory:' || motionFile !== ':memory:' ||
-    autoSources || typeof demoBridge?.attach !== 'function' || developmentReady !== undefined)) {
+    autoSources || typeof demoBridge?.attach !== 'function' ||
+    typeof demoBridge?.compiler?.project !== 'function' || developmentReady !== undefined)) {
     throw Error('整站演练入口仅供独立合成站点使用。')
   }
   if(demo&&(publicUrl||cookieName!=='swan_demo'||import.meta.main||process.env.NODE_ENV==='production'))throw Error('演示功能只允许独立本机体验服务。')
@@ -557,7 +566,7 @@ export function createSwanServer({
   const rawMotion = openMotion(!publicUrl || published.has('motionsites') ? motionFile : ':memory:')
   const store = openStore(database, opsFile, rawLibrary, rawMotion, !!publicUrl, cookieName,demo,autoSources,walkthrough,
     {origin:publicUrl?.origin||'',web:publicUrl?[...published]:[],ai:publicUrl?[...sourceList(publicSources,'SWAN_AI_PUBLIC_SOURCES')]:[]},
-    libraryFile,motionFile,accessReader)
+    libraryFile,motionFile,accessReader,demoBridge?.compiler)
   const { library, motion } = store.publishing
   demoBridge?.attach(({published})=> {
     const {revision,hidden}=store.publishing.settings()

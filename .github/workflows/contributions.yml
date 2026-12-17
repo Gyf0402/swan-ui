@@ -206,5 +206,5 @@ jobs:
           npm --prefix backend/tools/fixture ci --ignore-scripts --no-audit --no-fund
           go -C backend/apps/api mod download
           go -C backend/apps/api mod tidy -diff
-          node --test tools/pilot/site/*.test.mjs
+          node --test tools/pilot/site/*.test.mjs backend/services/compiler/studio-protocol.test.mjs backend/tools/fixture/studio-process.test.mjs
           node backend/tools/fixture/run.mjs --check-site
