@@ -324,9 +324,24 @@ def publication(admin, visitor):
     submit(admin, admin.get_by_role("button", name="以演示站长身份体验"), "/api/login")
     expect(admin.locator(".ops-profile-name")).to_have_text("演示站长")
     expect(admin.locator(".ops-demo")).to_have_text("演示环境")
+    search = admin.locator(".ops-grid-search input")
+
+    # Split the browser's text edit from its input event so the initial rows
+    # arrive between them, without depending on response or typing speed.
+    def before_rows(route):
+        assert route.request.method == "GET"
+        search.evaluate("el => { el.focus(); el.setRangeText('s', 0, 0, 'end') }")
+        route.continue_()
+
+    admin.route("/api/admin/resources?*", before_rows, times=1)
     admin.locator('#ops-navigation a[href="#resources"]').click()
+    expect(admin.get_by_role("table", name="资源", exact=True)).to_be_visible()
+    expect(search).to_have_value("s")
+    expect(search).to_be_focused()
+    search.dispatch_event("input")
     with admin.expect_response("**/api/admin/resources?*q=switch*"):
-        admin.locator(".ops-grid-search input").fill("switch")
+        search.press_sequentially("witch")
+    expect(search).to_have_value("switch")
     name = admin.locator('.ops-grid-id a[href="/components/switch"] strong').inner_text()
     row = admin.locator("tbody tr").filter(has=admin.get_by_text(name, exact=True))
     for published in (False, True):
