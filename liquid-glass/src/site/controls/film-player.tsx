@@ -44,6 +44,7 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
   const [speed,rate]=useState(1)
   const [volume,level]=useState(1)
   const [caption,choose]=useState<Locale|''>(locale)
+  const lastCaption=useRef(locale)
   const [line,write]=useState('')
   const [duration,length]=useState(0)
   const [position,seek]=useState(0)
@@ -51,6 +52,14 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
   const [pip,allowPip]=useState(false)
   const [canExpand,allowFull]=useState(false)
   const t=text[locale]
+  useEffect(()=>{
+    lastCaption.current=locale
+    choose(locale)
+  },[locale])
+  function selectCaption(next:Locale|''){
+    if(next)lastCaption.current=next
+    choose(next)
+  }
   function wake(){
     show(true)
     window.clearTimeout(hide.current)
@@ -132,12 +141,13 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
     data-awake={(!playing||awake)||undefined} onPointerMove={wake} onFocus={wake}
     onKeyDown={event=>{
       const el=event.target as HTMLElement
-      if(event.defaultPrevented ||event.altKey||event.ctrlKey||event.metaKey||el.closest('input,[role=combobox],[role=listbox]'))return
+      if(event.defaultPrevented ||event.altKey||event.ctrlKey||event.metaKey||el.closest('input,select,textarea,[contenteditable],[role=combobox],[role=listbox]'))return
+      if(event.shiftKey&&event.key.toLowerCase()==='c')return
       if(event.key.startsWith('Arrow') && el.closest('[role=toolbar]'))return
       switch(event.key.toLowerCase()){
         case 'k':toggle();break
         case 'm':silence();break
-        case 'c':choose(caption?'':locale);break
+        case 'c':choose(caption?'':lastCaption.current);break
         case 'f':void fullscreen();break
         case 'arrowleft':jump(position-5);break
         case 'arrowright':jump(position+5);break
@@ -176,7 +186,7 @@ export function FilmPlayer({player,locale,title,sync,failed}:Props){
           {[.5,.75,1,1.25,1.5,2].map(n=><option key={n} value={n}>{n}×</option>)}
         </SwanSelect>
         <SwanSelect className="film-cc" caption="CC" aria-label={t[6]+' · '+(caption?LANGUAGE_NAMES[caption]:t[7])}
-          value={caption} onValueChange={next=>choose(next as Locale|'')}>
+          value={caption} onValueChange={next=>selectCaption(next as Locale|'')}>
           <option value="">{t[7]}</option>
           {LOCALES.map(lang=><option key={lang} value={lang}>{LANGUAGE_NAMES[lang]}</option>)}
         </SwanSelect>
