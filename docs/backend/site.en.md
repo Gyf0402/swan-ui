@@ -46,9 +46,19 @@ python -B -X utf8 -u tools/pilot/site/verify-browser.py
 
 The check covers Chinese in a light desktop window and English, Korean, Japanese and Turkish in dark mobile windows. It exercises two gallery pages, sign-in and sign-out, saves, AI retries, withdrawal and recovery. The optional `--screenshots` flag keeps six signed-out public views in a temporary directory next to the script. Do not commit the directory or account screenshots.
 
+## PostgreSQL gallery exercise
+
+When a visitor requests the gallery, the publisher prepares an allowlisted snapshot of reviewed works, hidden IDs, picks, rankings and revision. Built-in entries still come from the checked-in manifest. Only changed payloads require a database update, including changes under the same revision. The countdown travels separately. The fixture retains a single current snapshot limited to 4,096 synthetic works, 64 KiB each and 2 MiB including the countdown. It exercises consistency. A large searchable library needs its own benchmarks.
+
+1. The [migration](../../backend/apps/api/migrations/000002_gallery_release.sql) defines storage and a view. The launcher applies and reverses the migration and prepares temporary roles. The publisher can read control columns only. It cannot retrieve payloads, digests or compiler samples. The [conditional write](../../backend/apps/api/internal/galleryread/queries/publish.sql) binds the permitted fields explicitly. See [PostgreSQL INSERT privileges](https://www.postgresql.org/docs/17/sql-insert.html).
+2. The [Go reader](../../backend/apps/api/internal/galleryread/store.go) receives a generation, revision, digest and countdown over a dedicated local channel. It queries the read-only view by the first three values, validates the digest and revision and reads again before delivery. Mismatches or lost access stop delivery.
+3. The [failure exercise](../../backend/tools/fixture/gallery.mjs) runs in the same temporary cluster during `--check-site`. It revokes view access, changes a generation, then denies the publisher permission to update during an operator withdrawal. All three cases must return 503 without entries. After recovery the withdrawal is visible, republication works and concurrent refreshes leave the generation unchanged.
+
+Shutdown discards this projection. Production cutover still needs durable replay, restart tests, row-level indexing and realistic load measurements. Never use this script as a production migration tool.
+
 ## Boundaries and rollback
 
 - In this exercise Go computes two GET responses directly. It dispatches all other site requests once to the same run's Node service. Node and SQLite still own all business writes.
 - The publisher supplies a static manifest and an allowlisted projection of published fields. Go checks the revision and digest again before delivery. A changed permission or unavailable projection stops delivery. Never substitute an older result. Retry after the publisher recovers.
-- PostgreSQL serves separate approved samples. The real editor still uses the original compilation path. This exercise disables real email, payments, automatic collection and private imports.
+- PostgreSQL serves the synthetic gallery projection and separate approved samples. The real editor still uses the original compilation path. This exercise disables real email, payments, automatic collection and private imports.
 - Stop the exercise on failure. Record the commit, reproducible steps, status and sanitized differences using the [review guide](review.en.md). Keep cookies, authorization headers, control frames, raw logs, source payloads and business data private.

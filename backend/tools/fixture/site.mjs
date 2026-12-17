@@ -7,16 +7,9 @@ import { createServer } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
 import { startDemo } from '../../../prototype/demo/admin.mjs';
 import { manifest } from '../../../tools/pilot/gallery/manifest.mjs';
+import { createPublisher, published } from './publisher.mjs';
 
 const host = '127.0.0.1';
-const fields = [
-  'id', 'creator', 'published', 'kind', 'origin', 'title', 'description', 'credit',
-  'author', 'category', 'tags', 'source', 'changes', 'format', 'license', 'ai',
-  'picture', 'hidden', 'certified', 'price', 'included', 'originalLicense', 'originalEdition',
-];
-function published(work) {
-  return Object.fromEntries(fields.filter(field => Object.hasOwn(work, field)).map(field => [field, work[field]]));
-}
 function base(port) { return 'http://' + host + ':' + port; }
 
 async function stop(server) {
@@ -28,13 +21,14 @@ async function stop(server) {
   }
 }
 
-export async function startSite() {
+export async function startSite(writer) {
   let project;
   const siteBridge = { attach(read) { project = read; } };
   const catalog = JSON.stringify(manifest());
   const key = randomBytes(32).toString('hex');
   const demo = await startDemo({ siteBridge });
-  const feed = createServer({ requestTimeout: 4000, headersTimeout: 3000 }, (req, res) => {
+  const publisher = createPublisher(writer, () => project({ published }));
+  const feed = createServer({ requestTimeout: 4000, headersTimeout: 3000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'GET' || req.headers.host !== host + ':' + req.socket.localPort ||
       req.headers['x-swan-demo-key'] !== key || req.headers.origin || req.headers.cookie ||
@@ -43,7 +37,7 @@ export async function startSite() {
       return;
     }
     try {
-      const data = req.url === '/manifest' ? catalog : JSON.stringify(project({ published }));
+      const data = req.url === '/manifest' ? catalog : JSON.stringify(await publisher.current());
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(data);
     } catch {
       res.writeHead(503).end();
@@ -55,6 +49,7 @@ export async function startSite() {
 
   try {
     assert.equal(typeof project, 'function');
+    await publisher.current();
     feed.listen(0, host);
     await once(feed, 'listening');
     const config = { key, node: demo.address().port, feed: feed.address().port };

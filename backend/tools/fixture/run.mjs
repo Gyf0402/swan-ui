@@ -169,12 +169,14 @@ async function runPilot(db, port, { user, password }) {
 
 async function exercise(db, connect, port, binary, stop) {
   step = 'applying Goose Up';
-  const migration = readFileSync(join(backend, 'apps/api/migrations/000001_catalog.sql'), 'utf8');
-  const sections = migration.split(/^-- \+goose Down\r?$/m);
-  assert.equal(sections.length, 2);
-  const [up, down] = sections;
-  assert.match(up, /^-- \+goose Up\r?\n/);
-  await migrate(db, up);
+  const migrations = ['000001_catalog.sql','000002_gallery_release.sql'].map(name => {
+    const sql = readFileSync(join(backend, 'apps/api/migrations',name),'utf8');
+    const sections = sql.split(/^-- \+goose Down\r?$/m);
+    assert.equal(sections.length,2);
+    assert.match(sections[0], /^-- \+goose Up\r?\n/);
+    return sections;
+  });
+  for (const [up] of migrations) await migrate(db,up);
   try {
     step = 'checking revision and publication rules';
     await seedAndCheckRevisions(db);
@@ -191,11 +193,24 @@ async function exercise(db, connect, port, binary, stop) {
     if (binary) {
       step = 'checking the loopback service';
       const mode = process.argv[2];
-      await checkService({
+      const site = mode === '--check-site' || mode === '--site';
+      const run = (publisher, writerName) => checkService({
         db, binary, port, login, backend, stop,
-        site: mode === '--check-site' || mode === '--site',
+        site, publisher, writerName,
         interactive: mode === '--serve' || mode === '--site',
       });
+      if (!site) await run();
+      else {
+        step = 'checking isolated gallery roles';
+        const writer = account('publisher_');
+        const { prepareGallery } = await import('./gallery.mjs');
+        await prepareGallery({ db, connect, reader:login, writer });
+        step = 'checking the PostgreSQL site projection';
+        await connect(writer, async client => {
+          await client.query("SET statement_timeout='1600ms'; SET lock_timeout='400ms'; SET search_path=pg_catalog");
+          await run(client,writer.user);
+        });
+      }
       return;
     }
     step = 'running TestPilotStack';
@@ -203,7 +218,7 @@ async function exercise(db, connect, port, binary, stop) {
   } finally {
     const previous = step;
     step = 'applying Goose Down';
-    await migrate(db, down);
+    for (const [,down] of migrations.toReversed()) await migrate(db,down);
     assert.equal((await db.query("SELECT to_regnamespace('swan') AS catalog")).rows[0].catalog, null);
     step = previous;
   }
