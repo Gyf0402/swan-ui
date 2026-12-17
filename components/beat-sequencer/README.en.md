@@ -20,7 +20,8 @@ In Swan Studio, **import only the [src](src) folder** and choose [index.tsx](src
 1. Tab into the grid; focus starts on the first step with a visible focus ring.
 2. Arrow keys wrap across steps and tracks; Home / End jump to the first / last step of the current row, Ctrl/Cmd + Home / End jump to the first / last cell of the grid.
 3. Space or Enter toggles the focused step; pressing ten times returns to the original state without extra callbacks.
-4. Press P anywhere in the component (outside input controls) to play or pause.
+4. Press P in the component to play or pause. Holding P, Space or Enter toggles once. Input controls keep their own keyboard behavior.
+5. In a 320px studio preview, press End, then move left to the first cell. The focus ring should stay clear of the sticky row header without widening the page. Click another cell, Tab away and Shift+Tab back to verify focus returns to it.
 
 ## Use in a page
 
@@ -62,7 +63,7 @@ Named exports: `BeatSequencer`, `BeatSequencerProps`, `BeatPattern`, `BeatTrack`
 | `onPlayingChange` | `(playing: boolean) => void` when the user toggles play or presses P. |
 | `onMutedChange` | `(muted: boolean) => void` when the user toggles mute. |
 
-Playback advances every `60000 / bpm / 4` ms (sixteenth notes). Timers are cleaned up on pause, disable, tempo change or unmount, together with scheduled audio nodes and the AudioContext. Web Audio is created lazily only after a user presses Play while unmuted; without AudioContext (or if creation fails) the visual sequencer keeps running without throwing. Two instances keep independent timers, audio and state.
+Web Audio starts only on an explicit unmuted play action. The visual indicator still works if AudioContext is unavailable or initialization fails. Pausing, disabling or unmounting clears timers and closes the context. Muting closes the context and keeps the visual indicator running. Changing the speed reuses the active context, stops old nodes and resets the timer. Each instance has independent state.
 
 ## Interaction and verification
 

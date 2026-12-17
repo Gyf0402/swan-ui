@@ -153,16 +153,19 @@ export function BeatSequencer({
   const hintId = useId()
   const bpmId = useId()
 
-  useEffect(() => () => {
-    audioRef.current?.close()
+  function releaseAudio() {
+    const audio = audioRef.current
     audioRef.current = null
-  }, [])
+    audio?.close()
+  }
+
+  useEffect(() => releaseAudio, [])
 
   useEffect(() => {
     if (!isPlaying || disabled) {
       stepRef.current = -1
       setPlayhead(-1)
-      audioRef.current?.stopAll()
+      releaseAudio()
       return
     }
     const stepMs = Math.max(30, 60000 / bpmValue / 4)
@@ -193,12 +196,8 @@ export function BeatSequencer({
   }, [isPlaying, disabled, bpmValue])
 
   useEffect(() => {
-    if (mutedValue) audioRef.current?.stopAll()
+    if (mutedValue) releaseAudio()
   }, [mutedValue])
-
-  useEffect(() => {
-    if (disabled) audioRef.current?.stopAll()
-  }, [disabled])
 
   function ensureAudio() {
     if (!audioRef.current) audioRef.current = createBeatAudio()
@@ -239,8 +238,10 @@ export function BeatSequencer({
   function focusCell(trackIndex: number, stepIndex: number) {
     const nextTrack = ((trackIndex % rows) + rows) % rows
     const nextStep = ((stepIndex % BEAT_STEPS) + BEAT_STEPS) % BEAT_STEPS
-    setFocusAt({ track: nextTrack, step: nextStep })
-    cellRefs.current[nextTrack]?.[nextStep]?.focus()
+    const cell = cellRefs.current[nextTrack]?.[nextStep]
+    cell?.focus({ preventScroll: true })
+    // Native focus scrolling can place the target under the sticky track name.
+    cell?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' })
   }
 
   function onCellKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, trackIndex: number, stepIndex: number) {
@@ -265,17 +266,21 @@ export function BeatSequencer({
     }
     if (key === ' ' || key === 'Enter') {
       event.preventDefault()
-      toggleStep(trackIndex, stepIndex)
+      if (!event.repeat) toggleStep(trackIndex, stepIndex)
     }
   }
 
   function onRootKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (disabled || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.repeat && event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+      event.preventDefault()
+      return
+    }
     if (event.key !== 'p' && event.key !== 'P') return
     const target = event.target as HTMLElement | null
     if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return
     event.preventDefault()
-    applyPlaying(!isPlaying)
+    if (!event.repeat) applyPlaying(!isPlaying)
   }
 
   const tabTrack = Math.min(focusAt.track, rows - 1)
@@ -295,7 +300,7 @@ export function BeatSequencer({
         <div className="sbs-head">
           <div className="sbs-heading">
             <h3 className="sbs-title">{label}</h3>
-            <p className="sbs-sub">4 轨 × 16 拍，点击或键盘编排后本地合成播放</p>
+            <p className="sbs-sub">{rows} 轨 × {BEAT_STEPS} 步</p>
           </div>
           <div className="sbs-transport">
             <button
@@ -346,7 +351,7 @@ export function BeatSequencer({
             <output htmlFor={bpmId}>{bpmValue} BPM</output>
           </label>
           <span className="sbs-beat" aria-hidden="true">
-            {isPlaying && playhead >= 0 ? `第 ${playhead + 1} / ${BEAT_STEPS} 拍` : '—'}
+            {isPlaying && !disabled && playhead >= 0 ? `第 ${playhead + 1} / ${BEAT_STEPS} 步` : `共 ${tracksData.length * BEAT_STEPS} 格`}
           </span>
           <span className="sbs-state" role="status">
             {disabled ? '已禁用' : mutedValue ? '静音中' : isPlaying ? '播放中' : '已暂停'}
@@ -398,7 +403,11 @@ export function BeatSequencer({
                         disabled={disabled}
                         aria-pressed={active}
                         aria-label={`${track.name} 第 ${stepIndex + 1} 拍`}
-                        onClick={() => toggleStep(trackIndex, stepIndex)}
+                        onFocus={() => setFocusAt({ track: trackIndex, step: stepIndex })}
+                        onClick={() => {
+                          setFocusAt({ track: trackIndex, step: stepIndex })
+                          toggleStep(trackIndex, stepIndex)
+                        }}
                         onKeyDown={event => onCellKeyDown(event, trackIndex, stepIndex)}
                       >
                         <span className="sbs-cell-mark" aria-hidden="true" />
