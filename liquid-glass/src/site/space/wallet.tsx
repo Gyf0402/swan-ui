@@ -78,9 +78,28 @@ const receiptText={
     timeout:'Ödeme onayı zaman aşımına uğradı. Önce siparişlerinizi kontrol edin.',unknown:'Ödeme doğrulanamadı. Önce siparişlerinizi kontrol edin.',changed:'Siparişin süresi doldu veya durumu değişti. Yeniden kontrol edin.',session:'Oturumunuz değişti. Siparişlerinizi kontrol etmek için tekrar giriş yapın.'},
 } as const
 
-function ResultAction({label,description,close}:{label:string;description:string;close:()=>void}){
+function ResultAction({label,description,close,from}:{label:string;description:string;close:()=>void;from?:DOMRect}){
   const footer=useRef<HTMLElement>(null)
-  useLayoutEffect(()=>{footer.current?.querySelector('button')?.focus()},[])
+  useLayoutEffect(()=>{
+    const button=footer.current?.querySelector('button')
+    const modal=button?.closest('dialog')
+    if(!button||!modal)return
+    button.focus()
+    // Shrinking the dialog can put the backdrop under the second tap on Pay.
+    // Some touch browsers restart the click count when the target changes.
+    const opened=performance.now()
+    const repeated=(event:MouseEvent)=>{
+      if(!event.detail)return
+      const sameSpot=from&&event.clientX>=from.left&&event.clientX<=from.right&&event.clientY>=from.top&&event.clientY<=from.bottom
+      const quickTap=event.target===modal&&sameSpot&&performance.now()-opened<400
+      if(!quickTap&&(event.detail<2||event.target!==modal&&!button.contains(event.target as Node)))return
+      event.preventDefault()
+      event.stopPropagation()
+      button.focus({preventScroll:true})
+    }
+    modal.addEventListener('click',repeated,true)
+    return ()=>modal.removeEventListener('click',repeated,true)
+  },[from])
   return <footer ref={footer} className="wallet-result-action">
     <GlassButton type="button" size="sm" className="uc-primary" material="tinted" tempo="quick" aria-describedby={description} onClick={close}>{label}</GlassButton>
   </footer>
@@ -127,7 +146,7 @@ function PaymentReceipt({locale,receipt,close}:{locale:Locale;receipt:PaidView;c
       </dl>
       <p className="wallet-note" role="note"><Icon name="wallet" size={16}/>{x.demoPay}</p>
     </div>
-    <ResultAction close={close} description={summary} label={r.done}/>
+    <ResultAction close={close} description={summary} label={r.done} from={receipt.from}/>
   </div>
 }
 
