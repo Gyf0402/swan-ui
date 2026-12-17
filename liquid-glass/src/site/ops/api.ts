@@ -1,3 +1,5 @@
+import { siteWrite } from '../write-policy.ts'
+
 export async function readOpsResponse<T>(response:Response, fallback:string, onRejected?:()=>void): Promise<T> {
   const result: unknown = await response.json().catch(() => null)
   if (!response.ok) {
@@ -10,7 +12,8 @@ export async function readOpsResponse<T>(response:Response, fallback:string, onR
 }
 
 export function opsFetch(path:string, init:RequestInit) {
-  return fetch(path, init).catch(() => { throw new Error('连接失败，请检查网络后重试') })
+  const options = init.method && init.method !== 'GET' ? { ...init, ...siteWrite } : init
+  return fetch(path, options).catch(() => { throw new Error('连接失败，请检查网络后重试') })
 }
 
 export async function request<T>(path:string, data?:unknown, account?:string): Promise<T> {

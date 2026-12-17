@@ -331,6 +331,20 @@ const Pagination = memo(function Pagination({ result, update }: { result: Result
   </footer>
 })
 
+// 首批行可能在浏览器写入文字后、输入框读值前提交。列表刷新时不要把旧值写回输入框。
+const GridSearch = memo(function GridSearch({ page, search, setSearch }: {
+  page: Section; search: string; setSearch: (text: string) => void
+}) {
+  return <div className="ops-grid-search">
+    <GlassInput className="w-full" placeholder={placeholders[page]} aria-label={placeholders[page]} aria-keyshortcuts="/" clearLabel="清空搜索"
+      end={!search && <kbd aria-hidden="true">/</kbd>}
+      start={<HugeiconsIcon icon={Search01Icon} size={16} aria-hidden />} size="sm" value={search} maxLength={160}
+      onValueChange={setSearch}
+      onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) setSearch('') }}
+      optics={searchOptics} />
+  </div>
+})
+
 function Grid({ account, page, role, editable, refresh, onChanged, notify }: Props) {
   const endpoint = '/api/admin/' + page
   const users = page === 'users'
@@ -443,14 +457,7 @@ function Grid({ account, page, role, editable, refresh, onChanged, notify }: Pro
             aria-label="状态" value={query.status || 'all'} onValueChange={next=>update({status:next==='all'?'':next})}/>
         </div>}
       {filtered && <GlassButton size="sm" className="ops-grid-reset" onClick={clear}>重置</GlassButton>}
-      <div className="ops-grid-search">
-        <GlassInput className="w-full" placeholder={placeholders[page]} aria-label={placeholders[page]} aria-keyshortcuts="/" clearLabel="清空搜索"
-          end={!search && <kbd aria-hidden="true">/</kbd>}
-          start={<HugeiconsIcon icon={Search01Icon} size={16} aria-hidden />} size="sm" value={search} maxLength={160}
-          onValueChange={setSearch}
-          onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) setSearch('') }}
-          optics={searchOptics} />
-      </div>
+      <GridSearch page={page} search={search} setSearch={setSearch} />
       {users && <Filter label="角色" value={query.role} options={roles} select={role => update({role})} />}
       {users && !!result?.demo && <div className="ma-filters">
         <Filter label="会员" value={query.plan} options={plans} select={plan => update({plan})}/>
