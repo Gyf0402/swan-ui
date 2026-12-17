@@ -11,6 +11,7 @@ import { categories } from '../src/site/collection/classify.ts'
 import { searchCatalog, snapshotDocument, indexCreators } from '../src/site/collection/search-catalog.ts'
 import { declaredDetails } from '../src/site/collection/search-meta.ts'
 import { filterLabels } from '../src/site/collection/search-filter-labels.ts'
+import { resumeScroll } from '../src/site/collection/return-scroll.ts'
 import * as grid from '../src/site/collection/grid.ts'
 import * as filters from '../src/site/collection/search-filters.ts'
 
@@ -36,7 +37,7 @@ async function fixture(file, name, bindings = {}) {
       if (!slots[index] || deps.some((value, i) => !Object.is(value, slots[index].deps[i]))) slots[index] = { deps, value: compute() }
       return slots[index]?.value
     },
-    publicSearchPhrase, ...bindings,
+    publicSearchPhrase, resumeScroll, useElementScrollRestoration: () => undefined, ...bindings,
   }
   runInNewContext(code.replace(/^import .*$/gm, '').replace(/^export /gm, ''), context)
   return {

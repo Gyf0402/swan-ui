@@ -2,7 +2,7 @@ import { FeedbackLink } from '../space/feedback-link'
 import { useSearchMeasure } from '../activity'
 import { arranged, useDiscovery } from '../space/discovery'
 import { SwanSelect } from '@/site/controls/choice'
-import { useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
+import { useElementScrollRestoration, useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { GlassButton, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
 import { buildGrid, groups, pageSize, unavailableSources, type Filter, type Result } from './grid'
@@ -16,6 +16,7 @@ import { CatalogPager, FacetTabs, useCompactFilters } from './catalog-controls'
 import { siteWords } from './site-words'
 import { GlassCredit } from './glass-credit'
 import { labels, type Section } from './labels'
+import { resumeScroll } from './return-scroll'
 import { categories, type Category } from './classify'
 import { useSnapshot } from './snapshot'
 import { words as communityWords } from '../space/words'
@@ -55,6 +56,9 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const compact = useCompactFilters()
   const sourceLabel = siteWords(locale).sources
   const hydrated = useHydrated()
+  // The entry's own offset, kept by the router. Reading it is also how we know
+  // this render is a return to a list the reader had already scrolled.
+  const savedScroll = useElementScrollRestoration({ getElement: () => window })
   const groupName = (key:Filter) => key === '21st' ? '21st' : key==='creator'?communityText.creator:t[key]
   const locatedSearch = useLocation({ select: l => l.search }) as Record<string, unknown>
   // Static pages are rendered without query parameters. Keep the hydration
@@ -221,6 +225,23 @@ export function Gallery({ section, locale }: { section: Section; locale: Locale 
   const partialFacts=advancedActive&&declared.failed&&unknownSnapshots
   const pendingFacts=factsLoading&&!advancedOpen
   const loading=!!((isLibrary && (!hydrated||remote.loading||staleSource)) || (pending&&!cards.length))
+  // Back/forward restores this entry's scroll once, in the commit that shows the
+  // list again. While the cards are still placeholders the browser clamps that
+  // request and never retries. Re-apply the same offset after the layout: only
+  // when the page is still at the top and only once it is tall enough to reach
+  // it, so the router's own restore and the reader's scrolling always win.
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (resumed.current) return
+    if (!savedScroll) { resumed.current = true; return }
+    if (!hydrated || loading) return
+    const next = resumeScroll(savedScroll, {
+      top: window.scrollY, height: document.documentElement.scrollHeight, viewport: window.innerHeight,
+    })
+    if (next === 'later') return
+    resumed.current = true
+    if (next) window.scrollTo({ top: next.top, left: next.left, behavior: 'instant' })
+  }, [hydrated, loading, cards.length, savedScroll])
   const partial=!!((loading&&!remote.previous)||pending||failed||partialFacts)
   const filteredView = isLibrary ? !!category||group!=='all'||preview||advancedActive : platform!=='allScenes'
   const relaxComplete = isLibrary && hydrated && wantsLocal && !!deferred && deferred === q.trim() &&
