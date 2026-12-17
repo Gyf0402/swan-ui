@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url'
 
 const maxBytes = 10 * 1024 * 1024
 const privateDirectory = /(?:^|\/)(?:\.data|\.tmp[^/]*|\.local|\.ssh|\.aws|\.gnupg|backups?|snapshots?|imports|uploads|node_modules|secrets?)(?:\/|$)/i
-const privateFile = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.gitcredentials|\.git-credentials|\.gitmodules|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|.*\.(?:key|pem|cer|crt|p12|pfx|ovpn|db(?:-.*)?|sqlite.*|sql|dump|bak|log|tmp|local|swan\.json|zip|7z|rar|tgz|tar(?:\.gz)?))$/i
+const privateFile = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.gitcredentials|\.git-credentials|\.gitmodules|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|.*\.(?:key|pem|cer|crt|p12|pfx|ovpn|log|tmp|local|swan\.json|zip|7z|rar|tgz|tar(?:\.gz)?))$/i
+// Keep database sources and artifacts out of the public index, including compound extensions.
+const sqlFile = /\.sql(?:\.|$)/i
+const databaseFile = /\.(?:db(?:-.*)?|sqlite.*|dump|bak|backup|snapshot)(?:\.|$)/i
 const credentialFile = /(?:^|[._-])(?:credentials?|secrets?|service[-_]?account|private[-_]?key)(?:[._-]config)?\.(?:jsonc?|ya?ml|toml|ini|conf|env)$/i
 const runtimeConfig = /(?:^|[._-])(?:local|production|runtime|operations|ops)(?:[._-]config)?\.(?:jsonc?|ya?ml|toml|ini|conf|env)$/i
 const personalPath = /(?:\b[a-z]:[\\/]+(?:users|[^\\/\r\n]+[\\/]+(?:桌面|desktop))[\\/]+|(?:^|[\s"'=(])(?:file:\/\/)?\/(?:Users|home)\/[\w.-]+\/)/im
@@ -13,9 +16,12 @@ const handbook = /^(?:(?:README|CONTRIBUTING)(?:\.en)?|(?:docs|components|conten
 function pathIssue({ path, mode, stage }, ignored) {
   if (stage !== '0') return 'resolve the Git conflict'
   if (!['100644', '100755'].includes(mode)) return 'symlinks and submodules are prohibited'
-  if (ignored.has(path)) return 'remove ignored file from the index'
-  if (/[\x00-\x1f\\]/.test(path)) return 'use a portable file name'
+  if (/[<>:"|?*\\\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(path) ||
+      path.split('/').some(part => !part || /[. ]$/.test(part))) return 'use a portable repository-relative path'
   const name = posix.basename(path)
+  if (sqlFile.test(name)) return 'SQL files are prohibited in this public repository'
+  if (databaseFile.test(name)) return 'remove databases, dumps and backups'
+  if (ignored.has(path)) return 'remove ignored file from the index'
   const workflow = /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path)
   if (privateDirectory.test(path) || credentialFile.test(name) || (!workflow && runtimeConfig.test(name)) ||
       (privateFile.test(name) && path !== 'deploy/.env.example')) {
@@ -89,9 +95,10 @@ export function checkRepository(entries, ignored, readBlobs) {
   const errors = []
   const allowed = []
   const paths = new Set(['.'])
-  for (const entry of entries) {
+  for (const [i, entry] of entries.entries()) {
     const issue = pathIssue(entry, ignored)
-    if (issue) { errors.push(JSON.stringify(entry.path) + ' ' + issue); continue }
+    // A rejected path can itself contain private data. Use its one-based Git index position.
+    if (issue) { errors.push('Index entry ' + (i + 1) + ' - ' + issue); continue }
     allowed.push(entry)
     paths.add(entry.path)
     for (let dir = posix.dirname(entry.path); dir !== '.'; dir = posix.dirname(dir)) paths.add(dir)
