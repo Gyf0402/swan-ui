@@ -22,6 +22,8 @@ node tools/pilot/postgres/role-check.mjs
 
 最后一行应包含 `tables=62`、`fullReplayDigest=true`、`events=4`、`members=2`、`revoked=3`、`concurrentWinners=1`、三种回滚均为真、`retryApplied=0` 与 `relogin=true`，以 JSON 输出。耗时只描述本次小样本。提交反馈时可附系统、工具版本、退出码和该行计数，失败时只贴阶段名。不要上传整个临时目录或日志。
 
+主检查退出后再运行 `node tools/pilot/postgres/role-reopen.mjs`。两项检查共用本机端口，须依次执行。补充检查会重新打开隔离恢复的 SQLite 数据库，验证锁冲突和审计写入中断均完整回滚、成功后重试无新增写入、重新登录后审计员仍为只读。成功时末行以 `PASS paired database lock` 开头。
+
 ## 怎样判定回退成立
 
 | 阶段 | 必须满足的条件 |

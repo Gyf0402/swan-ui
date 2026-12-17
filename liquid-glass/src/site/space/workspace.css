@@ -56,7 +56,7 @@
 .ws-folder-tabs [role=radio]{gap:12px}
 .ws-folder{display:inline-flex;align-items:center;gap:12px}
 .ws-folder bdi{max-width:150px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ws-folder small,.ws-file-list small{font-size:var(--text-caption);color:var(--ws-text);margin-left:auto;font-variant-numeric:tabular-nums}
+.ws-folder small{font-size:var(--text-caption);color:var(--ws-text);margin-left:auto;font-variant-numeric:tabular-nums}
 .ws-create{font-size:var(--text-ui)}
 .uc-dialog .ws-folder-name input{padding:0;border:0;background:transparent;outline:none}
 .ws-folder-name:focus-within{outline:2px solid var(--ring);outline-offset:2px}
@@ -86,10 +86,28 @@
 }
 .ws-tiles .sw-caption [aria-pressed=true]{color:var(--ws-blue)}
 .ws-day time{font-variant-numeric:tabular-nums}
-.ws-file-list{max-height:44dvh;overflow:auto}
-.ws-file-list label{display:flex;align-items:center;gap:12px;margin:0;border-bottom:1px solid var(--rail);padding:14px 3px;cursor:pointer}
-.ws-file-list label span{overflow-wrap:anywhere}
-.ws-file-list input{accent-color:var(--ws-blue);width:16px;height:16px}
+.ws-file-list{max-height:44dvh;overflow:auto;overscroll-behavior:contain;scroll-padding-block:8px}
+/* One glass Checkbox per folder. The row is not a label: the Checkbox's own label
+   names the folder and counts its items, so a click on the name, the box or Space
+   changes that folder once. Left padding leaves room for the glass cap and focus ring. */
+.ws-file-list .ws-file-row{display:flex;align-items:center;padding:10px 3px 10px 14px;border-bottom:1px solid var(--rail);content-visibility:auto;contain-intrinsic-size:auto 62px}
+.ws-file-list .ws-file-row:last-child{border-bottom:0}
+.ws-file-list .ws-file-row>div{display:flex;flex:1;min-width:0;align-items:center}
+.ws-file-list .ws-file-row label{display:flex;flex:1;min-width:0;gap:0;margin:0}
+.ws-file-row:has(:disabled) label{cursor:default;opacity:.65}
+.ws-file-list .ws-file-row label span{overflow-wrap:anywhere}
+.ws-file-list .ws-file-row label span:first-child{color:var(--foreground)}
+.ws-file-list .ws-file-row label span+span{color:var(--ws-text);font-variant-numeric:tabular-nums}
+/* Keep a CSS box until the shared WebGL renderer sizes its canvas. */
+.ws-file-row [role=checkbox]::before{content:"";position:absolute;inset:0;border:1px solid var(--ws-text);border-radius:inherit}
+.ws-file-row [role=checkbox][aria-checked=true]::before{border-color:var(--ws-blue);background:var(--ws-blue)}
+.ws-file-row [role=checkbox][aria-checked=true]::after{content:"";position:absolute;left:4px;top:5px;width:10px;height:6px;border:solid var(--background);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+@media(forced-colors:none){
+ .ws-file-row [role=checkbox]:has(canvas[width])::before,.ws-file-row [role=checkbox]:has(canvas[width])::after{content:none}
+}
+@media(forced-colors:active){
+ .ws-file-row [role=checkbox] canvas{visibility:hidden}
+}
 .ws-missing{margin:24px 0;color:var(--ws-text);font-size:13px}
 .ws-missing summary{cursor:pointer}
 .ws-missing>div{max-width:440px;padding:10px;justify-content:space-between}

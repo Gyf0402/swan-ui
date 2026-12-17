@@ -1,4 +1,4 @@
-import { useId, useSyncExternalStore } from 'react'
+import { useId, useRef, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import {
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
@@ -124,46 +124,84 @@ export function PreferenceContent({ locale, typography, onLanguage }: {
   )
 }
 
+// One option of a preference group. It is a plain button, not a GlassButton or a segmented
+// lens: the sheet may hold ten of them on a phone, and a lens per group would mount a canvas
+// for a state change that is one flat fill. The states are the desktop dropdown's, so the
+// three surfaces agree: the selection is a check plus a current-colour wash, the focus a ring
+// in the kit's blue, the press a deeper wash (no transform: reduced motion changes nothing).
+const optionRow =
+  'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-1.5 text-left text-ui font-medium [overflow-wrap:anywhere] transition-colors duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] active:bg-current/15 [&_svg]:size-4 [&_svg]:shrink-0'
+
+function OptionGroup<T extends string>({ label, value, options, onValueChange, className }: {
+  label: string
+  value: T
+  options: readonly { value: T; label: ReactNode }[]
+  onValueChange: (next: T) => void
+  className: string
+}) {
+  const buttons = useRef(new Map<T, HTMLButtonElement | null>())
+  // The arrow keys travel the group and select as they go, as a radiogroup does; the whole
+  // group is one tab stop, on the selected option (the first one if nothing matches).
+  const at = Math.max(options.findIndex((option) => option.value === value), 0)
+  const move = (event: KeyboardEvent<HTMLButtonElement>, to: number) => {
+    if (options.length === 0) return
+    event.preventDefault()
+    const next = options[(to + options.length) % options.length]
+    onValueChange(next.value)
+    buttons.current.get(next.value)?.focus()
+  }
+  return (
+    <div role="radiogroup" aria-label={label} className={className}>
+      {options.map((option, index) => {
+        const selected = option.value === value
+        return (
+          <button
+            key={option.value}
+            ref={(node) => { buttons.current.set(option.value, node) }}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={index === at ? 0 : -1}
+            onClick={() => onValueChange(option.value)}
+            onKeyDown={(event) => {
+              if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+                  event.nativeEvent.isComposing) return
+              if (event.key === 'ArrowRight' || event.key === 'ArrowDown') move(event, index + 1)
+              else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') move(event, index - 1)
+              else if (event.key === 'Home') move(event, 0)
+              else if (event.key === 'End') move(event, options.length - 1)
+            }}
+            className={`${optionRow} ${selected ? 'bg-current/10' : 'hover:bg-current/5'}`}
+          >
+            <span className="min-w-0 flex-1">{option.label}</span>
+            {selected && <CheckIcon />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function TypographyPanel({ locale }: { locale: Locale }) {
   const [font, setFont] = useFontFamily()
   const [size, setSize] = useFontSize()
   const t = UI[locale].typography
-  const pill =
-    'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border px-1 py-1 text-ui [overflow-wrap:anywhere] font-medium transition-colors duration-150'
+  const fonts = FONT_FAMILIES.map((item) => ({
+    value: item,
+    label: <span style={FONT_PREVIEW[item] ? { fontFamily: FONT_PREVIEW[item] } : undefined}>{t.fonts[item]}</span>,
+  }))
+  const sizes = FONT_SIZES.map((item) => ({ value: item, label: t.sizes[item] }))
   return (
     <div className="flex flex-col gap-4 border-t border-rail pt-5">
       <div className="flex flex-col gap-2">
         <p className="px-3 text-caption font-medium text-muted-foreground">{t.font}</p>
-        <div role="group" aria-label={t.font} className="grid grid-cols-2 gap-1.5 px-3">
-          {FONT_FAMILIES.map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={item === font}
-              onClick={() => setFont(item)}
-              style={FONT_PREVIEW[item] ? { fontFamily: FONT_PREVIEW[item] } : undefined}
-              className={`${pill} ${item === font ? 'border-foreground/30 bg-muted text-foreground' : 'border-border bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
-            >
-              {t.fonts[item]}
-            </button>
-          ))}
-        </div>
+        <OptionGroup label={t.font} value={font} options={fonts} onValueChange={setFont}
+          className="grid grid-cols-2 gap-1 px-2" />
       </div>
       <div className="flex flex-col gap-2">
         <p className="px-3 text-caption font-medium text-muted-foreground">{t.size}</p>
-        <div role="group" aria-label={t.size} className="grid grid-cols-3 gap-1.5 px-3 max-[400px]:grid-cols-1">
-          {FONT_SIZES.map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={item === size}
-              onClick={() => setSize(item)}
-              className={`${pill} ${item === size ? 'border-foreground/30 bg-muted text-foreground' : 'border-border bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
-            >
-              {t.sizes[item]}
-            </button>
-          ))}
-        </div>
+        <OptionGroup label={t.size} value={size} options={sizes} onValueChange={setSize}
+          className="grid grid-cols-3 gap-1 px-2 max-[400px]:grid-cols-1" />
       </div>
     </div>
   )

@@ -1,6 +1,6 @@
 import { SwanSelect } from '@/site/controls/choice'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import { PageTurn } from './page-turn'
 import { Batch } from './batch'
 import { categories, type Category } from '../collection/classify'
@@ -52,6 +52,7 @@ export function Curate(props:Management&{tab:Tab}){
   const [searchKey,resetSearch]=useState(0)
   const [q,set]=useState('')
   const [modal,open]=useState<Modal>()
+  const submitPrefix=useId()
   const [batch,importing]=useState(false)
   const [cover,picture]=useState('')
   const [artError,hint]=useState('')
@@ -67,7 +68,18 @@ export function Curate(props:Management&{tab:Tab}){
   const sources=board?.channels||[]
   const get=(id:string)=>sources.find(c=>c.id===id)
   const show=(next?:Modal)=>{clear();picture('');hint('');open(next)}
-  const hide=()=>{if(!busy&&!converting)show()}
+  const hide=()=>{
+    if(busy||converting)return
+    show()
+    // A debounced search can remount the row while the dialog is open.
+    // Respect native focus restoration and any newer user interaction.
+    if(modal?.type==='submit')requestAnimationFrame(()=>{
+      if(!controls.current||document.activeElement!==document.body)return
+      const opener=document.getElementById(`${submitPrefix}-${modal.entry.id}`)
+      const target=opener?.matches(':enabled')?opener:controls.current
+      target.focus()
+    })
+  }
   const key=modal?.type
   const c=modal?.type==='channel'?modal.entry:undefined
   const item=modal?.type==='submit'?modal.entry:undefined
@@ -116,11 +128,14 @@ export function Curate(props:Management&{tab:Tab}){
           <td><ViewLink href={row.source}>{row.title}</ViewLink><small data-swan-hint={row.source}>{row.note||new URL(row.source).pathname}</small></td>
           <td><span className="pm-source"><SourceMark channel={get(row.channel)}/>{get(row.channel)?.name}</span></td>
           <td><Pill>{categories[row.category]?.zh||'其他'}</Pill></td>
-          <td><div className="pm-actions">{state==='new'?<>
-            <button disabled={busy} onClick={()=>void submit({action:'omit',id:row.id},'已移至忽略列表')}>忽略</button>
-            <button className="pm-link" disabled={!get(row.channel)?.active} onClick={()=>show({type:'submit',entry:row})}>整理送审</button></>:state==='submitted'?
-              <a href="#review" className="pm-link">投稿审核 →</a>:
-              <button disabled={busy} className="pm-link" onClick={()=>void submit({action:'reopen',id:row.id},'已恢复候选')}>恢复</button>}</div></td>
+          <td><div className="pm-actions pm-candidate-actions" data-state={state}>{state==='new'?<>
+            <button type="button" id={`${submitPrefix}-${row.id}`} className="pm-candidate-primary" disabled={busy||!get(row.channel)?.active}
+              onClick={()=>show({type:'submit',entry:row})}>整理送审</button>
+            <button type="button" className="pm-candidate-secondary" disabled={busy}
+              onClick={()=>void submit({action:'omit',id:row.id},'已移至忽略列表')}>忽略</button></>:state==='submitted'?
+              <a href="#review/pending" className="pm-candidate-review">投稿审核 →</a>:
+              <button type="button" className="pm-candidate-review" disabled={busy}
+                onClick={()=>void submit({action:'reopen',id:row.id},'已恢复候选')}>恢复</button>}</div></td>
         </tr>)}
         </tbody></table>
         <footer><span aria-live="polite">{(page-1)*20+1}–{Math.min(page*20,total)} · 共 {total} 条</span>

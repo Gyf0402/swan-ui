@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { PortalInput } from './portal'
 import { localizedPath, type Locale } from '../i18n'
 import { type Desk, type Resource, ApiIssue } from './model'
@@ -17,6 +18,15 @@ function dayOf(timestamp:number) {
 function Folder({index}:{index:number}) {
   const hue=[218,266,168,28,334,194][index%6]
   return <span aria-hidden className="ws-folder-art" style={{'--tone':hue} as CSSProperties}><i/><b/></span>
+}
+
+// The archive row's second line: how many items a folder holds, in the tab's language.
+function folderCounter(locale:Locale) {
+  const formatter=new Intl.NumberFormat(locale)
+  return (count:number)=>{
+    const value=formatter.format(count)
+    return {zh:`${value} 项`,en:`${value} ${count===1?'item':'items'}`,ko:`${value}개`,ja:`${value}件`,tr:`${value} öğe`}[locale]
+  }
 }
 
 function folderTab(value:string,label:string,count:number,index:number) {
@@ -52,7 +62,9 @@ export function Library({desk,recent,locale,patch,pending}:Props) {
   const [error,say]=useState('')
   const [name,type]=useState('')
   const [limit,take]=useState(18)
-  const [moving,mark]=useState<{folder:string;include:boolean}>()
+  const [moving,mark]=useState<{id:string;folder:string;include:boolean}>()
+  const [revisions,resetCheckbox]=useState<Record<string,number>>({})
+  const folderCount=useMemo(()=>folderCounter(locale),[locale])
   const records=useMemo(()=>new Map(desk.records.map(row=>[row.id,row])),[desk.records])
   const saved=useMemo(()=>new Set(desk.saved),[desk.saved])
   const folder=desk.folders.find(f=>f.id===active)
@@ -103,14 +115,24 @@ export function Library({desk,recent,locale,patch,pending}:Props) {
   const mutate=useCallback(async(payload:Record<string,unknown>,close=false)=>{
     if (pending) return
     say('')
-    if (payload.action==='file')mark({folder:String(payload.folder),include:!!payload.include})
+    const file=payload.action==='file'?{id:String(payload.id),folder:String(payload.folder),include:!!payload.include}:undefined
+    if(file)mark(file)
+    let applied=false
     try{
-      if (await patch(payload)) {
+      applied=await patch(payload)
+      if (applied) {
         if(close)dialog()
         if(payload.action==='deleteFolder')choose('')
-      }
+      } else if(file)say(t.failed)
     } catch(e){say(e instanceof ApiIssue&&locale==='zh'?e.message:t.failed)}
-    finally{mark(undefined)}
+    finally{
+      if(file){
+        mark(undefined)
+        // A fast rejection can batch both marks. Checkbox mirrors only changed props,
+        // so reset its local state for the failed row even if checked never changed.
+        if(!applied)resetCheckbox(prev=>({...prev,[file.folder]:(prev[file.folder]??0)+1}))
+      }
+    }
   },[pending,patch,dialog,choose,locale,t.failed])
   const changed=!!q||kind!=='all'||!!active
   return <section className="ws-collection" aria-label={recent?t.recent:t.saved}>
@@ -155,11 +177,16 @@ export function Library({desk,recent,locale,patch,pending}:Props) {
       text={changed?t.reset:t.browse} action={()=>{if(!changed)return location.assign(localizedPath('/components',locale));choose('');filter('all');query('')}}/>}
     {modal&&<Dialog title={modal.action==='file'?t.add:t[modal.action]} onClose={()=>dialog()}>
       {modal.action==='file'?<>
-        <div className="ws-file-list">{desk.folders.map(f=><label key={f.id}>
-          <input type="checkbox" checked={moving?.folder===f.id?moving.include:f.items.includes(modal.id!)} disabled={pending}
-            onChange={e=>void mutate({action:'file',id:modal.id,folder:f.id,include:e.target.checked})}/>
-          <span>{f.name}</span><small>{f.items.length}</small>
-        </label>)}</div>
+        <div className="ws-file-list" role="group" aria-label={t.folder}>{desk.folders.map(f=>{
+          const include=moving?.folder===f.id&&moving.id===modal.id?moving.include:f.items.includes(modal.id!)
+          // One glass Checkbox per folder: its own label names the folder and says how many
+          // items it holds, so the row carries no second label and one press toggles once.
+          return <div className="ws-file-row" key={f.id}>
+            <Checkbox key={revisions[f.id]??0} size="sm" label={f.name} description={folderCount(f.items.length)}
+              checked={include} disabled={pending}
+              onChange={next=>void mutate({action:'file',id:modal.id,folder:f.id,include:next})}/>
+          </div>
+        })}</div>
         <footer><GlassButton size="sm" onClick={()=>dialog({action:'newFolder',id:modal.id})}>{t.newFolder}</GlassButton>
           <GlassButton size="sm" material="tinted" className="uc-primary" onClick={()=>dialog()}>{t.done}</GlassButton></footer>
       </>:<form onSubmit={e=>{

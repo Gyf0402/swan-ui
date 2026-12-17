@@ -167,7 +167,7 @@ function FormEditor({id:initialId,remix,finish,locale,account,access,seed}:Props
   const [amount,amountSet]=useState(()=>saved?.price?String(saved.price/100):'')
   const labels=copyFor(locale)
   const canSell=access.demo&&access.certified&&form.kind==='component'&&form.origin==='original'&&form.format==='code'
-  const {data:rates}=useData<{settings:{min:number;max:number;share:number}}>(canSell?'/api/market':'')
+  const {data:rates}=useData<{settings:{min:number;max:number;share:number}}>(canSell?'/api/market':'',account)
   const price=canSell?Math.round(Number(amount)*100):0
   const [cover,setCover]=useState<string|null>()
   const [captureCode,setCaptureCode]=useState<string|null|undefined>(()=>
