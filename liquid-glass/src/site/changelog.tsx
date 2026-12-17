@@ -242,7 +242,11 @@ export function ChangelogPage({ locale, search: requested }: { locale: Locale; s
             </SwanSelect>
           </label>
           {filtering && clear}
-          <p aria-live="polite" className="ml-auto text-ui text-muted-foreground tabular-nums max-sm:hidden">
+          <p aria-live="polite" aria-atomic className="sr-only">
+            {counts.shown}
+            {counts.shown === counts.total ? ` ${t.shown.unit}` : ` ${t.shown.of} ${counts.total} ${t.shown.unit}`}
+          </p>
+          <p aria-hidden className="ml-auto text-ui text-muted-foreground tabular-nums max-sm:hidden">
             <NumberPop value={counts.shown} />
             {counts.shown === counts.total ? ` ${t.shown.unit}` : ` ${t.shown.of} ${counts.total} ${t.shown.unit}`}
           </p>
