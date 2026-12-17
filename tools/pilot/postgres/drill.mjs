@@ -3,34 +3,11 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { rehearse } from './checks.mjs'
-import { files, fingerprint, isolated, sha256 } from './inventory.mjs'
-import { readBatch, transaction } from './migrate.mjs'
+import { files, fingerprint, frozen, isolated, sha256 } from './inventory.mjs'
+import { readBatch, transaction, verifiedRestore } from './migrate.mjs'
 import { withPostgres } from './postgres.mjs'
 import { readDelta, replay, ReplayError } from './replay.mjs'
 import { capture, relogin } from './source.mjs'
-
-// capture() has closed the HTTP listener and all fixture writers. Reserve
-// both source files until PostgreSQL has stopped and recovery has finished.
-async function frozen(root, run) {
-  const main = join(root, 'source', files.main)
-  const ops = join(root, 'source', files.ops)
-  const lock = new DatabaseSync(main)
-  try {
-    lock.prepare('ATTACH DATABASE ? AS ops').run(ops)
-    lock.exec('BEGIN IMMEDIATE')
-    for (const file of [main, ops]) {
-      const contender = new DatabaseSync(file, { timeout: 0 })
-      try {
-        assert.throws(() => contender.exec('BEGIN IMMEDIATE'), { errcode: 5 }) // SQLITE_BUSY
-      } finally {
-        contender.close()
-      }
-    }
-    return await run()
-  } finally {
-    lock.close() // rolls back the lock-only transaction
-  }
-}
 
 // The one PostgreSQL client is the sole writer. Record each before/after
 // image alongside its preference update, including repeated writes to one id.
@@ -117,15 +94,7 @@ async function drill(root, source) {
   // PostgreSQL has stopped. Restore into a second fresh directory, never over the original.
   stage = 'restore'
   source.restore(restored)
-  const recovered = readBatch({ ...source, staged: restored })
-  for (const [i, table] of recovered.tables.entries()) {
-    // Each paired restore assigns a fresh revocation timestamp to open invitations.
-    if (table.name === 'invitation_batches') {
-      const revoked = table.columns.findIndex(c => c.name === 'revoked')
-      const normalized = t => t.rows.map(row => row.filter((_, index) => index !== revoked))
-      assert.deepEqual(normalized(table), normalized(batch.tables[i]))
-    } else assert.deepEqual(table.expected, batch.tables[i].expected, table.name + ' restore mismatch')
-  }
+  verifiedRestore(source, batch, restored)
   stage = 'replay'
   const replayReport = checkReplay(restored, delta, log, source.user.id)
   stage = 'relogin'
