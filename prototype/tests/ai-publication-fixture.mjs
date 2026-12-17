@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
-import { mkdtemp } from 'node:fs/promises'
 import { after } from 'node:test'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { isDeepStrictEqual } from 'node:util'
 import { termsVersion } from '../src/community-store.mjs'
 import { openLibrary } from '../src/snapshot-store.mjs'
 import { openMotion } from '../src/motion-store.mjs'
@@ -27,8 +27,10 @@ after(async () => {
 // The matrix maps each limitation to its owner:
 // - publicSources/webSources: 21st and MotionSites presence on web vs AI.
 // - work grant (published edition + ai + free + original/remix): creator AI.
-// - source licence (work.license, reference excluded): separate source limit.
+// - source licence: saving a reference edition also clears its AI grant.
 // - ops.hidden/admin resources: full takedown shared by web and AI.
+const componentCanary = 'SYNTHETIC_21ST_SOURCE_MATRIX_4f1a'
+const motionCanary = 'SYNTHETIC_MOTION_HTML_MATRIX_7c2b'
 export const synthetic = Object.freeze({
   publicOrigin: 'https://swan-ai-matrix.example.test',
   builtin: { id: 'button', title: '按钮', query: '玻璃按钮', file: 'docs/button.md' },
@@ -37,14 +39,16 @@ export const synthetic = Object.freeze({
     title: 'Synthetic swanmatrix21stalpha record',
     query: 'swanmatrix21stalpha',
     file: 'Sample.tsx',
-    content: 'export default "SYNTHETIC_21ST_SOURCE_MATRIX_4f1a"',
+    canary: componentCanary,
+    content: `export default "${componentCanary}"`,
   },
   motion: {
     id: 'ms-' + '2'.repeat(20),
     title: 'Synthetic swanmatrixmotionalpha site',
     query: 'swanmatrixmotionalpha',
     file: 'index.html',
-    content: '<main>SYNTHETIC_MOTION_HTML_MATRIX_7c2b</main>',
+    canary: motionCanary,
+    content: `<main>${motionCanary}</main>`,
     prompt: 'SYNTHETIC_MOTION_PROMPT_MATRIX_9d3e',
   },
   work: {
@@ -178,8 +182,9 @@ export async function startMatrixFixture(t, {
       try { body = JSON.parse(response.text) } catch { /* keep text */ }
     }
     if (status !== undefined) {
-      if (Array.isArray(status)) assert.ok(status.includes(response.status), `${method} ${path}: ${response.status}`)
-      else assert.equal(response.status, status, `${method} ${path}: ${response.status} ${response.text.slice(0, 200)}`)
+      const label = `${method} ${path.split('?')[0]}: ${response.status}`
+      if (Array.isArray(status)) assert.ok(status.includes(response.status), label)
+      else assert.equal(response.status, status, label)
     }
     return { ...response, body }
   }
@@ -258,75 +263,87 @@ export async function startMatrixFixture(t, {
   }
 }
 
-function assertNoRestricted(text, forbidden, label) {
-  for (const value of forbidden) {
-    if (!value) continue
-    assert.equal(String(text).includes(value), false, `${label} must not contain restricted content`)
+// MCP includes a JSON document inside a text field. Inspect decoded values as
+// well as plain downloads. Never print a response or marker on failure.
+export function assertNoRestricted(value, forbidden, label) {
+  if (!forbidden.length) return
+  if (typeof value === 'string') {
+    if (forbidden.some(marker => marker && value.includes(marker))) {
+      assert.fail(`${label} must not contain restricted content`)
+    }
+    if (!['{', '[', '"'].includes(value.trimStart()[0])) return
+    let parsed
+    try { parsed = JSON.parse(value) } catch { return }
+    assertNoRestricted(parsed, forbidden, label)
+  } else if (value && typeof value === 'object') {
+    for (const [key, field] of Object.entries(value)) {
+      assertNoRestricted(key, forbidden, label)
+      assertNoRestricted(field, forbidden, label)
+    }
   }
 }
 
-// Checks the same record through HTTP list/search/detail/download and MCP
-// search/get in one probe, including pagination totals and absent content.
-// Sources with many built-ins pass unique:false, so search presence is checked
-// without assuming a short query matches only this record.
+async function assertMcpMatches(f, name, args, body, forbidden = []) {
+  const reply = await f.mcp('tools/call', { name, arguments: args })
+  assertNoRestricted(reply, forbidden, name)
+  const { result } = reply
+  assert.equal(result?.isError, false, `${name} must succeed`)
+  assert.ok(isDeepStrictEqual(result.structuredContent, body), `${name} structured result differs from HTTP`)
+  assert.equal(result.content?.length, 1)
+  assert.equal(result.content[0].type, 'text')
+  let parsed
+  try { parsed = JSON.parse(result.content[0].text) } catch { assert.fail(`${name} text must be JSON`) }
+  assert.ok(isDeepStrictEqual(parsed, body), `${name} text result differs from HTTP`)
+}
+
+// Compare every page, including the empty page at the end. A short page or a
+// repeated ID fails immediately instead of skipping the rest of the catalogue.
+async function searchPages(f, args, total, forbidden) {
+  const rows = new Map()
+  for (;;) {
+    const page = { ...args, offset: rows.size }
+    const { body } = await f.get('/api/ai/search?' + new URLSearchParams(page), { status: 200 })
+    assertNoRestricted(body, forbidden, 'HTTP search')
+    await assertMcpMatches(f, 'swan_search', page, body, forbidden)
+    assert.ok(Number.isSafeInteger(body.total) && body.total >= 0)
+    total ??= body.total
+    assert.equal(body.total, total, `${args.source} search total`)
+    assert.equal(body.items.length, Math.min(args.limit, total - page.offset), 'search page size')
+    if (page.offset === total) return rows
+    for (const item of body.items) {
+      assert.equal(item.source, args.source)
+      assert.equal(typeof item.id, 'string')
+      assert.ok(!rows.has(item.id), 'duplicate search result')
+      rows.set(item.id, item)
+    }
+  }
+}
+
+// Sources with many built-ins pass unique:false because their short titles
+// can legitimately occur in other components' descriptions.
 export async function assertAiRecord(f, {
   source, id, query, expected, count, title, file, content, license, untrusted, forbid = [], unique = true,
 }) {
   const restricted = [title, ...forbid]
+  const summaryRestrictions = !expected && unique ? [id, ...restricted] : forbid
   const overview = await f.get('/api/ai/overview', { status: 200 })
+  assertNoRestricted(overview.body, summaryRestrictions, 'HTTP overview')
+  await assertMcpMatches(f, 'swan_overview', {}, overview.body, summaryRestrictions)
   assert.equal(overview.body.counts[source], count, `${source} overview count`)
+  assert.equal(overview.body.total, Object.values(overview.body.counts).reduce((sum, n) => sum + n, 0))
 
-  const list = await f.get('/api/ai/search?' + new URLSearchParams({ source, limit: 30, offset: 0 }), { status: 200 })
-  assert.equal(list.body.total, count, `${source} list total`)
-  assert.ok(list.body.items.length <= 30)
-  assertNoRestricted(JSON.stringify(list.body), forbid, 'search list')
-  let listed = list.body.items.some(item => item.id === id)
-  for (let offset = list.body.items.length; !listed && offset > 0 && offset < list.body.total && offset < 300;) {
-    const page = await f.get('/api/ai/search?' + new URLSearchParams({ source, limit: 30, offset }), { status: 200 })
-    assert.equal(page.body.total, count, `${source} list page total`)
-    assert.ok(page.body.items.length <= 30)
-    assertNoRestricted(JSON.stringify(page.body), forbid, 'search list page')
-    listed = page.body.items.some(item => item.id === id)
-    if (!page.body.items.length) break
-    offset += page.body.items.length
-  }
-  assert.equal(listed, expected, `${source} list id`)
-
-  const args = { q: query, source, limit: unique ? 1 : 30, offset: 0 }
-  const search = await f.get('/api/ai/search?' + new URLSearchParams(args), { status: 200 })
-  if (unique) {
-    assert.equal(search.body.total, expected ? 1 : 0, `${query} search total`)
-    assert.equal(search.body.items.length, expected ? 1 : 0)
-  } else {
-    assert.equal(search.body.items.some(item => item.id === id), expected, `${query} search id`)
-    assertNoRestricted(JSON.stringify(search.body), forbid, 'search token')
-    const end = await f.get('/api/ai/search?' + new URLSearchParams({ ...args, offset: search.body.total }), { status: 200 })
-    assert.equal(end.body.total, search.body.total)
-    assert.deepEqual(end.body.items, [])
-  }
-  const hit = search.body.items.find(item => item.id === id)
+  const list = await searchPages(f, { source, limit: 8 }, count, summaryRestrictions)
+  assert.equal(list.has(id), expected, `${source} list id`)
+  const args = { q: query, source, limit: unique ? 1 : 8 }
+  const search = await searchPages(f, args, unique ? Number(expected) : undefined, summaryRestrictions)
+  assert.equal(search.has(id), expected, `${source} search id`)
   if (expected) {
-    assert.ok(hit)
-    assert.equal(hit.id, id)
-    assert.equal(hit.source, source)
+    const hit = search.get(id)
+    assert.ok(isDeepStrictEqual(list.get(id), hit), 'list and search summaries differ')
     assert.equal(hit.title, title)
     assert.deepEqual(Object.keys(hit).sort(), ['description', 'id', 'path', 'preview', 'source', 'title'])
     assert.ok(hit.preview.endsWith(hit.path))
-    if (content !== undefined) assert.equal(JSON.stringify(hit).includes(content), false, 'search summary must not include source')
-    if (unique) {
-      const next = await f.get('/api/ai/search?' + new URLSearchParams({ ...args, offset: 1 }), { status: 200 })
-      assert.equal(next.body.total, 1)
-      assert.deepEqual(next.body.items, [])
-      const mcpNext = await f.mcp('tools/call', { name: 'swan_search', arguments: { ...args, offset: 1 } })
-      assert.deepEqual(mcpNext.result.structuredContent, next.body)
-    }
-  } else {
-    assertNoRestricted(JSON.stringify(search.body), unique ? restricted : forbid, 'search token')
   }
-  const mcpSearch = await f.mcp('tools/call', { name: 'swan_search', arguments: args })
-  assert.equal(mcpSearch.result.isError, false)
-  assert.deepEqual(mcpSearch.result.structuredContent, search.body)
-  if (!expected) assertNoRestricted(JSON.stringify(mcpSearch), unique ? restricted : forbid, 'mcp search')
 
   const itemArgs = { id, file, locale: 'zh' }
   const item = await f.get('/api/ai/item?' + new URLSearchParams(itemArgs), { status: expected ? 200 : 404 })
@@ -338,14 +355,15 @@ export async function assertAiRecord(f, {
     assert.ok(item.body.files.includes(file))
     assert.equal(typeof item.body.content, 'string')
     assert.ok(item.body.content.length > 0)
-    if (content !== undefined) assert.equal(item.body.content, content)
+    if (content !== undefined) assert.ok(item.body.content === content, 'unexpected AI file content')
     assert.equal(item.body.offset, 0)
     assert.equal(item.body.total, item.body.content.length)
     if (license !== undefined) assert.equal(item.body.license, license)
     if (untrusted !== undefined) assert.equal(item.body.untrustedContent, untrusted)
-    assert.equal(JSON.stringify(search.body).includes(item.body.content), false, 'search summary must not include content')
+    assertNoRestricted(search.get(id), [item.body.content], 'search summary')
   } else {
-    assertNoRestricted(item.text, restricted, 'item detail')
+    assertNoRestricted(item.body, restricted, 'item detail')
+    assert.ok(item.body.error === 'Resource or file not found', 'unexpected item refusal')
   }
 
   const download = await f.get('/api/ai/file?' + new URLSearchParams(itemArgs), { status: expected ? 200 : 404 })
@@ -354,38 +372,44 @@ export async function assertAiRecord(f, {
     assert.match(download.headers['content-disposition'], /^attachment; filename="/)
     assert.equal(download.headers['x-content-type-options'], 'nosniff')
     assert.equal(download.headers['cache-control'], 'private, no-store')
-    assert.equal(download.text, item.body.content)
+    assert.ok(download.text === item.body.content, 'download differs from item')
   } else {
-    assertNoRestricted(download.text, restricted, 'file download')
+    assertNoRestricted(download.body, restricted, 'file download')
+    assert.ok(download.body.error === item.body.error, 'unexpected download refusal')
   }
 
-  const mcpGet = await f.mcp('tools/call', { name: 'swan_get', arguments: itemArgs })
   if (expected) {
-    assert.equal(mcpGet.result.isError, false)
-    assert.deepEqual(mcpGet.result.structuredContent, item.body)
-    assert.deepEqual(JSON.parse(mcpGet.result.content[0].text), item.body)
+    await assertMcpMatches(f, 'swan_get', itemArgs, item.body)
   } else {
-    assert.equal(mcpGet.result.isError, true)
-    assertNoRestricted(JSON.stringify(mcpGet), restricted, 'mcp get')
+    const mcpGet = await f.mcp('tools/call', { name: 'swan_get', arguments: itemArgs })
+    assertNoRestricted(mcpGet, restricted, 'mcp get')
+    assert.equal(mcpGet.result?.isError, true)
+    assert.ok(!Object.hasOwn(mcpGet.result, 'structuredContent'), 'unexpected structured error data')
+    assert.ok(isDeepStrictEqual(mcpGet.result.content, [{ type: 'text', text: item.body.error }]), 'unexpected MCP refusal')
   }
   return { title: item.body?.title, content: item.body?.content }
 }
 
-export async function assertWebWork(f, id, { visible, title, canary }) {
+export async function assertWebWork(f, id, { visible, title, canary, license, ai }) {
+  const list = await f.get('/api/community', { status: 200 })
+  assert.equal(list.body.some(item => item.id === id), visible)
+  assertNoRestricted(list.body, visible ? [canary] : [id, title, canary], 'web work list')
   const detail = await f.get('/api/community?item=' + encodeURIComponent(id), { status: visible ? 200 : 404 })
   if (visible) {
     assert.equal(detail.body.id, id)
     assert.equal(detail.body.title, title)
+    if (license !== undefined) assert.equal(detail.body.license, license)
+    if (ai !== undefined) assert.equal(detail.body.ai, ai)
     assert.ok(detail.body.code.includes(canary), 'web detail exposes published work code')
   } else {
-    assertNoRestricted(detail.text, [title, canary], 'web work detail')
+    assertNoRestricted(detail.body, [title, canary], 'web work detail')
   }
   const social = await f.get('/api/creator?id=' + encodeURIComponent('work:' + id), { status: visible ? 200 : 404 })
   if (visible) {
     assert.equal(social.body.work.id, id)
     assert.equal(social.body.work.title, title)
   } else {
-    assertNoRestricted(social.text, [title, canary], 'web work social detail')
+    assertNoRestricted(social.body, [title, canary], 'web work social detail')
   }
 }
 
@@ -396,22 +420,26 @@ export async function assertWebBuiltin(f, { visible }) {
 
 export async function assertWebImported(f, source, { visible }) {
   const record = source === '21st' ? synthetic.component : synthetic.motion
+  const restricted = [record.canary, record.prompt].filter(Boolean)
+  if (!visible) restricted.push(record.title, record.id)
   if (source === '21st') {
     const list = await f.get('/api/21st', { status: 200 })
+    assertNoRestricted(list.body, restricted, '21st web list')
     assert.equal(list.body.some(item => item.id === record.id), visible)
     const detail = await f.get('/api/21st/' + record.id, { status: visible ? 200 : 404 })
     if (visible) {
       assert.equal(detail.body.title, record.title)
-      assert.equal(detail.body.files.find(file => file.path === record.file)?.content, record.content)
-    } else assertNoRestricted(detail.text, [record.title, record.content], '21st web detail')
+      assert.ok(detail.body.files.find(file => file.path === record.file)?.content === record.content, 'unexpected 21st source')
+    } else assertNoRestricted(detail.body, restricted, '21st web detail')
   } else {
     const list = await f.get('/api/sites', { status: 200 })
+    assertNoRestricted(list.body, restricted, 'motion web list')
     assert.equal(list.body.some(item => item.id === record.id), visible)
     const detail = await f.get('/api/sites/' + record.id, { status: visible ? 200 : 404 })
     if (visible) assert.equal(detail.body.title, record.title)
-    else assertNoRestricted(detail.text, [record.title, record.content, record.prompt], 'motion web detail')
+    else assertNoRestricted(detail.body, restricted, 'motion web detail')
     const sourceFile = await f.get('/api/sites/' + record.id + '/source', { status: visible ? 200 : 404 })
-    if (visible) assert.equal(sourceFile.text, record.content)
-    else assertNoRestricted(sourceFile.text, [record.title, record.content, record.prompt], 'motion web source')
+    if (visible) assert.ok(sourceFile.text === record.content, 'unexpected motion source')
+    else assertNoRestricted(sourceFile.body, restricted, 'motion web source')
   }
 }
