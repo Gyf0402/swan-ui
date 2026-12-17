@@ -152,7 +152,7 @@ jobs:
       - name: Report Go toolchain setup failure
         if: failure() && steps.go-pilots.outcome == 'failure'
         run: |
-          printf '## Go 工具链准备失败\n\n查看安装日志，并用 `go version` 核实 Go 1.26 系列。\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '## Go 工具链准备失败\n\n查看安装日志，并用 go version 核实 Go 1.26 系列。\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Install locked dependencies
         run: |
           trap 'printf "## 依赖安装失败\n\n请使用 Node.js 24，在仓库根目录执行\n\n    %s\n" "$BASH_COMMAND" >> "$GITHUB_STEP_SUMMARY"' ERR
