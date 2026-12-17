@@ -3,6 +3,8 @@
 import { randomUUID } from 'node:crypto'
 import { termsVersion } from '../../../prototype/src/community-store.mjs'
 import { check as migrationMap } from '../migration-map/check.mjs'
+import { siteReads } from '../migration-map/inventory.mjs'
+import { popularActions } from './popular-actions.mjs'
 import { boardActions } from './board-actions.mjs'
 import { feedbackActions } from './feedback-actions.mjs'
 import { deskActions } from './desk-actions.mjs'
@@ -77,7 +79,7 @@ export async function verifyActions({ site, owns }) {
         body = await response.json()
       } catch { check(false, 'RESPONSE_' + index) }
       check(response.status === expected, 'HTTP_' + index + '_' + response.status)
-      const via = base === '/api/gallery' ? 'go' : 'node'
+      const via = method === 'GET' && siteReads.includes(base) ? 'go' : 'node'
       check(response.headers.get('x-swan-handler') === via &&
         response.headers.get('content-type')?.split(';')[0] === 'application/json', 'HEADERS_' + index)
       const credentials = response.headers.getSetCookie()
@@ -149,7 +151,7 @@ export async function verifyActions({ site, owns }) {
     }
     const author = await register('联调新作者')
     const actors = { author, other, owner, guest, check, register, login, newClient:client }
-    for (const run of [feedbackActions, deskActions, boardActions, publicationActions,
+    for (const run of [feedbackActions, deskActions, popularActions, boardActions, publicationActions,
       generationActions, accountActions, curationActions, operationsActions]) {
       await run(actors)
     }

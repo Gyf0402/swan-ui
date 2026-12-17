@@ -1,4 +1,4 @@
-// Package sitegallery serves the loopback demo's public component gallery.
+// Package sitegallery serves the loopback demo's public gallery and ranking.
 // The publisher owns authorization and supplies raw editions, never a page.
 package sitegallery
 
@@ -135,22 +135,31 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(403, "请使用本站地址访问")
 		return
 	}
-	if r.URL.EscapedPath() != "/api/gallery" {
+	path := r.URL.EscapedPath()
+	if path != "/api/gallery" && path != "/api/popular" {
 		fail(404, "未找到页面")
 		return
 	}
-	if r.Method == http.MethodGet && (len(r.Header.Values("Origin")) > 1 || len(r.Header.Values("Sec-Fetch-Site")) > 1) {
+	if r.Method != http.MethodGet {
+		fail(405, "不支持此请求方式")
+		return
+	}
+	origin, site := r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site")
+	if len(r.Header.Values("Origin")) > 1 || len(r.Header.Values("Sec-Fetch-Site")) > 1 ||
+		origin != "" && origin != "http://"+r.Host || site != "" && site != "same-origin" && site != "none" {
 		fail(403, "请从本站访问工作台")
 		return
 	}
-	r = queryRequest(r)
-	check := run(&h.validate, r)
-	if check.status != http.StatusOK {
-		w.WriteHeader(check.status)
-		if check.Len() > 0 {
-			_, _ = w.Write(bytes.TrimSuffix(check.Bytes(), []byte("\n")))
+	if path == "/api/gallery" {
+		r = queryRequest(r)
+		check := run(&h.validate, r)
+		if check.status != http.StatusOK {
+			w.WriteHeader(check.status)
+			if check.Len() > 0 {
+				_, _ = w.Write(bytes.TrimSuffix(check.Bytes(), []byte("\n")))
+			}
+			return
 		}
-		return
 	}
 
 	if !h.deliver(w, r) {
@@ -171,11 +180,7 @@ func (h *handler) deliver(w http.ResponseWriter, r *http.Request) bool {
 	if err != nil {
 		return false
 	}
-	body, err := h.query(r, first)
-	if err != nil {
-		return false
-	}
-	encoded, err := encode(r, body)
+	encoded, err := h.project(r, first)
 	if err != nil {
 		return false
 	}
@@ -199,6 +204,20 @@ func (h *handler) deliver(w http.ResponseWriter, r *http.Request) bool {
 	h.mu.Unlock()
 	_, _ = w.Write(encoded.body)
 	return true
+}
+
+func (h *handler) project(r *http.Request, p *snapshot) (transfer, error) {
+	if r.URL.Path == "/api/popular" {
+		// The publisher computes eligibility, including sites and inspiration
+		// outside the component manifest. Never expose its other fields.
+		// Node ignores query parameters and serves this list without gzip.
+		return popular(p)
+	}
+	body, err := h.query(r, p)
+	if err != nil {
+		return transfer{}, err
+	}
+	return encode(r, body)
 }
 
 type page struct {

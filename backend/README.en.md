@@ -2,7 +2,7 @@
 
 # Review the backend locally
 
-**Go checks eligibility and delivers results, PostgreSQL exposes approved revisions, and a separate Node.js process compiles the code.** Run all three on one development machine using the public checkout and public package registries. No account, cloud service, or backup is needed.
+**Go validates and delivers results, PostgreSQL exposes approved revisions, and a separate Node.js process compiles the code.** Run all three on one development machine using the public checkout and public package registries. No account, cloud service, or backup is needed.
 
 [Site migration map](../docs/backend/migration-map.en.md) · [Pick a review](../docs/backend/review.en.md) · [HTTP inventory](../packages/contracts/http/README.en.md) · [Compiler protocol](../packages/contracts/compiler/README.en.md)
 
@@ -22,11 +22,11 @@ node backend/tools/check.mjs
 
 ## Open the integrated site
 
-Follow the [rehearsal guide](../docs/backend/site.en.md) to build the frontend, then run `node backend/tools/fixture/run.mjs --site`. The web app, workspace, admin panel and clients share one random loopback origin. Go computes gallery and roadmap responses. Node handles accounts, works and business writes. Use `--check-site` for dispatch, rejection and four page families. Run from the entire repository, since Go reuses the local [gallery module](../tools/pilot/gallery).
+Follow the [rehearsal guide](../docs/backend/site.en.md) to build the frontend, then run `node backend/tools/fixture/run.mjs --site`. The web app, workspace, admin panel and clients share one random loopback origin. Go serves `GET /api/gallery`, `GET /api/popular` and `GET /api/roadmap` directly. Node handles the other 116 path and method pairs, including all business writes. Run `node backend/tools/fixture/run.mjs --check-site` to check dispatch, denials and four page families. Run from the entire repository, since Go reuses the local [gallery module](../tools/pilot/gallery).
 
 ## Try the isolated service
 
-The integrated site uses a PostgreSQL view for the public gallery. The exercise below uses a separate set of approved compiler samples. Both are isolated from real accounts, submissions and orders. See [gallery publication and recovery](../docs/backend/site.en.md#postgresql-gallery-exercise).
+The integrated gallery and popularity list share one public PostgreSQL snapshot. Node determines eligibility, counts saves and ranks entries. Go returns the ID array in the order published in `rank`. The exercise below uses a separate set of approved compiler samples. Both are isolated from real accounts, submissions and orders. See [gallery publication and recovery](../docs/backend/site.en.md#postgresql-gallery-exercise).
 
 ```sh
 node backend/tools/fixture/run.mjs --serve

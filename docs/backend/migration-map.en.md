@@ -4,7 +4,7 @@
 
 This map connects [migration #167](https://github.com/ithtelab/swan-ui/issues/167) to [source publication and review #190](https://github.com/ithtelab/swan-ui/issues/190). **[Node](../../prototype/server.mjs) still handles every public request and owns all business writes.** The destinations, gates and recovery steps below are proposals for rehearsal. No traffic or write ownership has moved.
 
-During the [integrated rehearsal](site.en.md), Go computes two reads directly. Node handles the remaining site methods. See `site` in `--path` for rehearsal dispatch and `site.tasks` in `--json` for Node, disabled and offline work. Production ownership is unchanged.
+During the [integrated rehearsal](site.en.md), Go serves `GET /api/gallery`, `GET /api/popular` and `GET /api/roadmap` directly. The gallery and popularity list share one public PostgreSQL snapshot. Node determines eligibility, counts saves, orders the list and handles the other 116 path and method pairs. See `site` in `--path` for rehearsal dispatch and `site.tasks` in `--json` for Node, disabled and offline work. Stop the temporary site to end the rehearsal. Production ownership is unchanged.
 
 ## Check the scope
 
@@ -15,7 +15,7 @@ Run from the repository root with Node.js 24.16 or a newer 24.x release. The fir
 ```sh
 node tools/pilot/migration-map/check.mjs
 node --test tools/pilot/migration-map/check.test.mjs
-node tools/pilot/migration-map/check.mjs --path /api/account
+node tools/pilot/migration-map/check.mjs --path /api/popular
 node tools/pilot/migration-map/check.mjs --json
 node tools/pilot/roadmap/contract.mjs --check
 ```

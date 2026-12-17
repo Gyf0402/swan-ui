@@ -42,9 +42,9 @@
 
 ## 一起做这个站点
 
-Go、PostgreSQL 迁移脚本和独立的 Node.js 编译服务已放在 [backend/](backend/README.md)。只用合成数据就能验证目录、编译、撤权和回退。原站和演示站仍走现有入口。
+Go、PostgreSQL 迁移脚本和独立的 Node.js 编译服务已放在 [backend/](backend/README.md)。在[本机联调站](docs/backend/site.md)用合成数据就能验证组件目录、热门排序、编译、撤权和回退。原站和演示站仍走现有入口。
 
-**[全站架构图](docs/architecture.md)**　·　[后端重构进度](https://github.com/ithtelab/swan-ui/issues/167)　·　[第一次贡献](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[自动认领](docs/actions.md)
+**[全站架构图](docs/architecture.md)**　·　[后端重构进度](https://github.com/ithtelab/swan-ui/issues/196)　·　[第一次贡献](https://github.com/ithtelab/swan-ui/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee)　·　[自动认领](docs/actions.md)
 
 试着把一句文案写得更清楚，或让手机上的按钮更容易点到。点击站点页脚的「改进本页」，就能找到对应的源文件。
 

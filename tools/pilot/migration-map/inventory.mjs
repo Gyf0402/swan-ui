@@ -134,7 +134,7 @@ export const isolated = [
 
 // The local site rehearsal shares paths with the legacy app. A request that
 // traverses Go but still executes in Node is counted as Node, once.
-export const siteReads = ['/api/gallery', '/api/roadmap']
+export const siteReads = ['/api/gallery', '/api/popular', '/api/roadmap']
 
 // Do not start a second scheduler. Each source task needs an explicit
 // disposition even if this demo never starts it.

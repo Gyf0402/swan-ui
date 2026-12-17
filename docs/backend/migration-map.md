@@ -4,7 +4,7 @@
 
 本表衔接[迁移任务 #167](https://github.com/ithtelab/swan-ui/issues/167)和[源码公开与审查 #190](https://github.com/ithtelab/swan-ui/issues/190)。**当前所有对外请求仍由 [Node](../../prototype/server.mjs) 处理，业务写入仍由原服务独占。** 下面按现有行为划分任务。目标、切换条件和回退步骤均待演练，没有切换流量或写入方。
 
-在[整站合成演练](site.md)中，Go 已直接计算两个读取，其他站点方法由 Node 承接。运行 `--path` 时查看 `site` 可核对演练中的实际处理者。完整 `--json` 的 `site.tasks` 列出原站负责、演练禁用和单独离线执行的任务。生产归属保持不变。
+在[整站合成演练](site.md)中，Go 直接处理 `GET /api/gallery`、`GET /api/popular` 和 `GET /api/roadmap`。目录和热门列表共用一份 PostgreSQL 公开快照。Node 仍负责上榜资格、票数和排序，并承接其余 116 个路径与方法组合。可在 `--path` 的 `site` 字段核对演练中的实际处理者。`--json` 的 `site.tasks` 列出原站负责、演练禁用和单独离线执行的任务。停止联调站即可退出演练，生产归属保持不变。
 
 ## 先核对范围
 
@@ -15,7 +15,7 @@
 ```sh
 node tools/pilot/migration-map/check.mjs
 node --test tools/pilot/migration-map/check.test.mjs
-node tools/pilot/migration-map/check.mjs --path /api/account
+node tools/pilot/migration-map/check.mjs --path /api/popular
 node tools/pilot/migration-map/check.mjs --json
 node tools/pilot/roadmap/contract.mjs --check
 ```
