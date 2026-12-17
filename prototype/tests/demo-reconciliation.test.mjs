@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Socket } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
 import { day, foundation } from '../src/community-store.mjs'
 import { openMarket } from '../src/demo-commerce.mjs'
@@ -17,7 +18,7 @@ const t5 = midnight + 3 * day // 2026-06-05 00:00
 const t6 = midnight + 4 * day // 2026-06-06 00:00
 
 const priceA = 1999
-const priceB = 2499
+const priceB = 2496
 const couponDiscount = 200
 const COUPON = 'DEMO2026'
 const priceA1 = priceA - couponDiscount
@@ -25,7 +26,7 @@ const priceA1 = priceA - couponDiscount
 // implementation's rounding helpers, so a changed formula cannot pass silently.
 const a1Cut = 1439 // floor(1799 * 80 / 100)
 const a2Cut = 1599 // floor(1999 * 80 / 100)
-const b1Cut = 1999 // floor(2499 * 80 / 100)
+const b1Cut = 1996 // floor(2496 * 80 / 100) = floor(1996.8), rounding would give 1997
 const a1Refund = 500
 const a2Refund = 400
 const a1RefundCut = 399 // floor(1439 * 500 / 1799)
@@ -48,7 +49,7 @@ const works = new Map([
 function expectCents(actual, expected, owner, field) {
   const delta = Number.isSafeInteger(actual) && Number.isSafeInteger(expected)
     ? actual - expected : '非整数分'
-  assert.ok(actual === expected,
+  assert.ok(Number.isSafeInteger(actual) && actual === expected,
     `合成账目 ${owner} 字段 ${field} 差额 ${delta} 分（实际 ${actual}，预期 ${expected}）`)
 }
 
@@ -65,6 +66,21 @@ function expectBalance(balance, expected, owner) {
   }
 }
 
+// This fixture has at most one event of each kind per order or payout.
+// Match by reference first so a misplaced entry identifies both owners.
+function expectEvent(ledger, kind, { orderId = '', refId = '', actor, owner, amount, cut = 0, at }) {
+  const label = `${orderId ? '订单 ' + orderId : '结算 ' + refId} ${kind}`
+  const matches = ledger.filter(row => row.kind === kind && row.orderId === orderId && row.refId === refId)
+  assert.equal(matches.length, 1, `合成账目 ${label} 应恰有一笔流水`)
+  const [row] = matches
+  assert.equal(row.owner, owner.id, `合成账目 ${label} 归属 ${row.owner}，预期 ${owner.id}`)
+  assert.equal(row.actor, actor.id, `合成账目 ${label} 操作人不一致`)
+  assert.equal(row.created, at, `合成账目 ${label} 入账时间不一致`)
+  expectCents(row.amount, amount, label, 'amount')
+  expectCents(row.cut, cut, label, 'cut')
+  return row
+}
+
 function expectStatement(statement, expected, owner) {
   for (const field of ['paid', 'refunded', 'shareBeforeRefunds', 'reversed', 'fees']) {
     expectCents(statement[field], expected[field], `创作者 ${owner}`, field)
@@ -75,12 +91,27 @@ function expectStatement(statement, expected, owner) {
     `合成账目 创作者 ${owner} 字段 total 不一致`)
   assert.deepEqual(statement.days, expected.days,
     `合成账目 创作者 ${owner} 字段 days 不一致`)
-  assert.deepEqual(statement.entries.map(entry => [
-    entry.kind, entry.at, entry.amount, entry.share, entry.fee, entry.state,
-  ]), expected.entries, `合成账目 创作者 ${owner} 字段 entries 不一致`)
+  assert.equal(statement.entries.length, expected.entries.length, `合成账目 创作者 ${owner} 明细笔数不一致`)
+  expected.entries.forEach(([id, kind, at, amount, share, fee, state], i) => {
+    const entry = statement.entries[i]
+    const label = `创作者 ${owner} ${kind} ${id}`
+    assert.equal(entry.id, id, `合成账目 ${label} 明细编号不一致`)
+    assert.deepEqual([entry.kind, entry.at, entry.state], [kind, at, state], `合成账目 ${label} 明细不一致`)
+    expectCents(entry.amount, amount, label, 'amount')
+    expectCents(entry.share, share, label, 'share')
+    expectCents(entry.fee, fee, label, 'fee')
+    expectCents(entry.frozen, 0, label, 'frozen')
+  })
 }
 
 function fixture(t, { demo = true } = {}) {
+  const rejectNetwork = () => assert.fail('合成账目不允许对外调用')
+  const request = t.mock.method(globalThis, 'fetch', rejectNetwork)
+  const connect = t.mock.method(Socket.prototype, 'connect', rejectNetwork)
+  t.after(() => {
+    assert.equal(request.mock.callCount(), 0, '合成账目不应发起 fetch 请求')
+    assert.equal(connect.mock.callCount(), 0, '合成账目不应发起网络连接')
+  })
   let now = t0
   t.mock.method(Date, 'now', () => now)
   const db = new DatabaseSync(':memory:')
@@ -117,18 +148,18 @@ function fixture(t, { demo = true } = {}) {
 const expectedA1 = {
   listPrice: priceA, campaignDiscount: 0, couponDiscount, discount: couponDiscount,
   price: priceA1, cut: a1Cut, refunded: a1Refund, refundCut: a1RefundCut,
-  requested: 0, netPrice: priceA1 - a1Refund, netCut: a1Cut - a1RefundCut,
+  requested: 0, requestedCut: 0, netPrice: priceA1 - a1Refund, netCut: a1Cut - a1RefundCut,
   platformFee: (priceA1 - a1Refund) - (a1Cut - a1RefundCut),
 }
 const expectedA2 = {
   listPrice: priceA, campaignDiscount: 0, couponDiscount: 0, discount: 0,
   price: priceA, cut: a2Cut, refunded: 0, refundCut: 0,
-  requested: 0, netPrice: priceA, netCut: a2Cut, platformFee: priceA - a2Cut,
+  requested: 0, requestedCut: 0, netPrice: priceA, netCut: a2Cut, platformFee: priceA - a2Cut,
 }
 const expectedB1 = {
   listPrice: priceB, campaignDiscount: 0, couponDiscount: 0, discount: 0,
   price: priceB, cut: b1Cut, refunded: 0, refundCut: 0,
-  requested: 0, netPrice: priceB, netCut: b1Cut, platformFee: priceB - b1Cut,
+  requested: 0, requestedCut: 0, netPrice: priceB, netCut: b1Cut, platformFee: priceB - b1Cut,
 }
 
 const paidA = priceA1 + priceA
@@ -150,7 +181,7 @@ const balanceA = {
   platformFee: (priceA1 - a1Refund + priceA) - (a1Cut - a1RefundCut + a2Cut),
   withdrawable: a1Cut - a1RefundCut + a2Cut - 2000,
 }
-const statementA = {
+const statementA = (a1, a2, refund, payout) => ({
   paid: paidA,
   refunded: a1Refund,
   shareBeforeRefunds: shareBeforeA,
@@ -165,12 +196,12 @@ const statementA = {
     { day: '2026-06-06', paid: 0, income: 0, refund: 0, payout: 2000 },
   ],
   entries: [
-    ['payout', t5, 2000, 0, 0, 'done'],
-    ['refund', t2, a1Refund, a1RefundCut, a1Refund - a1RefundCut, 'refunded'],
-    ['sale', t1, priceA, a2Cut, priceA - a2Cut, 'paid'],
-    ['sale', t0, priceA1, a1Cut, priceA1 - a1Cut, 'paid'],
+    [payout.id, 'payout', t5, 2000, 0, 0, 'done'],
+    [`refund:${a1.id}:${refund.id}`, 'refund', t2, a1Refund, a1RefundCut, a1Refund - a1RefundCut, 'refunded'],
+    [a2.id, 'sale', t1, priceA, a2Cut, priceA - a2Cut, 'paid'],
+    [a1.id, 'sale', t0, priceA1, a1Cut, priceA1 - a1Cut, 'paid'],
   ],
-}
+})
 const balanceB = {
   gross: priceB,
   listGross: priceB,
@@ -187,7 +218,7 @@ const balanceB = {
   platformFee: priceB - b1Cut,
   withdrawable: b1Cut - 1000,
 }
-const statementB = {
+const statementB = (b1, payout) => ({
   paid: priceB,
   refunded: 0,
   shareBeforeRefunds: b1Cut,
@@ -200,10 +231,10 @@ const statementB = {
     { day: '2026-06-06', paid: 0, income: 0, refund: 0, payout: 1000 },
   ],
   entries: [
-    ['payout', t5, 1000, 0, 0, 'done'],
-    ['sale', t3, priceB, b1Cut, priceB - b1Cut, 'paid'],
+    [payout.id, 'payout', t5, 1000, 0, 0, 'done'],
+    [b1.id, 'sale', t3, priceB, b1Cut, priceB - b1Cut, 'paid'],
   ],
-}
+})
 const totals = {
   completed: 3,
   gross: priceA1 + priceA + priceB,
@@ -225,7 +256,6 @@ test('合成双作者账目 · 优惠、重复支付、跨日部分退款、驳�
   const desk = data => market.admin(people.operator, data)
   const view = actor => market.handle(actor)
   const orderOf = (actor, id) => view(actor).orders.find(order => order.id === id)
-  const deskOrder = id => desk().orders.find(order => order.id === id)
 
   desk({
     action: 'couponSave', code: COUPON, kind: 'fixed', value: couponDiscount, scope: 'all',
@@ -264,6 +294,8 @@ test('合成双作者账目 · 优惠、重复支付、跨日部分退款、驳�
   expectCents(view(people.authorA).balance.hold, a1RefundCut, '作者甲', 'hold')
   expectCents(view(people.authorA).balance.frozen, a1RefundCut, '作者甲', 'frozen')
   expectCents(view(people.authorA).balance.available, a1Cut - a1RefundCut, '作者甲', 'available')
+  expectCents(view(people.authorA).balance.withdrawable, a1Cut - a1RefundCut, '作者甲', 'withdrawable')
+  expectCents(view(people.buyerA).spending.pendingRefund, a1Refund, '买家甲', 'pendingRefund')
   expectCents(desk().reconciliation.totals.hold, a1RefundCut, '运营台', 'hold')
   const frozenStatement = view(people.authorA).statement
   assert.equal(frozenStatement.entries.find(entry => entry.id === a1.id)?.frozen,
@@ -289,6 +321,7 @@ test('合成双作者账目 · 优惠、重复支付、跨日部分退款、驳�
   expectCents(refundedA1.requested, 0, `订单 ${a1.id}`, 'requested')
   expectCents(refundedA1.netPrice, priceA1 - a1Refund, `订单 ${a1.id}`, 'netPrice')
   expectCents(refundedA1.netCut, a1Cut - a1RefundCut, `订单 ${a1.id}`, 'netCut')
+  expectCents(view(people.buyerA).spending.pendingRefund, 0, '买家甲', 'pendingRefund')
   expectCents(view(people.authorA).balance.hold, 0, '作者甲', 'hold')
   expectCents(view(people.authorA).balance.earned, a1Cut - a1RefundCut + a2Cut, '作者甲', 'earned')
   expectCents(view(people.authorA).balance.platformFee, balanceA.platformFee, '作者甲', 'platformFee')
@@ -304,6 +337,7 @@ test('合成双作者账目 · 优惠、重复支付、跨日部分退款、驳�
   expectCents(orderOf(people.buyerB, a2.id).requestedCut, a2RefundCut,
     `订单 ${a2.id}`, 'requestedCut')
   expectCents(view(people.authorA).balance.hold, a2RefundCut, '作者甲', 'hold')
+  expectCents(view(people.buyerB).spending.pendingRefund, a2Refund, '买家乙', 'pendingRefund')
   expectCents(view(people.authorA).balance.available, a1Cut - a1RefundCut + a2Cut - a2RefundCut,
     '作者甲', 'available')
   expectCents(desk().reconciliation.totals.hold, a2RefundCut, '运营台', 'hold')
@@ -340,6 +374,9 @@ test('合成双作者账目 · 优惠、重复支付、跨日部分退款、驳�
   expectCents(payoutAState.balance.available, balanceA.available, '作者甲', 'available')
   expectCents(payoutBState.balance.pending, 1000, '作者乙', 'pending')
   expectCents(payoutBState.balance.settled, 0, '作者乙', 'settled')
+  expectCents(payoutBState.balance.available, balanceB.available, '作者乙', 'available')
+  assert.equal(payoutBState.statement.entries.find(entry => entry.id === payoutB.id)?.state, 'pending')
+  assert.deepEqual(payoutBState.statement.days.map(row => row.day), ['2026-06-03'])
   assert.equal(payoutAState.statement.entries.find(entry => entry.id === payoutA.id)?.state, 'pending')
   assert.deepEqual(payoutAState.statement.days.map(row => row.day),
     ['2026-06-01', '2026-06-02', '2026-06-03'])
@@ -354,16 +391,46 @@ test('合成双作者账目 · 优惠、重复支付、跨日部分退款、驳�
 
   const finalA = view(people.authorA)
   const finalB = view(people.authorB)
+  const finalDesk = desk()
+  const { ledger } = finalDesk
   expectBalance(finalA.balance, balanceA, '作者甲')
   expectBalance(finalB.balance, balanceB, '作者乙')
-  expectStatement(finalA.statement, statementA, '作者甲')
-  expectStatement(finalB.statement, statementB, '作者乙')
-  expectOrder(deskOrder(a1.id), expectedA1, a1.id)
-  expectOrder(deskOrder(a2.id), expectedA2, a2.id)
-  expectOrder(deskOrder(b1.id), expectedB1, b1.id)
-  expectOrder(orderOf(people.buyerA, a1.id), expectedA1, a1.id)
-  expectOrder(orderOf(people.buyerB, a2.id), expectedA2, a2.id)
-  expectOrder(orderOf(people.buyerC, b1.id), expectedB1, b1.id)
+  assert.deepEqual(finalA.sales.map(row => row.id), [a2.id, a1.id])
+  assert.deepEqual(finalB.sales.map(row => row.id), [b1.id])
+  for (const [id, sku, buyer, owner, account, expected, paid] of [
+    [a1.id, 'work-a', people.buyerA, people.authorA, finalA, expectedA1, t0],
+    [a2.id, 'work-a', people.buyerB, people.authorA, finalA, expectedA2, t1],
+    [b1.id, 'work-b', people.buyerC, people.authorB, finalB, expectedB1, t3],
+  ]) {
+    const adminOrder = finalDesk.orders.find(row => row.id === id)
+    const sale = account.sales.find(row => row.id === id)
+    for (const order of [adminOrder, orderOf(buyer, id), sale]) {
+      expectOrder(order, expected, id)
+      assert.deepEqual([order.sku, order.paid, order.state], [sku, paid, 'paid'], `订单 ${id} 商品或支付状态不一致`)
+    }
+    assert.deepEqual([adminOrder.buyer, adminOrder.seller], [buyer.id, owner.id], `订单 ${id} 买卖双方不一致`)
+    for (const kind of ['order-create', 'order-paid']) {
+      expectEvent(ledger, kind, {
+        orderId: id, actor: buyer, owner, amount: expected.price, cut: expected.cut, at: paid,
+      })
+    }
+  }
+
+  const refundA1 = { orderId: a1.id, owner: people.authorA, amount: a1Refund, cut: a1RefundCut }
+  expectEvent(ledger, 'refund-request', { ...refundA1, actor: people.buyerA, at: t1 })
+  const approved = expectEvent(ledger, 'refund-approved', { ...refundA1, actor: people.operator, at: t2 })
+  expectEvent(ledger, 'refund-request', {
+    orderId: a2.id, actor: people.buyerB, owner: people.authorA, amount: a2Refund, cut: a2RefundCut, at: t3,
+  })
+  expectEvent(ledger, 'refund-rejected', {
+    orderId: a2.id, actor: people.operator, owner: people.authorA, amount: 0, cut: 0, at: t4,
+  })
+  for (const [refId, owner, amount] of [[payoutA.id, people.authorA, 2000], [payoutB.id, people.authorB, 1000]]) {
+    expectEvent(ledger, 'payout-request', { refId, actor: owner, owner, amount, at: t5 })
+    expectEvent(ledger, 'payout-approved', { refId, actor: people.operator, owner, amount, at: t6 })
+  }
+  expectStatement(finalA.statement, statementA(a1, a2, approved, payoutA), '作者甲')
+  expectStatement(finalB.statement, statementB(b1, payoutB), '作者乙')
 
   const buyerA = view(people.buyerA).spending
   const buyerB = view(people.buyerB).spending
@@ -379,20 +446,20 @@ test('合成双作者账目 · 优惠、重复支付、跨日部分退款、驳�
   assert.equal(rows('SELECT state FROM ops.market_redemptions WHERE orderId=?', a1.id)[0]?.state,
     'used', '优惠码应在支付后核销')
 
-  const report = desk().reconciliation
+  const report = finalDesk.reconciliation
   assert.equal(report.ok, true)
   assert.equal(report.checked, 3)
   assert.deepEqual(report.anomalies, [])
   for (const [field, value] of Object.entries(totals)) {
     expectCents(report.totals[field], value, '运营台合计', field)
   }
-  assert.deepEqual(desk().summary, {
+  assert.deepEqual(finalDesk.summary, {
     sales: 3, gross: totals.net, earnings: totals.creatorEarnings, platform: totals.platformShare,
   })
-  assert.deepEqual(desk().payouts.map(row => [row.seller, row.amount, row.state]).sort((a, b) =>
-    a[0].localeCompare(b[0])), [
-    [people.authorA.id, 2000, 'done'],
-    [people.authorB.id, 1000, 'done'],
+  const payouts = finalDesk.payouts.map(row => [row.seller, row.id, row.amount, row.state, row.sent, row.decided])
+  assert.deepEqual(payouts.sort((a, b) => a[0].localeCompare(b[0])), [
+    [people.authorA.id, payoutA.id, 2000, 'done', t5, t6],
+    [people.authorB.id, payoutB.id, 1000, 'done', t5, t6],
   ])
   assert.equal(rows("SELECT count(*) n FROM ops.market_ledger WHERE kind='order-paid' AND orderId=?",
     a1.id)[0].n, 1)
@@ -401,7 +468,46 @@ test('合成双作者账目 · 优惠、重复支付、跨日部分退款、驳�
   assert.doesNotMatch(JSON.stringify(finalA.statement), /合成买家甲|跨日部分退款|退款驳回检查/)
 })
 
-test('合成错账会在对账中定位订单，并给出最小单位差额', t => {
+test('支付流水金额未变、作者错记时，逐笔核对能指出合成订单和归属', t => {
+  const { market, run } = fixture(t)
+  const { id } = market.handle(people.buyerC, { action: 'order', sku: 'work-b', expected: priceB })
+  market.handle(people.buyerC, { action: 'pay', id, confirmDemo: true })
+  const payment = { orderId: id, actor: people.buyerC, owner: people.authorB, amount: priceB, cut: b1Cut, at: t0 }
+  const before = market.admin(people.operator)
+  const original = expectEvent(before.ledger, 'order-paid', payment)
+  run("UPDATE ops.market_ledger SET owner=? WHERE kind='order-paid' AND orderId=?", people.authorA.id, id)
+  const after = market.admin(people.operator)
+  assert.deepEqual(after.reconciliation.totals, before.reconciliation.totals)
+  const changed = after.ledger.find(row => row.id === original.id)
+  assert.ok(changed, `订单 ${id} 的支付流水缺失`)
+  assert.deepEqual([changed.amount, changed.cut], [priceB, b1Cut])
+  // The test checks the event owner independently of the desk's anomaly codes.
+  assert.throws(
+    () => expectEvent(after.ledger, 'order-paid', payment),
+    new RegExp(`订单 ${id} order-paid 归属 ${people.authorA.id}，预期 ${people.authorB.id}`),
+  )
+})
+
+test('同一作者两笔分成差额互相抵消时，逐笔核对仍能指出各自的正负差额', t => {
+  const { market, run } = fixture(t)
+  const [first, second] = [people.buyerA, people.buyerB].map(buyer => {
+    const { id } = market.handle(buyer, { action: 'order', sku: 'work-a', expected: priceA })
+    market.handle(buyer, { action: 'pay', id, confirmDemo: true })
+    return id
+  })
+  const before = market.admin(people.operator)
+  run('UPDATE ops.orders SET cut=cut+1 WHERE id=?', first)
+  run('UPDATE ops.orders SET cut=cut-1 WHERE id=?', second)
+  const after = market.admin(people.operator)
+  assert.deepEqual(after.reconciliation.totals, before.reconciliation.totals)
+  expectCents(market.handle(people.authorA).balance.earned, 2 * a2Cut, '作者甲', 'earned')
+  for (const [id, delta] of [[first, 1], [second, -1]]) {
+    const order = after.orders.find(row => row.id === id)
+    assert.throws(() => expectOrder(order, expectedA2, id), new RegExp(`订单 ${id} 字段 cut 差额 ${delta} 分`))
+  }
+})
+
+test('运营台定位合成错账，逐笔核对给出最小单位差额', t => {
   const { market, run } = fixture(t)
   const order = market.handle(people.buyerA, { action: 'order', sku: 'work-a', expected: priceA })
   market.handle(people.buyerA, { action: 'pay', id: order.id, confirmDemo: true })
@@ -436,6 +542,10 @@ test('演示关闭时下单、支付、退款、提现和审核入口拒绝收�
   )
   assert.throws(
     () => market.admin(people.operator, { action: 'approve', type: 'payout', id: 'missing', reason: '演示关闭' }),
+    /此站未开通支付/,
+  )
+  assert.throws(
+    () => market.admin(people.operator, { action: 'approve', type: 'refund', id: 'missing', reason: '演示关闭' }),
     /此站未开通支付/,
   )
   const desk = market.admin(people.operator)
