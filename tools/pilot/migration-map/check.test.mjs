@@ -19,6 +19,8 @@ test('the isolated site maps every method and background task without claiming f
   assert.deepEqual(report.site.checkTasks, { ...report.site.tasks, 'mock job expiry':'node' })
   assert.equal(report.site.tasks['signed restore'], 'offline')
   assert.equal(lookup(report, '/api/gallery').site[0].handler, 'go')
+  assert.equal(lookup(report, '/api/popular').site[0].handler, 'go')
+  assert.equal(report.site.methods.filter(row => row.handler === 'go').length, 3)
   for (const row of report.site.methods.filter(row => row.method !== 'GET')) assert.equal(row.handler, 'node')
   assert.throws(() => checkSite(report.routes, tasks.slice(1)), /site task/)
   assert.throws(() => checkSite(report.routes, tasks, file => read(file).replace('"/api/gallery":', '"/api/other":')), /site reads/)

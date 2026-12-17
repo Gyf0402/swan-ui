@@ -74,6 +74,30 @@ export function readBatch({ staged, inventory }) {
   return sealBatch(tables)
 }
 
+// A fresh restore sets its own revocation clock only on unused invitation capacity.
+// Match every other column, exhausted invitations and duplicate rows.
+export function verifiedRestore(source, batch, directory) {
+  const actual = readBatch({ ...source, staged: directory })
+  for (const [i, table] of actual.tables.entries()) {
+    const prior = batch.tables[i]
+    assert.equal(qualified(table), qualified(prior))
+    if (table.schema === 'ops' && table.name === 'invitation_batches') {
+      const index = name => table.columns.findIndex(c => c.name === name)
+      const revoked = index('revoked')
+      const original = new Map(prior.rows.map(row => [row[index('id')], row]))
+      const normalized = table.rows.map(row => {
+        const old = original.get(row[index('id')])
+        assert.ok(old)
+        if (BigInt(old[index('used')]) === BigInt(old[index('capacity')])) return row
+        assert.ok(row[revoked] && BigInt(row[revoked]) > 0n)
+        return row.map((v, k) => k === revoked ? old[k] : v)
+      })
+      assert.deepEqual(summarize(normalized), prior.expected)
+    } else assert.deepEqual(table.expected, prior.expected, table.name + ' restore mismatch')
+  }
+  return actual
+}
+
 async function insertRows(db, table) {
   const names = columns(table)
   const params = names.map((_, i) => '$' + (i + 1))

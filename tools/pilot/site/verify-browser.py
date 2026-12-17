@@ -212,6 +212,27 @@ def catalog(page, locale, shots):
     print(f"PASS {locale} Go catalog and next page")
 
 
+def popular_search(page, locale):
+    prefix = "" if locale == "zh" else "/" + locale
+    with page.expect_response("/api/popular") as reply:
+        open_page(page, prefix + "/components?q=button&group=glass&sort=popular")
+    response = reply.value
+    rank = check_go(response)
+    assert response.header_value("cache-control") == "no-store"
+    assert isinstance(rank, list) and rank and all(isinstance(item, str) for item in rank)
+    assert len(set(rank)) == len(rank) and "button" in rank
+    expect(page.locator(CARDS + '[data-id="button"]')).to_be_visible()
+    expect(page).to_have_url(re.compile(r"[?&]sort=popular(?:&|$)"))
+    page.wait_for_function("""({selector, rank}) => {
+        const ids = Array.from(document.querySelectorAll(selector), el => el.dataset.id);
+        const order = ids.map(id => rank.includes(id) ? rank.indexOf(id) : rank.length);
+        return ids.includes('button') && order.every((value,i) => !i || value >= order[i-1]);
+    }""", arg={"selector": CARDS, "rank": rank})
+    assert page.locator(CARDS).count() <= 24
+    layout(page, "light" if locale == "zh" else "dark")
+    print(f"PASS {locale} search uses Go public rank and displays matching cards")
+
+
 def ai_search(page, published, *, retry=False):
     # Drop a single overview request in this page only, then use the real retry control.
     if retry:
@@ -340,9 +361,11 @@ def run(origin, shots):
         visitor = new_page(browser, origin, errors)
         home(visitor, shots)
         catalog(visitor, "zh", shots)
+        popular_search(visitor, "zh")
         for locale in ("en", "ko", "ja", "tr"):
             mobile = new_page(browser, origin, errors, mobile=True, dark=True)
             catalog(mobile, locale, shots)
+            popular_search(mobile, locale)
             mobile.context.close()
         ai_search(visitor, True, retry=True)
         print("PASS AI search and retry after an interrupted request")

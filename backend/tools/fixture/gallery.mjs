@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 
 const publish = readFileSync(new URL('../../apps/api/internal/galleryread/queries/publish.sql',import.meta.url),'utf8');
 const read = readFileSync(new URL('../../apps/api/internal/galleryread/queries/current.sql',import.meta.url),'utf8');
@@ -82,59 +83,89 @@ export async function verifyFailures(db, port, reader, writer) {
     const r = await fetch(origin + path, {method,headers,redirect:'error',signal:AbortSignal.timeout(8000),
       body:body && JSON.stringify(body)});
     assert.equal(r.status, status);
-    assert.equal(r.headers.get('x-swan-handler'), path.startsWith('/api/gallery') ? 'go' : 'node');
+    const publicRead = path.startsWith('/api/gallery') || path === '/api/popular';
+    assert.equal(r.headers.get('x-swan-handler'), publicRead ? 'go' : 'node');
+    if (publicRead) {
+      assert.equal(r.headers.get('cache-control'),'no-store');
+      assert.equal(r.headers.get('content-type'),'application/json; charset=utf-8');
+      assert(!r.headers.has('set-cookie'));
+      if (path==='/api/popular') assert(!r.headers.has('content-encoding') && !r.headers.has('vary'));
+    }
     if (path==='/api/login') {
       const cookies=r.headers.getSetCookie();
       assert.equal(cookies.length,1);
       headers.Cookie=cookies[0].split(';')[0];
     }
     const result = await r.json();
-    if (status===503) {
-      assert.equal(r.headers.get('cache-control'),'no-store');
-      assert(typeof result.error==='string' && Object.keys(result).length===1);
-    }
+    if (status===503) assert(isDeepStrictEqual(result,{error:'目录暂时不可用'}));
     return result;
   }
   const page = (status=200) => call('/api/gallery?group=glass','GET',undefined,status);
+  const popular = (status=200) => call('/api/popular','GET',undefined,status);
+  async function unavailable() {
+    await popular(503);
+    await page(503);
+  }
   const generation = async () => Number((await db.query('SELECT generation FROM swan.gallery_release')).rows[0]?.generation);
-  const has = r => r.items.some(item=>item.id==='switch');
-  const publishSwitch = published => call('/api/admin/resources','PATCH',{ids:['switch'],published});
+  const has = r => r.items.some(item=>item.id==='card');
+  const publishCard = published => call('/api/admin/resources','PATCH',{ids:['card'],published});
   const login = await call('/api/login','POST',{preview:'operator'});
   assert(login.user?.id);
   headers['X-Swan-Account']=login.user.id;
+  const rank = await popular();
+  assert(Array.isArray(rank) && rank.includes('card') && rank.every(id=>typeof id==='string'));
   const first = await page();
   assert(has(first));
   const start = await generation();
-  assert((await Promise.all(Array.from({length:6},()=>page()))).every(has));
-  assert.equal(await generation(),start);
+  async function verifySnapshot(expected) {
+    const [gallery, ids] = await Promise.all([page(), popular()]);
+    assert(has(gallery)===expected.includes('card') && isDeepStrictEqual(ids,expected));
+  }
+  async function unchanged(expected, serial) {
+    await Promise.all(Array.from({length:6}, () => verifySnapshot(expected)));
+    assert.equal(await generation(),serial);
+  }
+  await unchanged(rank,start);
 
   // No cached or unreviewed response if the reader loses access.
   await db.query('REVOKE SELECT ON swan.published_gallery FROM '+reader);
-  try { await page(503); }
+  try { await unavailable(); }
   finally { await db.query('GRANT SELECT ON swan.published_gallery TO '+reader); }
-  assert(has(await page()));
+  await verifySnapshot(rank);
   // A valid digest under the wrong generation must not be delivered either.
   await db.query('UPDATE swan.gallery_release SET generation=generation+1');
-  try { await page(503); }
+  try { await unavailable(); }
   finally { await db.query('UPDATE swan.gallery_release SET generation=$1',[start]); }
-  assert(has(await page()));
+  await verifySnapshot(rank);
+  // Keep the row internally valid while breaking the publisher's digest.
+  // A single trailing space leaves the JSON and revision unchanged.
+  await db.query(`UPDATE swan.gallery_release SET payload=payload||' ',
+    digest=sha256(convert_to(payload||' ','UTF8'))`);
+  try { await unavailable(); }
+  finally {
+    await db.query(`UPDATE swan.gallery_release SET payload=left(payload,-1),
+      digest=sha256(convert_to(left(payload,-1),'UTF8'))`);
+  }
+  await verifySnapshot(rank);
 
   await db.query('REVOKE UPDATE (payload) ON swan.gallery_release FROM '+writer);
   try {
-    await publishSwitch(false);
-    await page(503);
+    await publishCard(false);
+    await unavailable();
     assert.equal(await generation(),start);
   } finally { await db.query('GRANT UPDATE (payload) ON swan.gallery_release TO '+writer); }
+  const withdrawn = rank.filter(id=>id!=='card');
+  assert(isDeepStrictEqual(await popular(),withdrawn));
   const hidden = await page();
   assert(!has(hidden) && hidden.revision > first.revision && hidden.total === first.total-1);
   const after = await generation();
   assert(after > start);
-  assert((await Promise.all(Array.from({length:6},()=>page()))).every(row=>!has(row)));
-  assert.equal(await generation(),after);
-  await publishSwitch(true);
+  await unchanged(withdrawn,after);
+  await publishCard(true);
+  assert(isDeepStrictEqual(await popular(),rank));
   const restored = await page();
   assert(has(restored) && restored.total===first.total && restored.revision>hidden.revision);
   assert((await generation())>after);
   await call('/api/logout','POST',{});
-  console.log('Site PG verified. Lost grants and wrong generation return 503. Withdrawal, recovery and deduplication passed.');
+  console.log('Site PG verified. Gallery and popular return 503 for lost grants, wrong generation or digest. Withdrawal, recovery and deduplication passed.');
 }

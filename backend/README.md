@@ -22,11 +22,11 @@ node backend/tools/check.mjs
 
 ## 用浏览器打开整站
 
-按[联调站指南](../docs/backend/site.md)准备并构建前端，再执行 `node backend/tools/fixture/run.mjs --site`。浏览器、工作台、运营后台与工具共用一个随机本机入口。Go 直接计算目录和进展，Node 继续处理作品、账号与业务写入。可运行 `--check-site` 对照路由、拒绝路径和四类静态入口。请从整仓运行，Go 通过本地模块复用[目录算法](../tools/pilot/gallery)。
+按[联调站指南](../docs/backend/site.md)准备并构建前端，再执行 `node backend/tools/fixture/run.mjs --site`。浏览器、工作台、运营后台与工具共用一个随机本机入口。Go 直接处理 `GET /api/gallery`、`GET /api/popular` 和 `GET /api/roadmap`。其余 116 个路径与方法组合仍由 Node 处理，包括所有业务写入。运行 `node backend/tools/fixture/run.mjs --check-site` 可对照路由、拒绝路径和四类静态入口。请从整仓运行，Go 通过本地模块复用[目录算法](../tools/pilot/gallery)。
 
 ## 亲手试一次
 
-整站演练里的 `/api/gallery` 使用 PostgreSQL 公开目录视图。下方独立试点使用另一份固定的可编译样本。两类数据与正式账号、投稿和订单均隔离。查看[目录发布、撤销与恢复](../docs/backend/site.md#postgresql-目录演练)。
+联调站的目录和热门列表共用一份 PostgreSQL 公开快照。Node 判定上榜资格、统计收藏票数并排序，Go 按 `rank` 的原顺序返回 ID 数组。下方独立试点使用另一份固定的可编译样本。两类数据与正式账号、投稿和订单均隔离。查看[目录发布、撤销与恢复](../docs/backend/site.md#postgresql-目录演练)。
 
 ```sh
 node backend/tools/fixture/run.mjs --serve

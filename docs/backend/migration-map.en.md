@@ -4,7 +4,7 @@
 
 This map connects [migration #167](https://github.com/ithtelab/swan-ui/issues/167) to [source publication and review #190](https://github.com/ithtelab/swan-ui/issues/190). **[Node](../../prototype/server.mjs) still handles every public request and owns all business writes.** The destinations, gates and recovery steps below are proposals for rehearsal. No traffic or write ownership has moved.
 
-During the [integrated rehearsal](site.en.md), Go computes two reads directly. Node handles the remaining site methods. See `site` in `--path` for rehearsal dispatch and `site.tasks` in `--json` for Node, disabled and offline work. Production ownership is unchanged.
+During the [integrated rehearsal](site.en.md), Go serves `GET /api/gallery`, `GET /api/popular` and `GET /api/roadmap` directly. The gallery and popularity list share one public PostgreSQL snapshot. Node determines eligibility, counts saves, orders the list and handles the other 116 path and method pairs. See `site` in `--path` for rehearsal dispatch and `site.tasks` in `--json` for Node, disabled and offline work. Stop the temporary site to end the rehearsal. Production ownership is unchanged.
 
 ## Check the scope
 
@@ -15,7 +15,7 @@ Run from the repository root with Node.js 24.16 or a newer 24.x release. The fir
 ```sh
 node tools/pilot/migration-map/check.mjs
 node --test tools/pilot/migration-map/check.test.mjs
-node tools/pilot/migration-map/check.mjs --path /api/account
+node tools/pilot/migration-map/check.mjs --path /api/popular
 node tools/pilot/migration-map/check.mjs --json
 node tools/pilot/roadmap/contract.mjs --check
 ```
@@ -58,7 +58,7 @@ IDs match the allocation. Node includes the original service and its offline too
 <a id="evidence"></a>
 ## Replay contributor checks
 
-After installing the dependencies in the [site guide](site.en.md), run these from the repository root. The two database commands share loopback port 4556. Run them sequentially with an ordinary user and a free port. A missing C compiler prevents Go race detection.
+After installing the dependencies in the [site guide](site.en.md), run these from the repository root. The three database exercises share loopback port 4556. Run them sequentially with an ordinary user and a free port. A missing C compiler prevents Go race detection.
 
 ```sh
 npm --prefix tools/pilot/postgres ci --ignore-scripts --no-audit --no-fund
@@ -66,7 +66,11 @@ node --test tools/pilot/access/*.test.mjs
 go -C tools/pilot/gallery test -race -count=1 ./...
 node tools/pilot/postgres/board-check.mjs
 node tools/pilot/postgres/drill.mjs
+node --test tools/pilot/postgres/role-replay.test.mjs
+node tools/pilot/postgres/role-check.mjs
 ```
+
+[Role changes and rollback](role-handoff.en.md) checks four changes across two people on frozen synthetic copies, including concurrency, session invalidation, partial failure and login after replay. The current site keeps its existing writer.
 
 The [role](../../tools/pilot/access/role-table.test.mjs) and [identity](../../tools/pilot/access/identity-cases.test.mjs) checks compare a role matrix and 16 synthetic responses from two Node readers. [Board import](../../tools/pilot/postgres/board-check.mjs) rejects six invalid fixtures. [Recovery](../../tools/pilot/postgres/drill.mjs) checks signed restore, replay and fresh login. Keep the original writer until the separate write cutover has been approved.
 
@@ -85,5 +89,7 @@ Start with the [CI configuration](../../.github/workflows/contributions.yml) and
 | [Integrated rehearsal #197](https://github.com/ithtelab/swan-ui/commit/a1b72796625dbb17d21687fd1aa57fa7fce25f90) | [Steps](site.en.md) · [CI runs](https://github.com/ithtelab/swan-ui/actions/runs/49979668970) | Two direct Go reads, 117 Node methods, 119 dispatch and denial checks. Four page families tested separately. Ownership for 20 tasks | Stop the temporary listener and retain the Node site. Full writes, production dependencies and job handoff require separate verification |
 | [Directory #220 · 0c9290a](https://github.com/ithtelab/swan-ui/commit/0c9290aa84c93f39e540cf5a841ff39b47387499) | `--check-site` · [CI](https://github.com/ithtelab/swan-ui/actions/runs/49981570804) | Withdrawals, missing grants, missing publication and generation mismatch. Failures return 503. The tested view contains only synthetic public summaries. | Restore the trial view or stop the listener. No account or business data moves. |
 | [Editor #225 · ced8d90](https://github.com/ithtelab/swan-ui/commit/ced8d9082e14e1739609bc5c9a4a785564596c97) | `--check-site` · [CI](https://github.com/ithtelab/swan-ui/actions/runs/49986033071) | Separate compilation, caller cache, diagnostics, edits and logout. Browser interaction and out-of-order delivery need the separate [Chromium check](site.en.md). | Stop the trial to release the children. Production isolation and traffic remain out of scope. |
+| [Identity #229 · 7f91538](https://github.com/ithtelab/swan-ui/commit/7f915380acf4cf5690aaa085cf57b74fcf8981b4) | `identity-go.test.mjs` · [CI](https://github.com/ithtelab/swan-ui/actions/runs/49988522354) | Compare 16 independently generated Go identity reads with Node. | Synthetic snapshots only. The existing site still owns sessions. |
+| [Actions #234 · 7739459](https://github.com/ithtelab/swan-ui/commit/7739459cc1504fc39a54568bce7dd87cd19fd504) | `--check-site` · [CI](https://github.com/ithtelab/swan-ui/actions/runs/49991439892) | Success and denial checked for each of 146 actions across 23 paths. | Stop the trial. Role combinations and write cutover require separate review. |
 
 For allowed, denied, failed and recovered cases record status, headers, body, permissions, persisted differences, job counts and duration. Use synthetic data only. Omit request logs, credentials, source payloads and real operational data. On a read failure withdraw candidate reads. After new writes, freeze writes, drain tasks, preserve deltas, verify signatures, restore to a new directory and replay in order. Check relationships, entitlements, notifications, old session invalidation and fresh login. Keep writes frozen on discrepancies. Resume with one writer per data set.

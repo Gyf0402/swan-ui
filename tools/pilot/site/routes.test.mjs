@@ -12,7 +12,7 @@ const item = { id: 'button', title: 'Button', path: '/button', preview: site + '
 function respond({ path, method, headers, body, origin, query }) {
   const out = new Headers()
   if (headers.has('origin')) return new Response('Forbidden', { status: 403 })
-  const go = method === 'GET' && ['/api/roadmap', '/api/gallery'].includes(path)
+  const go = method === 'GET' && ['/api/roadmap', '/api/gallery', '/api/popular'].includes(path)
   if (origin === site) out.set('x-swan-handler', go ? 'go' : 'node')
   const reply = (status, data = { error: 'denied' }) => {
     out.set('Content-Type', 'application/json')
@@ -44,6 +44,7 @@ function respond({ path, method, headers, body, origin, query }) {
   if (path === '/api/upstream/liquid-glass') return reply(200, { status: 'disabled' })
   if (path === '/api/me') return reply(200, { user: null })
   if (path === '/api/roadmap') return reply(200, [{ name: 'Demo', status: 'active' }])
+  if (path === '/api/popular') return reply(200, ['card', 'scene-login'])
   if (path === '/api/ai/overview') return reply(200, overview)
   if (path === '/api/ai/search') return reply(200, { total: 1, items: [item] })
   if (path === '/api/ai/item' && query) return reply(200, item)
@@ -125,6 +126,9 @@ for (const [name, method, path, change, code] of [
   ['HTML fallback', 'GET', '/api/health', res => res.headers.set('content-type', 'text/html'), 'TYPE'],
   ['enabled upstream monitor', 'GET', '/api/upstream/liquid-glass', res => Response.json({ status: 'checking' }, { headers: res.headers }), 'MONITOR'],
   ['changed result', 'GET', '/api/gallery', res => Response.json({ revision: 2 }, { headers: res.headers }), 'DATA'],
+  ['rank served by Node', 'GET', '/api/popular', res => res.headers.set('x-swan-handler', 'node'), 'HANDLER'],
+  ['rank with extra fields', 'GET', '/api/popular', res => Response.json([{id:'card'}, 'scene-login'], {headers:res.headers}), 'RANK'],
+  ['reordered rank', 'GET', '/api/popular', res => Response.json(['scene-login','card'], {headers:res.headers}), 'DATA'],
   ['wrong method', 'OPTIONS', '/mcp', res => res.headers.set('Allow', 'GET'), 'ALLOW'],
   ['unexpected success', 'POST', '/api/register', res => Response.json({}, { headers: res.headers }), 'STATUS'],
 ]) {

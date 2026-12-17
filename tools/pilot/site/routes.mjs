@@ -78,6 +78,11 @@ function fields(path, value, status, label) {
   if (path === '/api/upstream/liquid-glass') requireCheck(value?.status === 'disabled', 'MONITOR')
   if (path === '/api/ai/access') return { '21st': value['21st'], motionsites: value.motionsites }
   if (path === '/api/roadmap') return value.map(({ name, status }) => [name, status])
+  if (path === '/api/popular') {
+    requireCheck(Array.isArray(value) && value.every(id => typeof id === 'string' && id.length > 0) &&
+      new Set(value).size === value.length, label + '_RANK')
+    return value
+  }
   if (Array.isArray(value)) return value.map(item => item?.id ?? item)
   return {
     keys: Object.keys(value).sort(), version: value.version, revision: value.revision,
