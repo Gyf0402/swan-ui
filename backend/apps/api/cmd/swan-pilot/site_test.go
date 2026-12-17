@@ -52,7 +52,7 @@ func TestSiteProjectionIsBoundedAndLocal(t *testing.T) {
 		{"/state", 503, "application/json", 2, false},
 		{"/state", 200, "text/html", 2, false},
 		{"/state", 200, "application/json", 0, false},
-		{"/state", 200, "application/json", 2<<20 + 1, false},
+		{"/state", 200, "application/json", 1025, false},
 		{"/manifest", 200, "application/json", 4<<20 + 1, false},
 	} {
 		client := &http.Client{Transport: roundTrip(func(req *http.Request) (*http.Response, error) {

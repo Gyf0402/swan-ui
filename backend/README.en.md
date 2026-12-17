@@ -26,6 +26,8 @@ Follow the [rehearsal guide](../docs/backend/site.en.md) to build the frontend, 
 
 ## Try the isolated service
 
+The integrated site uses a PostgreSQL view for the public gallery. The exercise below uses a separate set of approved compiler samples. Both are isolated from real accounts, submissions and orders. See [gallery publication and recovery](../docs/backend/site.en.md#postgresql-gallery-exercise).
+
 ```sh
 node backend/tools/fixture/run.mjs --serve
 ```

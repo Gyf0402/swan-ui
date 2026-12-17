@@ -23,6 +23,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/catalog"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/compiler"
+	"github.com/ithtelab/swan-ui/backend/apps/api/internal/galleryread"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/pilot"
 	"github.com/ithtelab/swan-ui/backend/apps/api/internal/platform"
 	"github.com/jackc/pgx/v5"
@@ -179,6 +180,9 @@ func poolConfig(f fixture) (*pgxpool.Config, error) {
 		"search_path":                   "pg_catalog",
 	}
 	cfg.AfterConnect = checkReader
+	if f.node != 0 {
+		cfg.AfterConnect = checkSiteReader
+	}
 	return cfg, nil
 }
 
@@ -239,7 +243,7 @@ func serve(ctx context.Context, f fixture, logger *slog.Logger) error {
 	cfg.DrainTimeout = 2 * time.Second
 	gin.SetMode(gin.ReleaseMode)
 	if f.node != 0 {
-		return serveSite(ctx, f, app, cfg, pool.Ping, logger)
+		return serveSite(ctx, f, app, cfg, pool.Ping, logger, galleryread.New(pool))
 	}
 	s, err := platform.NewWithRoutes(cfg, pool.Ping, logger, app.Routes)
 	if err != nil {
