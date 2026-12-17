@@ -62,7 +62,7 @@ export async function fetchDirectory(id) {
   return result
 }
 
-export function curator(ctx) {
+export function curator(ctx,readDirectory=fetchDirectory) {
   const {get,rows,run,tx,role,text,link,check,audit,change,studio,publishing,notify,active,identity,ops}=ctx
   ensureGrowthSchema(ctx)
   for(const [id,spec] of Object.entries(feeds)){
@@ -190,7 +190,7 @@ export function curator(ctx) {
     busy.add(id)
     try{
       let items
-      try{items=await fetchDirectory(source.feed)}
+      try{items=await readDirectory(source.feed)}
       catch{
         if(!stopped)run("UPDATE ops.channels SET checked=?,lastError='目录暂不可用，已保留现有候选。' WHERE id=?",Date.now(),id)
         check(false,'暂时读不到该来源，保留原有内容。',502)

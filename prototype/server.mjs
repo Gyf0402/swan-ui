@@ -213,7 +213,7 @@ async function parseJSON(req,limit=16384) {
   return data
 }
 
-function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, demo, autoSources, walkthrough, deployment, libraryFile, motionFile, accessReader, studioCompiler) {
+function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, demo, autoSources, walkthrough, deployment, libraryFile, motionFile, accessReader, demoBridge) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(path)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;')
@@ -224,7 +224,7 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
     '  account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE) STRICT;',
     'CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);'
   ].join(' '))
-  const hooks={studioCompiler}
+  const hooks={studioCompiler:demoBridge?.compiler,fixtureDirectory:demoBridge?.directory}
   const ops = openOperations({ db, file:opsFile, check, hooks })
   const traffic = openTraffic(db)
   const studio = openStudio(db,ops,check,hooks)
@@ -248,7 +248,8 @@ function openStore(path, opsFile, rawLibrary, rawMotion, secure, cookieName, dem
   // The deployed server never selects it from request data or environment flags.
   const reads = accessReader?.({db,library,platform,check})
   const generation = openGeneration({db,studio,publishing,check,
-    enabled: !secure && process.env.NODE_ENV !== 'production' && process.env.SWAN_GENERATION === 'mock'})
+    enabled: !secure && process.env.NODE_ENV !== 'production' &&
+      (demoBridge ? demoBridge.mockGeneration === true : process.env.SWAN_GENERATION === 'mock')})
   const addAccount = db.prepare('INSERT INTO accounts VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(login) DO NOTHING')
   const lookup = db.prepare('SELECT * FROM accounts WHERE login = ?')
   const who = db.prepare('SELECT id, name, state FROM accounts JOIN sessions ON accounts.id = sessions.account WHERE digest = ? AND expires > ?')
@@ -544,7 +545,8 @@ export function createSwanServer({
   const publicUrl=publicOrigin ? new URL(publicOrigin) : null
   if (demoBridge !== undefined && (!demo || libraryFile !== ':memory:' || motionFile !== ':memory:' ||
     autoSources || typeof demoBridge?.attach !== 'function' ||
-    typeof demoBridge?.compiler?.project !== 'function' || developmentReady !== undefined)) {
+    typeof demoBridge?.compiler?.project !== 'function' || typeof demoBridge.directory !== 'function' ||
+    typeof demoBridge.mockGeneration !== 'boolean' || developmentReady !== undefined)) {
     throw Error('整站演练入口仅供独立合成站点使用。')
   }
   if(demo&&(publicUrl||cookieName!=='swan_demo'||import.meta.main||process.env.NODE_ENV==='production'))throw Error('演示功能只允许独立本机体验服务。')
@@ -566,7 +568,7 @@ export function createSwanServer({
   const rawMotion = openMotion(!publicUrl || published.has('motionsites') ? motionFile : ':memory:')
   const store = openStore(database, opsFile, rawLibrary, rawMotion, !!publicUrl, cookieName,demo,autoSources,walkthrough,
     {origin:publicUrl?.origin||'',web:publicUrl?[...published]:[],ai:publicUrl?[...sourceList(publicSources,'SWAN_AI_PUBLIC_SOURCES')]:[]},
-    libraryFile,motionFile,accessReader,demoBridge?.compiler)
+    libraryFile,motionFile,accessReader,demoBridge)
   const { library, motion } = store.publishing
   demoBridge?.attach(({published})=> {
     const {revision,hidden}=store.publishing.settings()

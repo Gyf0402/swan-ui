@@ -28,13 +28,23 @@ The fourth command exits after verification. The last command prints `SWAN_SITE_
 
 | Exercise | Verified | Separate follow-up |
 | --- | --- | --- |
-| [HTTP](../../tools/pilot/site/routes.mjs) | 82 templates and 119 method pairs. 81 GET/HEAD, 36 anonymous empty request denials, read-only MCP and a synthetic sign-out. Also 82 OPTIONS checks and CLI search and files | Success, authorization, retries and consistency for the 146 individual actions |
+| [HTTP](../../tools/pilot/site/routes.mjs) | 82 templates and 119 method pairs. 81 GET/HEAD, 36 anonymous empty request denials, read-only MCP and a synthetic sign-out. Also 82 OPTIONS checks and CLI search and files | Actions counted separately. No production replay or writer handoff |
+| [Actions](../../tools/pilot/site/actions.mjs) | 146 distinct actions across 23 paths. Each must pass one success and one denial check | Every role, state, fault, cross-database recovery case and real delivery |
 | [Pages](../../tools/pilot/site/pages.mjs) | GET and HEAD on 14 samples across four families. Prerendered pages, machine-readable files, share metadata and file routing | All content, real browsers and CDN behavior |
 | [Dispatch](../../backend/apps/api/internal/sitebridge/bridge_test.go) | Header and cookie isolation, ranges, redirects, concurrent writes and no replay on broken connections | Real traffic, TLS, production identities and external proxies |
 | [Gallery](../../backend/apps/api/internal/sitegallery/handler_test.go) | Public reviewed fields, ordering, conflicting revisions, compression and revocation before delivery | Production imports, load and service objectives |
-| [Background work](../../tools/pilot/migration-map/inventory.mjs) | Seven tasks remain under Node, five are disabled, eight are offline. Missing and duplicated assignments fail validation | Actual deliveries, imports, restores and scheduled jobs |
+| [Background work](../../tools/pilot/migration-map/inventory.mjs) | Seven tasks remain under Node, five are disabled and eight are offline in the interactive demo. The automated test additionally enables mock job expiry. Missing and duplicated assignments fail validation | Actual deliveries, imports, restores and scheduled jobs |
 
 Run `node tools/pilot/migration-map/check.mjs --path /api/gallery` for the default handler and each method's rehearsal owner. The JSON report includes `site.tasks`. Refer to the [migration map](migration-map.en.md) for cutover requirements.
+
+## Action coverage
+
+`--site` is the interactive site. `--check-site` starts its own temporary fixture and exits after the exercise. It accepts no target address or personal data. The migration report lists these modes separately under `site.tasks` and `site.checkTasks`.
+
+1. The [request plan](../../tools/pilot/site/actions.mjs) identifies actions by path, method and name. 141 member and staff actions return 401 without a session. Five recovery actions return 400 for missing inputs. The separate success cases supply the identity and inputs required by each operation.
+2. [Publication](../../tools/pilot/site/publication-actions.mjs) checks drafts, review and withdrawal against the Go gallery, author profile and public details. [Boards](../../tools/pilot/site/board-actions.mjs) exercise access, stale updates and sharing revocation. [Support](../../tools/pilot/site/feedback-actions.mjs) covers ownership and notifications. [Account checks](../../tools/pilot/site/account-actions.mjs) cover recovery, password changes and invalidated sessions.
+3. [Commerce](../../tools/pilot/site/commerce-actions.mjs) uses new demo orders, coupons, refunds and payouts. [Generation](../../tools/pilot/site/generation-actions.mjs) uses fixed local transformations. [Operations](../../tools/pilot/site/operations-actions.mjs) uses simulated mail, disabled SMTP and a fixed in-memory directory. No external email, model calls, directory downloads or payments occur. Neither site mode syncs with external directories.
+4. Each action needs at least one success and one refusal. Those checks cover the stated cases only. Node and SQLite remain the sole business writer. The exercise discards its accounts and works on shutdown and leaves other sites alone.
 
 ## Browser checks
 

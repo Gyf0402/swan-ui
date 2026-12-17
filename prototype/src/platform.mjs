@@ -23,7 +23,7 @@ export function openPlatform(options,hooks) {
   ctx.roles=roles
   ctx.role=(actor,ownerOnly=false)=>roles.require(actor,ownerOnly?'owner':'dashboard.read')
   const quality=opsQuality(ctx,{roles})
-  const life=memberLife(ctx),social=network(ctx),market=openMarket(ctx),editor=curator(ctx)
+  const life=memberLife(ctx),social=network(ctx),market=openMarket(ctx),editor=curator(ctx,options.demo ? hooks?.fixtureDirectory : undefined)
   const cases=rights(ctx,social)
   const feedback=support(ctx,editor),center=operationsCenter(ctx,life)
   const editorial=editions(ctx,editor)

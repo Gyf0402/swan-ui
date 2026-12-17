@@ -15,6 +15,8 @@ test('the isolated site maps every method and background task without claiming f
   assert.equal(Object.keys(report.site.tasks).length, tasks.length)
   assert.equal(report.site.tasks['verification delivery'], 'disabled')
   assert.equal(report.site.tasks['order expiry'], 'node')
+  assert.equal(report.site.tasks['mock job expiry'], 'disabled')
+  assert.deepEqual(report.site.checkTasks, { ...report.site.tasks, 'mock job expiry':'node' })
   assert.equal(report.site.tasks['signed restore'], 'offline')
   assert.equal(lookup(report, '/api/gallery').site[0].handler, 'go')
   for (const row of report.site.methods.filter(row => row.method !== 'GET')) assert.equal(row.handler, 'node')

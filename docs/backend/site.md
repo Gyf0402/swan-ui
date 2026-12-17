@@ -28,13 +28,23 @@ node backend/tools/fixture/run.mjs --site
 
 | 测试 | 实际验证 | 仍需单独证明 |
 | --- | --- | --- |
-| [接口](../../tools/pilot/site/routes.mjs) | 82 个模板，119 个路径与方法组合。81 个 GET/HEAD、36 个无身份空请求的拒绝、MCP 只读调用和合成会话注销。另核对 82 个 OPTIONS、CLI 搜索与文件读取 | 146 个业务动作的成功、授权、重试和账务一致性 |
+| [接口](../../tools/pilot/site/routes.mjs) | 82 个模板，119 个路径与方法组合。81 个 GET/HEAD、36 个无身份空请求的拒绝、MCP 只读调用和合成会话注销。另核对 82 个 OPTIONS、CLI 搜索与文件读取 | 动作另计。回放生产流量和业务写入切换均未纳入 |
+| [业务动作](../../tools/pilot/site/actions.mjs) | 23 条路径的 146 个动作逐项核对成功和拒绝。结果按路径和动作去重，缺失即失败 | 角色和状态的全部组合、每个失败分支、跨库故障、真实外部交付 |
 | [页面](../../tools/pilot/site/pages.mjs) | 4 类入口，14 个样本逐一对照 GET 和 HEAD，覆盖预渲染、机器文档、分享元数据和文件跳转 | 所有内容、所有实际浏览器和真实 CDN |
 | [分发](../../backend/apps/api/internal/sitebridge/bridge_test.go) | 限定请求头、演示身份、字节范围、重定向、并发和连接失败不重放写入 | 生产流量、TLS、真实身份和外部代理 |
 | [目录](../../backend/apps/api/internal/sitegallery/handler_test.go) | 已审核公开字段、排序、并发版本冲突、压缩、交付前撤权 | 生产目录导入、规模与服务目标 |
-| [后台任务](../../tools/pilot/migration-map/inventory.mjs) | 每项都有明确归属。7 项仍归原站处理，5 项关闭，8 项离线。检查遗漏和重复 | 未重放外部发送、导入、恢复和全部定时任务 |
+| [后台任务](../../tools/pilot/migration-map/inventory.mjs) | 交互站有 7 项归 Node、5 项关闭、8 项离线。自动演练单独启用本地模拟生成任务过期计时器。检查遗漏和重复 | 未重放外部发送、导入、恢复和全部定时任务 |
 
 运行 `node tools/pilot/migration-map/check.mjs --path /api/gallery` 可查看默认站点的处理模块和联调站逐方法的执行方。`--json` 中的 `site.tasks` 是任务归属清单。切换条件见[迁移表](migration-map.md)。
+
+## 动作验收
+
+`--site` 只供交互体验。`--check-site` 独立创建一次性演练站并自行退出，不接受地址或个人资料。清单的 `site.tasks` 对应前者，`site.checkTasks` 对应后者。
+
+1. [请求清单](../../tools/pilot/site/actions.mjs)依据路径、写入方法及动作名计数。141 个会员与后台动作在没有会话时返回 401，5 个找回或恢复动作在缺少必需参数时返回 400。拒绝检查发生在业务执行之前，单独的成功测试会补齐所需身份和参数。
+2. [投稿](../../tools/pilot/site/publication-actions.mjs)检查从草稿到公开与撤下的过程，对照 Go 目录、作者页和访客详情。[项目板](../../tools/pilot/site/board-actions.mjs)核对越权、过期修改和分享撤销。[工单](../../tools/pilot/site/feedback-actions.mjs)检查跨账号隔离和通知。[账号](../../tools/pilot/site/account-actions.mjs)核对复原、密码变更和旧会话失效。
+3. [交易演练](../../tools/pilot/site/commerce-actions.mjs)只用新建的模拟订单、优惠、退款和结算记录。[生成](../../tools/pilot/site/generation-actions.mjs)用固定本地转换。[站点操作](../../tools/pilot/site/operations-actions.mjs)使用模拟邮件、停用的 SMTP 和固定的目录样本。不向外部发信、抓取目录、调用模型或付费。两种联调站都不向外同步目录。
+4. 每个动作至少一次成功和一次拒绝。成功检查只说明该组样本通过。全站写入仍由 Node 与 SQLite 独占，没有向两套写入服务重发请求。退出后丢弃临时账号和作品，不接触本机其他站点。
 
 ## 浏览器复查
 
