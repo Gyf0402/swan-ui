@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Swan UI compiler frame v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "kind", "requestId", "revision", "message"],
+  "if": {"properties": {"kind": {"const": "studio"}}},
+  "then": {
+    "properties": {
+      "message": {
+        "properties": {
+          "type": {"enum": ["compile", "cancel", "result"]},
+          "dependencies": {"maxItems": 0}
+        }
+      }
+    }
+  },
+  "properties": {
+    "version": {"const": 1},
+    "kind": {"enum": ["studio", "snapshot"]},
+    "requestId": {"$ref": "#/$defs/id"},
+    "revision": {"$ref": "#/$defs/positive"},
+    "message": {
+      "oneOf": [
+        {"$ref": "#/$defs/compile"},
+        {"$ref": "#/$defs/cancel"},
+        {"$ref": "#/$defs/dependency"},
+        {"$ref": "#/$defs/dependencyResult"},
+        {"$ref": "#/$defs/success"},
+        {"$ref": "#/$defs/diagnostic"},
+        {"$ref": "#/$defs/failure"}
+      ]
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+    "positive": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "path": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^([a-zA-Z0-9_@\u00c0-\ud7ff][a-zA-Z0-9_@. \u00c0-\ud7ff-]*/)*[a-zA-Z0-9_@\u00c0-\ud7ff][a-zA-Z0-9_@. \u00c0-\ud7ff-]*\\.(html?|[cm]?[jt]sx?|json|css)$"
+    },
+    "file": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "content"],
+      "properties": {
+        "path": {"$ref": "#/$defs/path"},
+        "content": {"type": "string"}
+      }
+    },
+    "reference": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ref", "group", "name", "sha256"],
+      "if": {"properties": {"group": {"const": "alias"}}},
+      "then": {"properties": {"name": {"pattern": "^@/"}}},
+      "else": {"properties": {"name": {"pattern": "^[a-zA-Z0-9_-]+$"}}},
+      "properties": {
+        "ref": {"$ref": "#/$defs/id"},
+        "group": {"enum": ["alias", "creator"]},
+        "name": {"type": "string", "maxLength": 160, "pattern": "^(@/([a-zA-Z0-9_-]+/)*)?[a-zA-Z0-9_-]+$"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "compile": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "deadlineMs", "entry", "files", "dependencies"],
+      "properties": {
+        "type": {"const": "compile"},
+        "deadlineMs": {"$ref": "#/$defs/positive"},
+        "entry": {"$ref": "#/$defs/path"},
+        "files": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/file"}},
+        "dependencies": {"type": "array", "items": {"$ref": "#/$defs/reference"}}
+      }
+    },
+    "cancel": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type"],
+      "properties": {"type": {"const": "cancel"}}
+    },
+    "dependency": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "queryId", "ref"],
+      "properties": {
+        "type": {"const": "dependency"},
+        "queryId": {"$ref": "#/$defs/id"},
+        "ref": {"$ref": "#/$defs/id"}
+      }
+    },
+    "dependencyResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "queryId", "ref", "source"],
+      "properties": {
+        "type": {"const": "dependencyResult"},
+        "queryId": {"$ref": "#/$defs/id"},
+        "ref": {"$ref": "#/$defs/id"},
+        "source": {"oneOf": [{"type": "string"}, {"const": null}]}
+      }
+    },
+    "success": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "status", "artifact"],
+      "properties": {
+        "type": {"const": "result"},
+        "status": {"const": "ok"},
+        "artifact": {
+          "type": "object", "additionalProperties": false,
+          "required": ["code", "styles"],
+          "properties": {"code": {"type": "string"}, "styles": {"type": "string"}}
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "status", "issue"],
+      "properties": {
+        "type": {"const": "result"},
+        "status": {"const": "issue"},
+        "issue": {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "file", "line", "column", "message"],
+          "properties": {
+            "kind": {"enum": ["syntax", "module", "dynamic", "unsafe", "remote", "large", "failed"]},
+            "file": {"$ref": "#/$defs/path"},
+            "line": {"$ref": "#/$defs/positive"},
+            "column": {"$ref": "#/$defs/positive"},
+            "message": {"type": "string", "maxLength": 240}
+          }
+        }
+      }
+    },
+    "failure": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "status"],
+      "properties": {
+        "type": {"const": "result"},
+        "status": {"enum": ["busy", "timeout", "unavailable"]}
+      }
+    }
+  }
+}
