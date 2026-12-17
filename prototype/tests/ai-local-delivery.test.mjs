@@ -950,6 +950,10 @@ test('project board export uses the bound account header and imports metadata on
   assert.equal(calls.length, 1)
   assert.equal(calls[0].url, '/api/boards')
   assert.equal(calls[0].init.method, 'POST')
+  assert.equal(calls[0].init.mode, 'same-origin')
+  assert.equal(calls[0].init.redirect, 'error')
+  assert.equal(calls[0].init.referrer, '/')
+  assert.equal(calls[0].init.referrerPolicy, 'same-origin')
   assert.equal(calls[0].init.headers['X-Swan-Account'], 'acct_123')
   assert.deepEqual(JSON.parse(calls[0].init.body), {
     action: 'export', id: 'board_1', locale: 'en', origin: 'https://swan.example.com',

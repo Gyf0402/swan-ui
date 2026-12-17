@@ -1,4 +1,5 @@
 import { MAX_LIBRARY_ITEMS, LIBRARY_SOURCES, type LibraryItemInput } from './local-library.ts'
+import { siteWrite } from '../write-policy.ts'
 
 export type AccountBatchKind = 'saved' | 'folder' | 'board'
 
@@ -121,11 +122,11 @@ async function jsonRequest(
   try {
     response = await options.fetcher(url, {
       method: options.method ?? 'GET',
-      mode: 'same-origin',
       credentials: 'same-origin',
       cache: 'no-store',
-      redirect: 'error',
-      referrerPolicy: 'same-origin',
+      ...(options.method === 'POST' ? siteWrite : {
+        mode: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer',
+      }),
       headers,
       ...(options.body ? { body: JSON.stringify(options.body) } : {}),
       signal: options.signal,

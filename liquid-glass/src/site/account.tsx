@@ -1,4 +1,5 @@
 import { useHydrated } from '@tanstack/react-router'
+import { siteWrite } from './write-policy.ts'
 import { Suspense, lazy, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { GlassButton, GlassButtonGroupItem } from '@/components/liquid-glass'
 import { LOCALE_KEY, SWAN_ORIGIN, localizedPath, type Locale } from './i18n'
@@ -98,6 +99,7 @@ export function SwanAccount({ locale, children }: { locale: Locale; children: Re
     openSignIn: continuation => openSignInDialog(continuation),
     async patchState(accountId, action, slug) {
       const response = await fetch('/api/state', {
+        ...siteWrite,
         method: 'PATCH', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Swan-Account': accountId },
         body: JSON.stringify({ [action]: slug }),
       })

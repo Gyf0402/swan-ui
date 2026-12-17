@@ -1,6 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createAdminSessionGuard, request } from '../src/site/ops/api.ts'
+import { createAdminSessionGuard, opsFetch, request } from '../src/site/ops/api.ts'
+
+test('运营登录和修改配置只向本站发送根地址，读取继续沿用页面隐私策略', async t => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push([url, init])
+    return Response.json({ ok: true })
+  })
+  await opsFetch('/api/login', { method: 'POST' })
+  await request('/api/admin/settings', { registration: false }, 'demo')
+  await request('/api/admin/settings')
+  assert.deepEqual(calls.map(([path, init]) => [path, init.method ?? 'GET']), [
+    ['/api/login', 'POST'], ['/api/admin/settings', 'PATCH'], ['/api/admin/settings', 'GET'],
+  ])
+  for (const [, init] of calls.slice(0, 2)) {
+    assert.equal(init.mode, 'same-origin')
+    assert.equal(init.redirect, 'error')
+    assert.equal(init.referrer, '/')
+    assert.equal(init.referrerPolicy, 'same-origin')
+  }
+  assert.equal(calls[1][1].headers['X-Swan-Account'], 'demo')
+  assert.equal(calls[2][1].referrer, undefined)
+  assert.equal(calls[2][1].referrerPolicy, undefined)
+})
 
 test('复检自身 401 只发一次，保留已登录页，晚到的错误不能覆盖新会话', async t => {
   const prior = globalThis.window
