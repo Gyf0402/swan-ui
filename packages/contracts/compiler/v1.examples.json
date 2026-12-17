@@ -1,0 +1,48 @@
+{
+  "studio": {
+    "version": 1, "kind": "studio", "requestId": "edit-1", "revision": 1,
+    "message": {
+      "type": "compile", "deadlineMs": 100, "entry": "Main.tsx",
+      "files": [{"path": "Main.tsx", "content": "export default () => <b>示例</b>"}],
+      "dependencies": []
+    }
+  },
+  "snapshot": {
+    "version": 1, "kind": "snapshot", "requestId": "card-1", "revision": 3,
+    "message": {
+      "type": "compile", "deadlineMs": 200, "entry": "src/Card.tsx",
+      "files": [{"path": "src/Card.tsx", "content": "import {Label} from '@/components/ui/label'"}],
+      "dependencies": [{
+        "ref": "d1", "group": "alias", "name": "@/components/ui/label",
+        "sha256": "98e1e352a801721b93b8db3f9a8d88993b76cef57b50c26059957a9f9ef62d7e"
+      }]
+    }
+  },
+  "query": {
+    "version": 1, "kind": "snapshot", "requestId": "card-1", "revision": 3,
+    "message": {"type": "dependency", "queryId": "q1", "ref": "d1"}
+  },
+  "reply": {
+    "version": 1, "kind": "snapshot", "requestId": "card-1", "revision": 3,
+    "message": {"type": "dependencyResult", "queryId": "q1", "ref": "d1", "source": "export const Label = 1"}
+  },
+  "success": {
+    "version": 1, "kind": "snapshot", "requestId": "card-1", "revision": 3,
+    "message": {"type": "result", "status": "ok", "artifact": {"code": "// synthetic", "styles": ""}}
+  },
+  "diagnostic": {
+    "version": 1, "kind": "studio", "requestId": "edit-1", "revision": 1,
+    "message": {
+      "type": "result", "status": "issue",
+      "issue": {"kind": "syntax", "file": "Main.tsx", "line": 1, "column": 8, "message": "Synthetic diagnostic"}
+    }
+  },
+  "failure": {
+    "version": 1, "kind": "studio", "requestId": "edit-1", "revision": 1,
+    "message": {"type": "result", "status": "timeout"}
+  },
+  "cancel": {
+    "version": 1, "kind": "studio", "requestId": "edit-1", "revision": 1,
+    "message": {"type": "cancel"}
+  }
+}
