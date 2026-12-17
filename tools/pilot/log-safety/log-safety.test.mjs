@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { isDeepStrictEqual, inspect } from 'node:util'
 import {
   LogSafetyError, PUBLIC_LOG_FIELDS, REQUIRED_LOG_FIELDS, assertPublicLog, sanitizeLogEvent,
 } from './log-safety.mjs'
@@ -10,6 +11,12 @@ const sentinels = fixtures.sentinels
 const sentinelValues = Object.values(sentinels)
 const markers = sentinelValues
 
+// Node prints actual and expected in assertion diagnostics. Never pass
+// either raw record, or a diagnostic derived from it, to that formatter.
+function same(actual, expected, message = 'fixture comparison failed') {
+  assert.ok(isDeepStrictEqual(actual, expected), message)
+}
+
 function containsSentinel(text) {
   const lower = text.toLowerCase()
   return sentinelValues.some(value => lower.includes(value.toLowerCase()))
@@ -17,14 +24,16 @@ function containsSentinel(text) {
 
 function assertSafeError(caseId, candidate, expected, expectedCase = caseId) {
   let caught
-  assert.throws(() => assertPublicLog(candidate, { caseId, sentinels }), error => {
+  try {
+    assertPublicLog(candidate, { caseId, sentinels })
+  } catch (error) {
     caught = error
-    return error instanceof LogSafetyError
-  })
-  assert.equal(caught.caseId, expectedCase)
-  assert.equal(caught.field, expected.field)
-  assert.equal(caught.category, expected.category)
-  assert.equal(caught.message, `case "${expectedCase}": field "${expected.field}" failed [${expected.category}]`)
+  }
+  assert.ok(caught instanceof LogSafetyError, 'expected a sanitized failure')
+  same(caught.caseId, expectedCase)
+  same(caught.field, expected.field)
+  same(caught.category, expected.category)
+  same(caught.message, `case "${expectedCase}": field "${expected.field}" failed [${expected.category}]`)
   assert.equal(containsSentinel(caught.message), false, 'error message must not echo sentinels')
   assert.equal(caught.message.includes('placeholder'), false, 'error message must not echo field values')
   return caught
@@ -32,19 +41,19 @@ function assertSafeError(caseId, candidate, expected, expectedCase = caseId) {
 
 test('共享 fixture 与 Node 允许字段、四个场景和占位标识一致', () => {
   assert.equal(fixtures.version, 1)
-  assert.deepEqual(fixtures.allowedFields, [...PUBLIC_LOG_FIELDS])
-  assert.deepEqual(fixtures.requiredFields, [...REQUIRED_LOG_FIELDS])
-  assert.deepEqual(Object.keys(sentinels), ['credential', 'email', 'query', 'draft', 'orderNote'])
+  same(fixtures.allowedFields, [...PUBLIC_LOG_FIELDS])
+  same(fixtures.requiredFields, [...REQUIRED_LOG_FIELDS])
+  same(Object.keys(sentinels), ['credential', 'email', 'query', 'draft', 'orderNote'])
   assert.equal(new Set(sentinelValues).size, 5)
-  assert.deepEqual(fixtures.cases.map(row => row.id), [
+  same(fixtures.cases.map(row => row.id), [
     'normal-request', 'permission-denied', 'compile-failed', 'order-processed',
   ])
   for (const row of fixtures.cases) {
     assert.ok(row.label)
     const raw = JSON.stringify(row.event)
-    for (const marker of markers) assert.ok(raw.includes(marker), `${row.id} fixture includes ${marker}`)
+    for (const marker of markers) assert.ok(raw.includes(marker), 'missing fixture marker')
     for (const key of Object.keys(row.expected)) assert.ok(PUBLIC_LOG_FIELDS.includes(key))
-    assert.deepEqual(Object.keys(row.expected).filter(key => REQUIRED_LOG_FIELDS.includes(key)),
+    same(Object.keys(row.expected).filter(key => REQUIRED_LOG_FIELDS.includes(key)),
       [...REQUIRED_LOG_FIELDS])
   }
 })
@@ -53,11 +62,11 @@ test('正常请求、权限拒绝、编译失败、订单处理只保留允许�
   for (const row of fixtures.cases) {
     const before = structuredClone(row.event)
     const output = sanitizeLogEvent(row.event, { caseId: row.id, sentinels })
-    assert.deepEqual(output, row.expected, row.id)
-    assert.deepEqual(row.event, before, 'sanitize does not mutate the input')
-    assert.equal(containsSentinel(JSON.stringify(output)), false, row.id)
-    assert.deepEqual(Object.keys(output).filter(key => !PUBLIC_LOG_FIELDS.includes(key)), [])
-    assert.equal(assertPublicLog(output, { caseId: row.id, sentinels }), output)
+    same(output, row.expected)
+    same(row.event, before, 'sanitize does not mutate the input')
+    assert.equal(containsSentinel(JSON.stringify(output)), false, 'unexpected public content')
+    same(Object.keys(output).filter(key => !PUBLIC_LOG_FIELDS.includes(key)), [])
+    assert.ok(assertPublicLog(output, { caseId: row.id, sentinels }) === output)
   }
 })
 
@@ -99,7 +108,7 @@ test('原始 Error、嵌套请求上下文和额外字段默认被清理；允�
     query: sentinels.query,
   }
   const output = sanitizeLogEvent(raw, { caseId: 'error-object', sentinels })
-  assert.deepEqual(output, fixtures.cases.find(row => row.id === 'compile-failed').expected)
+  same(output, fixtures.cases.find(row => row.id === 'compile-failed').expected)
   assert.equal(containsSentinel(JSON.stringify(output)), false)
 
   const polluted = sanitizeLogEvent({
@@ -109,12 +118,9 @@ test('原始 Error、嵌套请求上下文和额外字段默认被清理；允�
     errorCode: sentinels.orderNote,
     action: sentinels.email,
   }, { caseId: 'polluted-fields', sentinels })
-  assert.deepEqual(polluted, { status: 200, durationMs: 38 })
+  same(polluted, { status: 200, durationMs: 38 })
   assert.equal(containsSentinel(JSON.stringify(polluted)), false)
-  assert.throws(
-    () => assertPublicLog(polluted, { caseId: 'polluted-fields', sentinels }),
-    error => error instanceof LogSafetyError && error.category === 'missing-field' && error.field === 'action',
-  )
+  assertSafeError('polluted-fields', polluted, { field: 'action', category: 'missing-field' })
 })
 
 test('字段类型、格式、缺口和异常结构使用稳定检查类别且不回显字段值', () => {
@@ -150,7 +156,7 @@ test('字段类型、格式、缺口和异常结构使用稳定检查类别且�
   assertSafeError('non-object', null, { field: '<event>', category: 'invalid-event' })
   assertSafeError('non-object', [], { field: '<event>', category: 'invalid-event' })
   assertSafeError('non-object', 'SYNTHETIC_DRAFT_9c2b7e', { field: '<event>', category: 'invalid-event' })
-  assert.equal(assertPublicLog(expected, { sentinels }), expected)
+  assert.ok(assertPublicLog(expected, { sentinels }) === expected)
 })
 
 test('非法用例名或动态键名不会把占位值带进失败提示', () => {
@@ -160,9 +166,33 @@ test('非法用例名或动态键名不会把占位值带进失败提示', () =>
   }, { field: '<unknown>', category: 'unknown-field' }, '<case>')
   assert.equal(caughtKey.message.includes(sentinels.credential), false)
   assert.equal(caughtKey.message.includes(sentinels.email), false)
-  assert.equal(caughtKey.caseId, '<case>')
-  assert.deepEqual(sanitizeLogEvent({ ...expected, [sentinels.draft]: 'placeholder' }, { sentinels }), expected)
+  same(caughtKey.caseId, '<case>')
+  same(sanitizeLogEvent({ ...expected, [sentinels.draft]: 'placeholder' }, { sentinels }), expected)
   const badCategory = new LogSafetyError('case-ok', 'route', sentinels.credential, sentinels)
-  assert.equal(badCategory.category, 'invalid-error')
+  same(badCategory.category, 'invalid-error')
   assert.equal(containsSentinel(badCategory.message), false)
+})
+
+test('直接创建诊断也会处理对象和列表中的标识', () => {
+  const marker = sentinels.draft.toLowerCase()
+  for (const source of [sentinels, sentinelValues]) {
+    const diagnostic = new LogSafetyError(marker, marker, 'unknown-field', source)
+    same(diagnostic.caseId, '<case>')
+    same(diagnostic.field, '<unknown>')
+    assert.ok(!containsSentinel(inspect(diagnostic)))
+  }
+})
+
+test('断言失败报告不包含实际值、预期值或差异正文', () => {
+  for (const { output } of fixtures.rejections) {
+    let failure
+    try {
+      same(output, fixtures.cases[0].event)
+    } catch (error) {
+      failure = error
+    }
+    assert.ok(failure instanceof assert.AssertionError, 'expected comparison failure')
+    assert.ok(!containsSentinel(inspect(failure, { depth: null })), 'unsafe failure description')
+    assert.ok(!containsSentinel(JSON.stringify(failure)), 'unsafe failure metadata')
+  }
 })

@@ -63,8 +63,9 @@ function safeFieldName(field, sentinels) {
 
 export class LogSafetyError extends Error {
   constructor(caseId, field, category, sentinels = []) {
-    const safeCase = safeCaseId(caseId, sentinels)
-    const safeField = safeFieldName(field, sentinels)
+    const markers = normalizeSentinels(sentinels)
+    const safeCase = safeCaseId(caseId, markers)
+    const safeField = safeFieldName(field, markers)
     const safeCategory = typeof category === 'string' && CATEGORIES.has(category) ? category : 'invalid-error'
     super(`case "${safeCase}": field "${safeField}" failed [${safeCategory}]`)
     this.name = 'LogSafetyError'
